@@ -132,12 +132,15 @@ function drawSales() {
 }
 
 function paintNational() {
-  if (!stats || !map.getSource('dep')) return;
-  const m = natMetric(), colors = ramp();
+  if (!stats) return;
+  const m = natMetric(), colors = ramp(), enough = (v) => v[m] && v[m + 3] >= 5;
+  natScale.dep = breaks(Object.values(stats.dep).filter(enough).map((v) => v[m]));
+  // Pondérée par les ventes : sinon les milliers de petites communes écrasent les nuances des villes.
+  natScale.com = breaks(Object.values(stats.com).filter(enough).flatMap((v) => new Array(Math.ceil(v[m + 3] / 50)).fill(v[m])));
+  if (!map.getSource('dep')) return;
   for (const [key, src, sourceLayers] of [['dep', 'dep', [undefined]], ['com', 'adm', ['commune', 'arrondissement_municipal']]]) {
-    natScale[key] = breaks(Object.values(stats[key]).filter((v) => v[m] && v[m + 3] >= 5).map((v) => v[m]));
     for (const [id, v] of Object.entries(stats[key])) {
-      const color = v[m] && v[m + 3] >= 5 ? colors[classOf(v[m], natScale[key])] : null;
+      const color = enough(v) ? colors[classOf(v[m], natScale[key])] : null;
       for (const sourceLayer of sourceLayers) map.setFeatureState({ source: src, sourceLayer, id }, { color });
     }
   }
@@ -160,10 +163,10 @@ function addLayers() {
   map.addSource('target', { type: 'geojson', data: EMPTY });
 
   map.addLayer({ id: 'ortho', type: 'raster', source: 'ortho', layout: { visibility: state.sat ? 'visible' : 'none' } }, firstLabel);
-  map.addLayer({ id: 'dep-fill', type: 'fill', source: 'dep', maxzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': 0.88 } }, firstLabel);
+  map.addLayer({ id: 'dep-fill', type: 'fill', source: 'dep', maxzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': 0.75 } }, firstLabel);
   map.addLayer({ id: 'dep-line', type: 'line', source: 'dep', maxzoom: 8, paint: { 'line-color': paper, 'line-width': 1 } }, firstLabel);
   for (const [id, layer] of [['com', 'commune'], ['arr', 'arrondissement_municipal']]) {
-    map.addLayer({ id: id + '-fill', type: 'fill', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0.8, LOCAL_ZOOM, 0] } }, firstLabel);
+    map.addLayer({ id: id + '-fill', type: 'fill', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0.68, LOCAL_ZOOM, 0] } }, firstLabel);
     map.addLayer({ id: id + '-line', type: 'line', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'line-color': ['step', ['zoom'], paper, LOCAL_ZOOM, ink], 'line-opacity': ['step', ['zoom'], 0.7, LOCAL_ZOOM, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 1.2] } }, firstLabel);
   }
   map.addLayer({ id: 'pci-fill', type: 'fill', ...{ source: 'pci', 'source-layer': 'parcelle' }, minzoom: 15, paint: { 'fill-color': stateColor, 'fill-opacity': 0.62 } }, firstLabel);
@@ -334,7 +337,7 @@ const quant = (list, q) => { const v = list.map((s) => s.ppm2).sort((a, b) => a 
 const SORTS = { date: ['Plus récentes', (a, b) => (a.date < b.date ? 1 : -1)], cher: ['Prix décroissant', (a, b) => b.price - a.price], bas: ['Prix croissant', (a, b) => a.price - b.price], m2: ['€/m² décroissant', (a, b) => (b.ppm2 ?? -1) - (a.ppm2 ?? -1)], m2bas: ['€/m² croissant', (a, b) => (a.ppm2 ?? 1e12) - (b.ppm2 ?? 1e12)] };
 function salesView() {
   const list = inScope(filtered).sort(SORTS[state.sort][1]);
-  return h('div', {}, h('h2', {}, `${plural(list.length, 'vente')} ${where()}`),
+  return h('div', {}, h('h2', {}, !list.length && waiting() ? 'Les ventes arrivent' : `${plural(list.length, 'vente')} ${where()}`),
     h('div', { class: 'bar-row' },
       h('select', { 'aria-label': 'Trier les ventes', value: null, onchange: (e) => { state.sort = e.target.value; render(); } }, Object.entries(SORTS).map(([k, [l]]) => h('option', { value: k, selected: k === state.sort }, l))),
       list.length > 0 && h('button', { class: 'btn', onclick: () => download(list) }, 'Télécharger en CSV')),
