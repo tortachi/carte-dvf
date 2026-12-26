@@ -25,6 +25,7 @@
       <ul id="hits" role="listbox" hidden></ul>
     </form>
   </header>
+  <div id="summary"></div>
   <div id="controls">
     <div id="types" role="radiogroup" aria-label="Type de bien"></div>
     <details id="filters">
@@ -32,19 +33,21 @@
       <div id="fgrid"></div>
       <button type="button" id="freset" class="link">Effacer les filtres</button>
     </details>
+    <div id="chips" aria-label="Filtres actifs"></div>
   </div>
   <div id="view" aria-live="polite"></div>
   <footer>
-    <p>Données <a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees" target="_blank" rel="noopener">DVF géolocalisées</a> (DGFiP, Etalab), fonds IGN. Absents de la source : Bas-Rhin, Haut-Rhin, Moselle et Mayotte. Site indépendant, sans traceur.</p>
+    <p>Données <a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees" target="_blank" rel="noopener">DVF géolocalisées</a> (DGFiP, Etalab), IGN, INSEE, ADEME, ministères du Logement, de l’Intérieur, de l’Économie et de l’Éducation nationale. Ventes absentes de la source : Bas-Rhin, Haut-Rhin, Moselle et Mayotte. Site indépendant, sans traceur.</p>
   </footer>
 </section>
 
 <div id="tools" role="toolbar" aria-label="Outils de la carte">
+  <button id="t-layers" aria-expanded="false" aria-controls="layers">Couches</button>
   <button id="t-draw" aria-pressed="false">Dessiner une zone</button>
-  <button id="t-sat" aria-pressed="false">Vue aérienne</button>
-  <button id="t-theme" aria-pressed="false">Mode sombre</button>
-  <button id="t-share">Copier le lien</button>
+  <button id="t-share">Partager</button>
 </div>
+<section id="layers" aria-label="Couches de la carte" hidden></section>
+<div id="progress" role="progressbar" aria-label="Chargement des ventes" hidden></div>
 <div id="legend" hidden></div>
 <div id="status" role="status" hidden></div>
 <div id="tip" hidden></div>

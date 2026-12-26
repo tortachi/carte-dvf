@@ -1,0 +1,155 @@
+// Données publiques lues en direct : couches de carte et environnement d'une parcelle.
+import { distance } from './core.js';
+import { h, n0, eur, m2, plural, day } from './ui.js';
+
+const GEO = 'https://data.geopf.fr';
+const ADEME = 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines';
+const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets';
+const wms = (l) => `${GEO}/wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${l}&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=true`;
+const wmts = (l, style = 'normal', set = 'PM_6_16') => `${GEO}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${l}&STYLE=${style}&TILEMATRIXSET=${set}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png`;
+const insee = (l) => ({ solid: true, tiles: wmts(`INSEE.FILOSOFI.${l}.SECRET`, 'INSEE'), min: 10, max: 16, opacity: 0.6, image: `${GEO}/annexes/ressources/legendes/INSEE.FILOSOFI.${l}-tot-legend-2017.png` });
+
+export const DPE = { A: '#009c6d', B: '#52b153', C: '#78bd76', D: '#f4e70f', E: '#f0b50f', F: '#eb8235', G: '#d7221f' };
+const SCHOOL = { Ecole: '#1d5fd1', Collège: '#7a3fb0', Lycée: '#0b7a5c' };
+
+export const LAYERS = [
+  { id: 'dpe', group: 'Logement et énergie', label: 'Diagnostics énergétiques', live: true, min: 15, key: Object.entries(DPE).map(([k, c]) => [c, k]) },
+  { id: 'solaire', group: 'Logement et énergie', label: 'Potentiel solaire des toits', solid: true, tiles: wmts('CADASTRES.SOLAIRES.DETAILLES', 'CADASTRES.SOLAIRES.DETAILLES', 'PM_6_18'), min: 15, max: 18, opacity: 0.8, image: `${GEO}/annexes/ressources/legendes/ENR/CADASTRES.SOLAIRES.DETAILLES-legend.png` },
+  { id: 'plu', group: 'Urbanisme et patrimoine', label: 'Zones du plan d’urbanisme', solid: true, tiles: wms('zone_secteur'), size: 512, min: 12, max: 19, opacity: 0.45, key: [['#e60000', 'Urbaine (U)'], ['#ff6565', 'À urbaniser (AU)'], ['#ffff00', 'Agricole (A)'], ['#56aa02', 'Naturelle (N)']] },
+  { id: 'mh', group: 'Urbanisme et patrimoine', label: 'Abords des monuments historiques', tiles: wms('monument_historique'), size: 512, min: 12, max: 19, opacity: 0.55, key: [['#ff8000', 'Avis des Bâtiments de France requis']] },
+  { id: 'patri', group: 'Urbanisme et patrimoine', label: 'Sites patrimoniaux remarquables', tiles: wms('patrimoine_architectural'), size: 512, min: 12, max: 19, opacity: 0.6, key: [['#ff8000', 'Périmètre protégé']] },
+  { id: 'ecoles', group: 'Vie quotidienne', label: 'Écoles, collèges et lycées', live: true, min: 12.5, key: [[SCHOOL.Ecole, 'École'], [SCHOOL.Collège, 'Collège'], [SCHOOL.Lycée, 'Lycée']] },
+  { id: 'gares', group: 'Vie quotidienne', label: 'Gares, métros et trams', tiles: wmts('stations_transports_commun_france', 'normal', 'PM_4_15'), min: 9, max: 15, opacity: 1, key: [['#f56e14', 'Station']] },
+  { id: 'bus', group: 'Vie quotidienne', label: 'Arrêts de bus', tiles: wmts('IMPACTS-CLIMAT-Localisation-arrets-bus'), min: 12, max: 16, opacity: 0.9, key: [['#2b6690', 'Arrêt']] },
+  { id: 'vie', group: 'Quartier, carreaux de 200 m', label: 'Niveau de vie', ...insee('NIVEAU.DE.VIE') },
+  { id: 'proprio', group: 'Quartier, carreaux de 200 m', label: 'Part de propriétaires', ...insee('PART.MENAGES.PROPRIETAIRES') },
+  { id: 'social', group: 'Quartier, carreaux de 200 m', label: 'Logements sociaux', ...insee('PART.LOGEMENTS.SOCIAUX') },
+  { id: 'ancien', group: 'Quartier, carreaux de 200 m', label: 'Logements d’avant 1945', ...insee('PART.LOGEMENTS.AVANT.1945') },
+  { id: 'bruit', group: 'Risques et nature', label: 'Bruit des aéroports', tiles: wms('dgac_peb_plan_wmsv'), size: 512, min: 9, max: 19, opacity: 0.55, key: [['#e0705f', 'A, très fort'], ['#d9a55f', 'B, fort'], ['#5fe08c', 'C, modéré'], ['#5f84e0', 'D, faible']] },
+  { id: 'feu', group: 'Risques et nature', label: 'Débroussaillement obligatoire', tiles: wmts('IGNF_DEBROUSSAILLEMENT-ZONES-OLD', 'normal', 'PM_6_18'), min: 11, max: 18, opacity: 0.5, key: [['#a55eb4', 'Zone à débroussailler']] },
+  { id: 'natura', group: 'Risques et nature', label: 'Natura 2000 (habitats)', tiles: wmts('Patrinat_SIC'), min: 7, max: 16, opacity: 0.45, key: [['#d2b01c', 'Site Natura 2000']] },
+  { id: 'znieff', group: 'Risques et nature', label: 'Milieux naturels remarquables', tiles: wmts('Patrinat_ZNIEFF1'), min: 7, max: 16, opacity: 0.45, key: [['#00800f', 'ZNIEFF de type 1']] },
+  { id: 'littoral', group: 'Risques et nature', label: 'Conservatoire du littoral', tiles: wmts('Patrinat_CDL'), min: 7, max: 16, opacity: 0.6, key: [['#004da8', 'Terrain protégé']] },
+];
+
+async function json(url, signal) {
+  const r = await fetch(url, { signal: signal ?? AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+const eduUrl = (set, where, select, limit = 100) => `${EDU}/${set}/records?limit=${limit}&select=${encodeURIComponent(select)}&where=${encodeURIComponent(where)}`;
+const point = (coordinates, properties) => ({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties });
+const latlon = (s) => { const [a, b] = s.split(',').map(Number); return [b, a]; };
+const DPE_FIELDS = 'etiquette_dpe,etiquette_ges,surface_habitable_logement,type_batiment,periode_construction,date_etablissement_dpe,adresse_ban,cout_total_5_usages,_geopoint';
+
+/** Points d'une couche en direct dans le cadre [ouest, sud, est, nord]. */
+export async function livePoints(id, [w, s, e, n], signal) {
+  if (id === 'dpe') {
+    const { results } = await json(`${ADEME}?size=1500&bbox=${[w, s, e, n].map((x) => x.toFixed(5))}&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`, signal);
+    // Les diagnostics d'un même immeuble partagent un point : on affiche leur classe médiane.
+    const spots = new Map();
+    for (const r of results) if (r._geopoint && DPE[r.etiquette_dpe]) { const g = spots.get(r._geopoint); if (g) g.push(r); else spots.set(r._geopoint, [r]); }
+    return [...spots.values()].map((g) => {
+      const r = g[0], k = g.map((x) => x.etiquette_dpe).sort()[Math.floor(g.length / 2)];
+      return g.length > 1 ? point(latlon(r._geopoint), { text: k, color: DPE[k], ink: 'ABFG'.includes(k) ? '#fff' : '#1b2340', title: `Classe médiane ${k}`, line1: plural(g.length, 'diagnostic'), line2: r.adresse_ban || '' }) : point(latlon(r._geopoint), {
+      text: r.etiquette_dpe, color: DPE[r.etiquette_dpe], ink: 'ABFG'.includes(r.etiquette_dpe) ? '#fff' : '#1b2340',
+      title: `Classe ${r.etiquette_dpe}`, line1: [cap(r.type_batiment), r.surface_habitable_logement ? m2(r.surface_habitable_logement) : ''].filter(Boolean).join(', '), line2: r.adresse_ban || '',
+      });
+    });
+  }
+  const { results } = await json(eduUrl('fr-en-annuaire-education', `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'nom_etablissement,type_etablissement,statut_public_prive,position'), signal);
+  return results.filter((r) => r.position).map((r) => point([r.position.lon, r.position.lat], { text: r.type_etablissement[0], color: SCHOOL[r.type_etablissement], ink: '#fff', title: r.nom_etablissement, line1: `${r.type_etablissement === 'Ecole' ? 'École' : r.type_etablissement}, ${(r.statut_public_prive || '').toLowerCase()}`, line2: '' }));
+}
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
+/** Centre d'une parcelle, d'après sa référence cadastrale. */
+export async function parcelPoint(id) {
+  const f = (await json(`${GEO}/geocodage/search?index=parcel&limit=1&q=${id}`)).features[0];
+  return f?.properties.id === id ? f.geometry.coordinates : null;
+}
+
+/* ---------- Environnement d'une parcelle ---------- */
+const wfs = async (layer, geom, [lon, lat], count = 30) => {
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', COUNT: count, TYPENAMES: layer, CQL_FILTER: `INTERSECTS(${geom},SRID=4326;POINT(${lon} ${lat}))` });
+  return (await json(`${GEO}/wfs?${q}`)).features.map((f) => f.properties);
+};
+const ZONES = { U: 'Zone urbaine, constructible sous conditions', AUc: 'Zone à urbaniser, ouverte à la construction', AUs: 'Zone à urbaniser plus tard, fermée pour l’instant', A: 'Zone agricole, constructions très limitées', N: 'Zone naturelle, constructions très limitées', Ah: 'Zone agricole avec habitat', Nh: 'Zone naturelle avec habitat' };
+const SUP = { ac1: 'Abords d’un monument historique : travaux soumis à l’avis des Bâtiments de France', ac2: 'Site naturel classé ou inscrit', ac3: 'Réserve naturelle', ac4: 'Site patrimonial remarquable : travaux soumis à autorisation', as1: 'Protection d’un captage d’eau', el7: 'Alignement de voirie', el9: 'Passage des piétons le long du littoral', i1: 'Canalisation de matières dangereuses', i3: 'Canalisation de gaz', i4: 'Ligne électrique', pm1: 'Plan de prévention des risques naturels', pm2: 'Installation classée ou site pollué', pm3: 'Plan de prévention des risques technologiques', pt1: 'Protection radioélectrique', pt2: 'Protection radioélectrique', t1: 'Proximité d’une voie ferrée', t4: 'Dégagement aérien', t5: 'Dégagement aérien', t7: 'Dégagement aérien', a4: 'Bord de cours d’eau', a5: 'Canalisation publique d’eau', ar3: 'Zone militaire', int1: 'Voisinage d’un cimetière' };
+
+const urbanism = async (at) => {
+  const [zones, sups] = await Promise.all([wfs('wfs_du:zone_urba', 'the_geom', at, 3), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
+  const seen = new Map(sups.map((s) => [String(s.suptype).toLowerCase(), s]));
+  const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))];
+  return [
+    zones.length ? zones.map((z) => h('p', {}, h('b', {}, `Zone ${z.libelle}`), `. ${ZONES[z.typezone] || z.libelong || ''}. `,
+      /^[\w.\- ]+\.pdf$/i.test(z.nomfic || '') && /^\w+$/.test(z.gpu_doc_id) ? h('a', { href: `${GEO}/annexes/gpu/documents/${encodeURIComponent(z.partition)}/${z.gpu_doc_id}/${encodeURIComponent(z.nomfic)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Lire le règlement (PDF)') : ''))
+      : h('p', {}, 'Aucun zonage numérisé ici. Renseignez-vous en mairie.'),
+    labels.length ? h('ul', {}, labels.map((l) => h('li', {}, l))) : h('p', { class: 'sub' }, 'Aucune servitude numérisée sur cette parcelle.'),
+  ];
+};
+
+const energy = async (at) => {
+  const { results, total } = await json(`${ADEME}?size=500&geo_distance=${at[0]},${at[1]},300&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`);
+  const all = results.filter((r) => DPE[r.etiquette_dpe] && r._geopoint).map((r) => ({ ...r, d: distance(...at, ...latlon(r._geopoint)) }));
+  if (!all.length) return [h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
+  const count = Object.keys(DPE).map((k) => [k, all.filter((r) => r.etiquette_dpe === k).length]);
+  const fg = (count[5][1] + count[6][1]) / all.length;
+  return [
+    h('p', {}, `${total > all.length ? `Les ${n0(all.length)} plus récents` : plural(all.length, 'diagnostic')} à moins de 300 m, dont ${Math.round(fg * 100)} % classés F ou G.`),
+    h('div', { class: 'dpebar', role: 'img', 'aria-label': count.map(([k, n]) => `${k} : ${n}`).join(', ') }, count.filter(([, n]) => n).map(([k, n]) => h('i', { style: `flex:${n};background:${DPE[k]};color:${'ABFG'.includes(k) ? '#fff' : '#1b2340'}`, title: `${k} : ${n}` }, n / all.length > 0.06 ? k : ''))),
+    h('ul', { class: 'mini' }, [...new Map(all.slice().reverse().map((r) => [`${r.adresse_ban}|${r.surface_habitable_logement}`, r])).values()].sort((a, b) => a.d - b.d).slice(0, 4).map((r) => h('li', {}, h('i', { class: 'letter', style: `background:${DPE[r.etiquette_dpe]};color:${'ABFG'.includes(r.etiquette_dpe) ? '#fff' : '#1b2340'}` }, r.etiquette_dpe),
+      h('span', {}, `${r.adresse_ban || 'Adresse non précisée'}, ${[r.type_batiment, r.surface_habitable_logement ? m2(r.surface_habitable_logement) : ''].filter(Boolean).join(' de ')}`, h('small', {}, `${n0(r.d)} m, ${day(r.date_etablissement_dpe)}${r.cout_total_5_usages ? `, environ ${eur(r.cout_total_5_usages)} par an` : ''}`))))),
+  ];
+};
+
+const area = async (at) => {
+  const [c] = await wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1);
+  if (!c) return [h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
+  const rows = [['Niveau de vie moyen', `${eur(c.ind_snv_div_ind)} par an`], ['Ménages propriétaires', c.men_prop_div_men], ['Logements sociaux', c.part_log_soc_div_men], ['Ménages pauvres', c.men_pauv_div_men], ['65 ans et plus', c.part_ind_65p_div_ind], ['Logements d’avant 1945', c.part_log_av45_div_men]];
+  return [h('table', {}, h('tbody', {}, rows.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, typeof b === 'number' ? `${Math.round(b)} %` : b))))),
+    h('p', { class: 'note' }, `Carreau de 200 m, environ ${plural(Math.round(c.ind), 'habitant')}.${+c.i_car_est ? ' Trop peu peuplé : valeurs estimées par l’INSEE.' : ''}`)];
+};
+
+const schools = async (at) => {
+  const { results } = await json(eduUrl('fr-en-annuaire-education', `within_distance(position,geom'POINT(${at[0]} ${at[1]})',5km) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'identifiant_de_l_etablissement as uai,nom_etablissement as nom,type_etablissement as type,statut_public_prive as statut,position') + `&order_by=${encodeURIComponent(`distance(position,geom'POINT(${at[0]} ${at[1]})')`)}`);
+  const list = results.filter((r) => r.position).map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) })).sort((a, b) => a.d - b.d);
+  const near = [['Ecole', 3], ['Collège', 2], ['Lycée', 1]].flatMap(([t, n]) => list.filter((r) => r.type === t).slice(0, n));
+  if (!near.length) return [h('p', {}, 'Aucun établissement à moins de 5 km.')];
+  const ips = new Map(), ids = near.map((r) => `"${r.uai}"`).join(',');
+  await Promise.all(['fr-en-ips-ecoles-ap2022', 'fr-en-ips-colleges-ap2023'].map(async (set) => {
+    // L'indice social est un complément : son absence n'empêche pas d'afficher la liste.
+    const r = await json(eduUrl(set, `uai in (${ids})`, 'uai,ips,rentree_scolaire')).catch(() => ({ results: [] }));
+    for (const x of r.results) { const o = ips.get(x.uai); if (!o || x.rentree_scolaire > o.y) ips.set(x.uai, { y: x.rentree_scolaire, v: Math.round(+x.ips) }); }
+  }));
+  return [h('ul', { class: 'mini' }, near.map((r) => h('li', {}, h('i', { class: 'letter', style: `background:${SCHOOL[r.type]};color:#fff` }, r.type === 'Ecole' ? 'É' : r.type[0]),
+    h('span', {}, r.nom, h('small', {}, `${r.d < 1000 ? `${n0(r.d)} m` : `${(r.d / 1000).toFixed(1).replace('.', ',')} km`}, ${(r.statut || '').toLowerCase()}${ips.get(r.uai)?.v ? `, indice social ${ips.get(r.uai).v}` : ''}`))))),
+    h('p', { class: 'note' }, 'Distances à vol d’oiseau. L’indice de position sociale décrit le milieu des élèves, en moyenne autour de 105, et non la qualité de l’établissement.')];
+};
+
+const risks = async (at) => {
+  const [alt, sup] = await Promise.all([json(`${GEO}/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${at[0]}&lat=${at[1]}&resource=ign_rge_alti_wld&zonly=true`).catch(() => null), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
+  const z = alt?.elevations?.[0], pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
+  return [z > -1000 && h('p', {}, `Altitude du terrain : ${z.toFixed(0)} m.`),
+    h('p', {}, pm.size ? `Terrain couvert par un ${[...pm].map((s) => SUP[s].toLowerCase()).join(' et un ')}.` : 'Aucun plan de prévention des risques numérisé sur ce terrain. Cela ne prouve pas l’absence de risque.'),
+    h('p', {}, h('a', { href: 'https://www.georisques.gouv.fr/', target: '_blank', rel: 'noopener noreferrer' }, 'Obtenir le rapport complet sur Géorisques'))].filter(Boolean);
+};
+
+const cache = new Map();
+/** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
+export function parcelContext(id, at) {
+  if (cache.has(id)) return cache.get(id);
+  const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
+  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Écoles', 'Éducation nationale', schools], ['Risques et terrain', 'IGN, Géoportail de l’urbanisme', risks]]) {
+    const body = h('div', { class: 'body' });
+    const run = () => {
+      body.replaceChildren(h('p', { class: 'sub' }, 'Chargement…'));
+      fn(at).then((kids) => body.replaceChildren(...kids.flat(), h('p', { class: 'src' }, `Source : ${src}`)))
+        .catch((e) => { console.warn(title, e); body.replaceChildren(h('p', { class: 'sub' }, 'Ce service public ne répond pas. '), h('button', { class: 'link', onclick: run }, 'Réessayer')); });
+    };
+    el.append(h('details', { open: title === 'Urbanisme' || title === 'Énergie' }, h('summary', {}, title), body));
+    run();
+  }
+  if (cache.size > 30) cache.delete(cache.keys().next().value);
+  cache.set(id, el);
+  return el;
+}

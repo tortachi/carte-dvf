@@ -1,0 +1,77 @@
+// Indicateurs publics par commune (data/communes.json) : cartes thématiques et portrait de commune.
+import { breaks, quantile } from './core.js';
+import { n0, eur } from './ui.js';
+
+const d1 = (x) => x.toFixed(1).replace('.', ',').replace(/,0$/, '');
+const pc = (x) => `${d1(x)} %`;
+export const THEMES = {
+  prix: { label: 'Prix de vente au m²' },
+  rendement: { label: 'Rendement locatif brut', legend: 'Rendement brut, %', f: pc, note: 'Loyer annuel des appartements (charges comprises) rapporté au prix de vente médian, avant charges, travaux, impôts et vacance. Souvent élevé là où les logements vendus sont anciens.', src: 'Ministère du Logement et DVF' },
+  loyA: { label: 'Loyer des appartements', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
+  loyM: { label: 'Loyer des maisons', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
+  rev: { label: 'Niveau de vie des habitants', legend: 'Niveau de vie médian, € par an', f: eur, note: 'Revenu disponible médian par unité de consommation.', src: 'INSEE, Filosofi' },
+  tfb: { label: 'Taux de taxe foncière', legend: 'Taxe foncière, taux global en %', f: pc, note: 'Taux global voté sur le bâti, à appliquer à la moitié de la valeur locative cadastrale.', src: 'DGFiP' },
+  camb: { label: 'Cambriolages de logements', legend: 'Cambriolages pour 1 000 logements', f: (x) => `${d1(x)} ‰`, note: 'Faits enregistrés pour 1 000 logements. Non diffusé dans les communes où les faits sont trop rares.', src: 'Ministère de l’Intérieur' },
+  pass: { label: 'Passoires énergétiques', legend: 'Logements classés F ou G, %', f: pc, note: 'Part des diagnostics F ou G parmi ceux réalisés depuis juillet 2021 : ce n’est pas tout le parc.', src: 'ADEME' },
+  vac: { label: 'Logements vacants', legend: 'Logements privés vacants, %', f: pc, note: 'Part du parc privé inoccupée au 1er janvier.', src: 'LOVAC, ministère du Logement' },
+  dens: { label: 'Densité de population', legend: 'Habitants par km²', f: (x) => `${n0(x)} hab./km²`, note: 'Population municipale rapportée à la surface.', src: 'INSEE' },
+};
+const PROFILE = ['pop', 'dens', 'rev', 'pauv', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'camb', 'vac', 'pass'];
+const EXTRA = {
+  pop: { label: 'Habitants', f: n0, solo: true },
+  pauv: { label: 'Taux de pauvreté', f: pc },
+  teom: { label: 'Taxe d’ordures ménagères', f: pc },
+  surtaxe: { label: 'Majoration résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
+};
+const ABC = { Abis: 'A bis (très tendue)', A: 'A (très tendue)', B1: 'B1 (tendue)', B2: 'B2 (peu tendue)', C: 'C (détendue)' };
+
+export class Indicators {
+  constructor(raw, stats) {
+    Object.assign(this, raw);
+    this.ix = Object.fromEntries(raw.fields.map((k, i) => [k, i]));
+    this.stats = stats;
+    this.dep = {}; this.scales = {}; this.fr = {};
+  }
+  value(key, code) {
+    if (key === 'rendement') {
+      const s = this.stats?.com[code], l = this.value('loyA', code);
+      return l && s && s[5] >= 30 ? (l * 12 * 100) / s[2] : null;
+    }
+    return this.com[code]?.[this.ix[key]] ?? null;
+  }
+  has(key) { return key === 'rendement' ? 'loyA' in this.ix : key in this.ix; }
+  #weighted(key) {
+    const out = [];
+    for (const code of Object.keys(this.com)) { const v = this.value(key, code); if (v !== null) out.push([v, this.value('pop', code) || 1, code]); }
+    return out;
+  }
+  /** Moyenne départementale pondérée par la population. */
+  departments(key) {
+    if (this.dep[key]) return this.dep[key];
+    if (key === 'rendement') {
+      const loy = this.departments('loyA');
+      return (this.dep[key] = Object.fromEntries(Object.entries(this.stats?.dep || {}).filter(([d, s]) => loy[d] && s[5] >= 100).map(([d, s]) => [d, (loy[d] * 1200) / s[2]])));
+    }
+    const sum = {};
+    for (const [v, w, c] of this.#weighted(key)) { const d = c.startsWith('97') ? c.slice(0, 3) : c.slice(0, 2); const s = (sum[d] ??= [0, 0]); s[0] += v * w; s[1] += w; }
+    return (this.dep[key] = Object.fromEntries(Object.entries(sum).map(([d, [a, b]]) => [d, a / b])));
+  }
+  scale(key) {
+    // Pondération par la population, pour garder des nuances dans les villes.
+    return (this.scales[key] ??= { dep: breaks(Object.values(this.departments(key))), com: breaks(this.#weighted(key).flatMap(([v, w]) => new Array(Math.ceil(w / 2000)).fill(v))) });
+  }
+  /** Commune où vit le Français médian, pour cet indicateur. */
+  france(key) {
+    if (key in this.fr) return this.fr[key];
+    const l = this.#weighted(key).flatMap(([v, w]) => new Array(Math.ceil(w / 1000)).fill(v)).sort((a, b) => a - b);
+    return (this.fr[key] = quantile(l, 0.5));
+  }
+  profile(code) {
+    const rows = PROFILE.filter((k) => this.has(k)).map((k) => {
+      const t = THEMES[k] || EXTRA[k], v = this.value(k, code);
+      return v === null ? null : { label: t.label, value: t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
+    }).filter(Boolean);
+    const abc = this.value('abc', code);
+    return { rows, abc: abc && (ABC[abc] || abc) };
+  }
+}

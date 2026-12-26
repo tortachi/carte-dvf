@@ -44,6 +44,8 @@ jobs:
       - name: Fabriquer les données
         if: steps.cache.outputs.cache-hit != 'true'
         run: npm run data
+      - name: Réunir les indicateurs communaux
+        run: npm run data:communes
       - name: Assembler le site
         run: |
           mkdir _site

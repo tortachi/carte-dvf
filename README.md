@@ -9,6 +9,11 @@ Carte des prix de vente immobiliers en France, de la vue nationale à la parcell
 - **Échelle des prix** : la légende est un histogramme dont les poignées filtrent la carte.
 - **Fiche de parcelle** : historique des ventes, composition, écart à la médiane communale, revente.
 - **Estimation** par ventes comparables, avec fourchette, niveau de fiabilité et liste des ventes utilisées.
+- **Dix cartes thématiques** par commune : loyers, rendement locatif, niveau de vie, taxe foncière, cambriolages, passoires énergétiques, logements vacants, densité.
+- **Portrait de commune** comparé à la France.
+- **Dix-sept couches** superposables : diagnostics énergétiques, plan d'urbanisme, monuments, écoles, transports, quartier INSEE, bruit, débroussaillement, milieux naturels.
+- **Environnement de chaque parcelle**, lu en direct : zonage et règlement, servitudes, diagnostics voisins, profil du quartier, écoles, altitude.
+- Biens enregistrés et recherches récentes, gardés sur l'appareil.
 - Filtres, tri, export CSV, lien partageable, vue aérienne, mode sombre, version mobile.
 
 ## Mise en ligne
@@ -23,6 +28,7 @@ Le workflow télécharge les fichiers officiels, fabrique les données et publie
 Node 22 et Python 3 suffisent, sans installation de paquets.
 
 ```sh
+npm run data:communes   # indicateurs par commune
 npm run data -- 33 75   # quelques départements ; sans argument : toute la France
 npm start               # http://localhost:8000
 npm test
@@ -46,6 +52,19 @@ Test sur 883 ventes de 2025 (Bordeaux, Nice, Brest, Soulac-sur-Mer), estimées a
 
 ## Sources
 
-[DVF géolocalisées](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees) (DGFiP, Etalab, Licence Ouverte 2.0), fonds, cadastre et géocodage [IGN Géoplateforme](https://geoservices.ign.fr). Cartographie [MapLibre GL JS](https://maplibre.org) (BSD-3), police [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
+| Donnée | Producteur | Mode |
+|---|---|---|
+| Ventes ([DVF géolocalisées](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees)) | DGFiP, Etalab | préparé chaque mois |
+| Loyers d'annonce, logements vacants (LOVAC), zonage ABC | Ministère du Logement | préparé chaque mois |
+| Niveau de vie, pauvreté (Filosofi), population | INSEE | préparé chaque mois |
+| Taux de taxe foncière, ordures ménagères, majoration | DGFiP | préparé chaque mois |
+| Cambriolages | Ministère de l'Intérieur | préparé chaque mois |
+| Diagnostics de performance énergétique | ADEME | préparé et en direct |
+| Écoles, indice de position sociale | Éducation nationale | en direct |
+| Urbanisme, servitudes, cadastre, altitude, carreaux INSEE, couches | IGN Géoplateforme | en direct |
+
+`scripts/build-communes.mjs` pointe vers des fichiers datés pour les loyers, les revenus, la vacance et le zonage ABC : leurs identifiants sont à actualiser à chaque nouvelle édition annuelle. Si une source est en panne, la dernière version publiée est conservée.
+
+Cartographie [MapLibre GL JS](https://maplibre.org) (BSD-3), police [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
 
 Site indépendant, sans lien avec l'administration.

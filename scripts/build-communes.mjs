@@ -1,0 +1,125 @@
+// Réunit les indicateurs publics par commune : data/communes.json
+// Usage : node scripts/build-communes.mjs   (demande la commande « unzip »)
+// Une source en panne ne bloque pas la publication : on reprend alors la dernière version en ligne.
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { createGunzip } from 'node:zlib';
+import { Readable } from 'node:stream';
+import { createInterface } from 'node:readline';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
+const PREVIOUS = process.env.PREVIOUS_COMMUNES || 'https://tortachi.github.io/carte-dvf/data/communes.json';
+const PARENTS = { '75056': /^751\d\d$/, '69123': /^6938\d$/, '13055': /^132\d\d$/ };
+
+async function get(url) {
+  for (let i = 1; ; i++) {
+    try { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }
+    catch (e) { if (i === 3) throw new Error(`${url} : ${e.message}`); await new Promise((ok) => setTimeout(ok, 2000 * i)); }
+  }
+}
+const cells = (line) => line.replace(/\r$/, '').split(';').map((c) => c.replace(/^"|"$/g, ''));
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+function table(text) {
+  const [head, ...lines] = text.replace(/^\uFEFF/, '').split('\n').filter(Boolean);
+  const h = cells(head);
+  return { h, rows: lines.map((l) => { const c = cells(l); return Object.fromEntries(h.map((k, i) => [k, c[i]])); }) };
+}
+const csv = async (url) => table(await (await get(url)).text());
+
+// Chaque source rend { champ: { commune: valeur } } et l'année des données.
+const SOURCES = {
+  async population() {
+    const list = await (await get('https://geo.api.gouv.fr/communes?fields=code,population,surface&type=arrondissement-municipal,commune-actuelle')).json();
+    const pop = {}, dens = {};
+    for (const c of list) if (c.population) { pop[c.code] = c.population; if (c.surface) dens[c.code] = Math.round(c.population / (c.surface / 100)); }
+    return { year: null, pop, dens };
+  },
+  async loyers() {
+    const read = async (id) => Object.fromEntries((await csv(DG + id)).rows.map((r) => [r.INSEE_C, num(r.loypredm2)]).filter(([, v]) => v).map(([c, v]) => [c, +v.toFixed(1)]));
+    return { year: 2025, loyA: await read('55b34088-0964-415f-9df7-d87dd98a09be'), loyM: await read('129f764d-b613-44e4-952c-5ff50a8c9b73') };
+  },
+  async revenus() {
+    const dir = await mkdtemp(join(tmpdir(), 'filo-')), zip = join(dir, 'f.zip');
+    try {
+      await writeFile(zip, Buffer.from(await (await get('https://www.insee.fr/fr/statistiques/fichier/7756729/base-cc-filosofi-2021-geo2024_csv.zip')).arrayBuffer()));
+      const { rows } = table(execFileSync('unzip', ['-p', zip, 'cc_filosofi_2021_COM.csv'], { maxBuffer: 1e8 }).toString());
+      const pick = (k) => Object.fromEntries(rows.map((r) => [r.CODGEO, num(r[k])]).filter(([, v]) => v !== null));
+      return { year: 2021, rev: pick('MED21'), pauv: pick('TP6021') };
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  },
+  async taxes() {
+    const base = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/fiscalite-locale-des-particuliers';
+    const { results } = await (await get(`${base}/records?group_by=exercice&select=exercice&limit=50`)).json();
+    const year = Math.max(...results.map((r) => +r.exercice));
+    const { rows } = await csv(`${base}/exports/csv?delimiter=%3B&select=insee_com,taux_global_tfb,taux_plein_teom,thsurtaxrstau&where=exercice%3D%22${year}%22`);
+    const pick = (k) => Object.fromEntries(rows.map((r) => [r.insee_com, num(r[k])]).filter(([, v]) => v));
+    return { year, tfb: pick('taux_global_tfb'), teom: pick('taux_plein_teom'), surtaxe: pick('thsurtaxrstau') };
+  },
+  async cambriolages() {
+    const src = Readable.fromWeb((await get(DG + '44ef4323-1097-48d5-8719-3c544b55d294')).body), gz = createGunzip();
+    src.on('error', (e) => gz.destroy(e)); src.pipe(gz);
+    let h = null, year = 0, camb = {};
+    for await (const line of createInterface({ input: gz, crlfDelay: Infinity })) {
+      if (!h) { h = cells(line); if (!h[0].startsWith('CODGEO')) throw new Error('format inattendu'); continue; }
+      if (!line.includes('Cambriolages de logement')) continue;
+      const c = cells(line), y = +c[h.indexOf('annee')];
+      if (y > year) { year = y; camb = {}; }
+      // « ndiff » : effectif trop faible pour être diffusé, on ne publie donc rien.
+      if (y === year && c[h.indexOf('est_diffuse')] === 'diff') { const v = num(c[h.indexOf('taux_pour_mille')]); if (v !== null) camb[c[0]] = +v.toFixed(1); }
+    }
+    return { year, camb };
+  },
+  async vacance() {
+    const { h, rows } = await csv(DG + '2e0417b4-902d-4c60-90e7-bf5df148cb87');
+    const y = Math.max(...h.map((k) => +(k.match(/^ff_pp_total_(\d\d)$/)?.[1] ?? 0)));
+    const vac = {};
+    for (const r of rows) { const a = num(r[`pp_vacant_${y}`]), b = num(r[`ff_pp_total_${y}`]); if (a !== null && b >= 50) vac[r[h[0]]] = +((a / b) * 100).toFixed(1); }
+    return { year: 2000 + y, vac };
+  },
+  async zonage() {
+    const { h, rows } = await csv(DG + '13f7282b-8a25-43ab-9713-8bb4e476df55');
+    return { year: 2026, abc: Object.fromEntries(rows.map((r) => [r[h[0]], r[h[3]]]).filter(([, v]) => v)) };
+  },
+  async dpe() {
+    const deps = [...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, '0')).filter((d) => d !== '20'), '2A', '2B', '971', '972', '973', '974'];
+    const pass = {};
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (deps.length) {
+        const d = deps.shift();
+        const j = await (await get(`https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/values_agg?field=code_insee_ban;etiquette_dpe&agg_size=1000;7&size=0&qs=code_departement_ban:${d}`)).json();
+        for (const c of j.aggs) if (c.total >= 30) pass[c.value] = Math.round((c.aggs.filter((x) => x.value === 'F' || x.value === 'G').reduce((a, x) => a + x.total, 0) / c.total) * 100);
+      }
+    }));
+    return { year: null, pass };
+  },
+};
+
+const previous = await fetch(PREVIOUS).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const data = {}, years = {};
+let fresh = 0;
+await Promise.all(Object.entries(SOURCES).map(async ([name, fn]) => {
+  try {
+    const { year, ...fields } = await fn();
+    for (const [k, v] of Object.entries(fields)) { if (Object.keys(v).length < 100) throw new Error(`${k} : presque vide`); data[k] = v; years[k] = year; }
+    fresh++;
+    console.log(name, year ?? '', Object.entries(fields).map(([k, v]) => `${k}=${Object.keys(v).length}`).join(' '));
+  } catch (e) { console.warn(`::warning::Source « ${name} » indisponible : ${e.message}`); }
+}));
+if (!fresh) throw new Error('Aucune source disponible');
+if (previous) for (const k of previous.fields) if (!data[k]) {
+  const i = previous.fields.indexOf(k);
+  data[k] = Object.fromEntries(Object.entries(previous.com).map(([c, v]) => [c, v[i]]).filter(([, v]) => v !== null && v !== undefined));
+  years[k] = previous.years[k];
+}
+// Paris, Lyon, Marseille : les arrondissements héritent des valeurs de la ville quand ils n'en ont pas.
+const codes = new Set(Object.values(data).flatMap((o) => Object.keys(o)));
+for (const o of Object.values(data)) for (const [p, re] of Object.entries(PARENTS)) if (o[p] !== undefined) for (const c of codes) if (re.test(c) && o[c] === undefined) o[c] = o[p];
+for (const p of Object.keys(PARENTS)) codes.delete(p);
+
+const fields = Object.keys(data).sort();
+const com = {};
+for (const c of [...codes].sort()) if (/^(\d\d|2[AB])\d{3}$/.test(c)) com[c] = fields.map((k) => data[k][c] ?? null);
+await writeFile(new URL('../data/communes.json', import.meta.url), JSON.stringify({ fields, years, com }));
+console.log(`${Object.keys(com).length} communes, ${fields.join(' ')}`);
