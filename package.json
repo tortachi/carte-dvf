@@ -1,0 +1,11 @@
+{
+  "name": "carte-dvf",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "data": "node scripts/build-data.mjs",
+    "start": "python3 -m http.server 8000"
+  }
+}

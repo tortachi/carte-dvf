@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Au m² : les prix de vente immobiliers, parcelle par parcelle</title>
+<meta name="description" content="Carte libre des ventes immobilières en France : prix au m², tendances, historique des parcelles et estimation par ventes comparables, à partir des données DVF.">
+<meta name="theme-color" content="#1b2340">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23932a4b' d='M3 6l15-3 2 13-14 4z'/><path fill='%23e8a0a9' d='M20 3l9 3-3 11-4-1z'/><path fill='%231b2340' d='M6 22l20-4 3 11H8z'/></svg>">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main id="map" aria-label="Carte des ventes"></main>
+
+<section id="panel" aria-label="Prix et ventes">
+  <button id="grip" aria-expanded="false" aria-label="Agrandir le panneau"></button>
+  <header>
+    <h1><a href="./" id="home">Au m²</a></h1>
+    <form id="search" role="search">
+      <input id="q" type="search" autocomplete="off" placeholder="Adresse, commune ou parcelle" aria-label="Rechercher une adresse, une commune ou une parcelle" role="combobox" aria-expanded="false" aria-controls="hits">
+      <ul id="hits" role="listbox" hidden></ul>
+    </form>
+  </header>
+  <div id="controls">
+    <div id="types" role="radiogroup" aria-label="Type de bien"></div>
+    <details id="filters">
+      <summary>Filtres <span id="fcount"></span></summary>
+      <div id="fgrid"></div>
+      <button type="button" id="freset" class="link">Effacer les filtres</button>
+    </details>
+  </div>
+  <div id="view" aria-live="polite"></div>
+  <footer>
+    <p>Données <a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees" target="_blank" rel="noopener">DVF géolocalisées</a> (DGFiP, Etalab), fonds IGN. Absents de la source : Bas-Rhin, Haut-Rhin, Moselle et Mayotte. Site indépendant, sans traceur.</p>
+  </footer>
+</section>
+
+<div id="tools" role="toolbar" aria-label="Outils de la carte">
+  <button id="t-draw" aria-pressed="false">Dessiner une zone</button>
+  <button id="t-sat" aria-pressed="false">Vue aérienne</button>
+  <button id="t-theme" aria-pressed="false">Mode sombre</button>
+  <button id="t-share">Copier le lien</button>
+</div>
+<div id="legend" hidden></div>
+<div id="status" role="status" hidden></div>
+<div id="tip" hidden></div>
+<noscript>Cette carte a besoin de JavaScript.</noscript>
+</body>
+</html>

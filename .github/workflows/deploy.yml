@@ -1,0 +1,55 @@
+name: Publier le site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 3 * *' # chaque mois : reprend les nouveaux millésimes DVF (avril et octobre)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Version des fichiers DVF
+        id: src
+        run: |
+          v=$(curl -sfIL --retry 4 "https://files.data.gouv.fr/geo-dvf/latest/csv/$(($(date +%Y) - 2))/departements/33.csv.gz" | grep -i '^last-modified' | tail -1 | md5sum | cut -c1-12)
+          echo "v=$v-$(date +%Y)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            data/ventes
+            data/stats.json
+          key: dvf-${{ steps.src.outputs.v }}-${{ hashFiles('scripts/build-data.mjs', 'js/core.js') }}
+      - name: Fabriquer les données
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: npm run data
+      - name: Assembler le site
+        run: |
+          mkdir _site
+          cp -r index.html style.css js vendor fonts data _site/
+      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/deploy-pages@v4
+        id: deploy
+        with:
+          timeout: 1200000
