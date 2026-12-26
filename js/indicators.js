@@ -14,9 +14,13 @@ export const THEMES = {
   camb: { label: 'Cambriolages de logements', legend: 'Cambriolages pour 1 000 logements', f: (x) => `${d1(x)} ‰`, note: 'Faits enregistrés pour 1 000 logements. Non diffusé dans les communes où les faits sont trop rares.', src: 'Ministère de l’Intérieur' },
   pass: { label: 'Passoires énergétiques', legend: 'Logements classés F ou G, %', f: pc, note: 'Part des diagnostics F ou G parmi ceux réalisés depuis juillet 2021 : ce n’est pas tout le parc.', src: 'ADEME' },
   vac: { label: 'Logements vacants', legend: 'Logements privés vacants, %', f: pc, note: 'Part du parc privé inoccupée au 1er janvier.', src: 'LOVAC, ministère du Logement' },
+  sec: { label: 'Résidences secondaires', legend: 'Résidences secondaires, % des logements', f: pc, note: 'Part des logements occupés occasionnellement.', src: 'INSEE, recensement' },
+  prop: { label: 'Ménages propriétaires', legend: 'Ménages propriétaires, %', f: pc, note: 'Part des ménages propriétaires de leur résidence principale.', src: 'INSEE, recensement' },
+  chom: { label: 'Chômage', legend: 'Chômage au recensement, %', f: pc, note: 'Part des actifs de 15 à 64 ans qui se déclarent au chômage. Plus élevé que le taux officiel, mesuré autrement.', src: 'INSEE, recensement' },
+  evol: { label: 'Évolution de la population', legend: 'Évolution par an de 2016 à 2022, %', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, note: 'Rythme annuel moyen entre 2016 et 2022.', src: 'INSEE, recensement' },
   dens: { label: 'Densité de population', legend: 'Habitants par km²', f: (x) => `${n0(x)} hab./km²`, note: 'Population municipale rapportée à la surface.', src: 'INSEE' },
 };
-const PROFILE = ['pop', 'dens', 'rev', 'pauv', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'camb', 'vac', 'pass'];
+const PROFILE = ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'camb', 'vac', 'pass'];
 const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
@@ -72,6 +76,6 @@ export class Indicators {
       return v === null ? null : { label: t.label, value: t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
     }).filter(Boolean);
     const abc = this.value('abc', code);
-    return { rows, abc: abc && (ABC[abc] || abc) };
+    return { rows, abc: abc && (ABC[abc] || abc), radon: this.value('radon', code) };
   }
 }

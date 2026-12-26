@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Une erreur dans une vente DVF
+    url: https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees
+    about: Les ventes viennent de l'administration fiscale. Les erreurs de saisie se signalent à la source.

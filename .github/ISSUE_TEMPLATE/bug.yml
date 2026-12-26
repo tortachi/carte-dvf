@@ -1,0 +1,14 @@
+name: Signaler un problème
+description: Une erreur d'affichage, un prix étrange, une fonction en panne
+labels: [bug]
+body:
+  - type: textarea
+    id: constat
+    attributes: { label: Que s'est-il passé ?, description: Et à quoi vous attendiez-vous ? }
+    validations: { required: true }
+  - type: input
+    id: lien
+    attributes: { label: Lien de la carte, description: "Bouton Partager : il contient la position et les filtres." }
+  - type: input
+    id: appareil
+    attributes: { label: Appareil et navigateur, placeholder: "iPhone, Safari" }

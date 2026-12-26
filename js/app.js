@@ -263,7 +263,7 @@ function layersPanel() {
       const on = state.layers.has(l.id);
       return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l)));
     }))),
-    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN.'));
+    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, transport.data.gouv.fr.'));
   box.scrollTop = top;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
@@ -547,10 +547,11 @@ function parcelView() {
 function communeView() {
   const p = state.place;
   if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !statsDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
-  const { rows, abc } = indic.profile(p.code);
+  const { rows, abc, radon } = indic.profile(p.code);
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
       h('tbody', {}, rows.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france))))),
+    radon && h('p', {}, h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `), 'Gaz naturel du sous-sol, classement officiel par commune.'),
     h('p', { class: 'note' }, 'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.'),
     h('details', {}, h('summary', {}, 'Comprendre ces chiffres'), h('ul', { class: 'defs' }, Object.values(THEMES).filter((t) => t.note).map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)))));
 }

@@ -1,0 +1,12 @@
+name: Proposer une donnée publique
+description: Un jeu de données officiel qui manque à la carte
+labels: [enhancement]
+body:
+  - type: input
+    id: source
+    attributes: { label: Lien vers la donnée, placeholder: "https://www.data.gouv.fr/datasets/…" }
+    validations: { required: true }
+  - type: textarea
+    id: usage
+    attributes: { label: À quoi servirait-elle sur la carte ? }
+    validations: { required: true }

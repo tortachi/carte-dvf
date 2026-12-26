@@ -2,7 +2,9 @@
 // Usage : node scripts/build-communes.mjs   (demande la commande « unzip »)
 // Une source en panne ne bloque pas la publication : on reprend alors la dernière version en ligne.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { execFileSync, spawn } from 'node:child_process';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
@@ -48,6 +50,35 @@ const SOURCES = {
       const pick = (k) => Object.fromEntries(rows.map((r) => [r.CODGEO, num(r[k])]).filter(([, v]) => v !== null));
       return { year: 2021, rev: pick('MED21'), pauv: pick('TP6021') };
     } finally { await rm(dir, { recursive: true, force: true }); }
+  },
+  // Recensement : une seule très large table, lue ligne à ligne.
+  async recensement() {
+    const dir = await mkdtemp(join(tmpdir(), 'rp-')), zip = process.env.DOSSIER_ZIP || join(dir, 'd.zip');
+    try {
+      if (!process.env.DOSSIER_ZIP) await pipeline(Readable.fromWeb((await get('https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet_31_12_2025.zip')).body), createWriteStream(zip));
+      const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
+      const evol = {}, sec = {}, prop = {}, chom = {};
+      let ix = null;
+      for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
+        const c = cells(line);
+        if (!ix) { ix = Object.fromEntries(c.map((k, i) => [k, i])); if (!('P22_RSECOCC' in ix)) throw new Error('format inattendu'); continue; }
+        const v = (k) => num(c[ix[k]]), ratio = (o, a, b, min) => { if (a !== null && b >= min) o[c[0]] = +((a / b) * 100).toFixed(1); };
+        ratio(sec, v('P22_RSECOCC'), v('P22_LOG'), 20);
+        ratio(prop, v('P22_RP_PROP'), v('P22_RP'), 20);
+        ratio(chom, v('P22_CHOM1564'), v('P22_ACT1564'), 50);
+        const a = v('P16_POP'), b = v('P22_POP');
+        if (a >= 50 && b) evol[c[0]] = +(((b / a) ** (1 / 6) - 1) * 100).toFixed(1);
+      }
+      if (await done) throw new Error('archive incomplète');
+      return { year: 2022, evol, sec, prop, chom };
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  },
+  async radon() {
+    const { rows } = table((await (await get(DG + '531e3fbc-719b-4d71-8504-ce607eab553b')).text()).replaceAll(',', ';'));
+    const radon = {};
+    for (const r of rows) { const n = +r.classe_potentiel_radon?.match(/\d/)?.[0]; if (n && +r.valeur > 0) radon[r.geocode_commune] = n; }
+    return { year: 2026, radon };
   },
   async taxes() {
     const base = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/fiscalite-locale-des-particuliers';
