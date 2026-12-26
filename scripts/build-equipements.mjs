@@ -10,7 +10,8 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EQUIP, equipTile } from '../js/equip.js';
+import { EQUIP } from '../js/equip.js';
+import { tileOf } from '../js/core.js';
 
 const URL_BPE = 'https://www.insee.fr/fr/statistiques/fichier/8217525/BPE25.zip'; // à actualiser chaque année
 const OUT = fileURLToPath(new URL('../data/equip/', import.meta.url));
@@ -35,7 +36,7 @@ try {
     const type = TYPE[c[h.TYPEQU]], lon = parseFloat(c[h.LONGITUDE]), lat = parseFloat(c[h.LATITUDE]);
     if (!type || !lon || !lat) continue;
     counts[type] = (counts[type] || 0) + 1;
-    const key = equipTile(lon, lat), list = tiles.get(key) ?? tiles.set(key, []).get(key);
+    const key = tileOf(lon, lat), list = tiles.get(key) ?? tiles.set(key, []).get(key);
     // Pas de nom quand il s'agit souvent de celui d'une personne (médecins, artisans).
     list.push([type, +lon.toFixed(5), +lat.toFixed(5), EQUIP[type].anonymous ? '' : c[h.NOMRS].slice(0, 60)]);
   }

@@ -24,8 +24,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm test
@@ -41,12 +41,14 @@ jobs:
           path: |
             data/ventes
             data/stats.json
+            data/stats-com.json
+            data/index
           key: dvf-${{ steps.src.outputs.v }}-${{ hashFiles('scripts/build-data.mjs', 'js/core.js') }}
       - name: Fabriquer les données
         if: steps.cache.outputs.cache-hit != 'true'
         run: npm run data
       # Fichiers annuels lourds de l'INSEE : refaits une fois par mois, ou si les scripts changent.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: publics
         with:
           path: |
@@ -60,8 +62,18 @@ jobs:
         run: |
           npm run data:communes &
           a=$!
-          npm run data:equipements || echo "::warning::Commerces et services non actualisés"
+          npm run data:equipements && ok=1 || echo "::warning::Commerces et services non actualisés"
           wait $a
+          [ -z "$ok" ] || echo "complet=1" >> "$GITHUB_ENV"
+      # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
+      - uses: actions/cache/save@v4
+        if: env.complet == '1'
+        with:
+          path: |
+            data/communes.json
+            data/qpv.json
+            data/equip
+          key: ${{ steps.publics.outputs.cache-primary-key }}
       - name: Assembler le site
         run: |
           mkdir _site
@@ -70,4 +82,4 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
         with:
-          timeout: 1200000
+          timeout: 600000

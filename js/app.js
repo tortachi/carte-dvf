@@ -1,5 +1,5 @@
 import { Map as GLMap, NavigationControl, GeolocateControl, ScaleControl, AttributionControl } from '../vendor/maplibre-gl.mjs';
-import { KINDS, KIND_LABEL, matches, usable, median, breaks, classOf, mergeSales, yearOnYear, inPolygon, estimate, toCsv, niceRound } from './core.js';
+import { KINDS, KIND_LABEL, matches, usable, median, breaks, classOf, mergeSales, yearOnYear, inPolygon, estimate, toCsv, niceRound, tilesIn, communesIn } from './core.js';
 import { $, h, n0, eur, eurm2, m2, pct, day, plural, tip, untip, priceScale, trendCharts } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { Indicators, THEMES } from './indicators.js';
@@ -64,51 +64,68 @@ function load(code, name) {
   if (c && c.status !== 'error') { c.used = Date.now(); return; }
   communes.set(code, { name, sales: [], status: 'loading', used: Date.now() });
   const dep = code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
-  worker.postMessage({ key: code, url: new URL(`data/ventes/${dep}/${code}.json.gz`, document.baseURI).href });
+  worker.postMessage({ key: code, url: new URL(`data/ventes/${dep}/${code}.json.gz?v=2`, document.baseURI).href });
 }
-function loadVisible() {
-  if (!isLocal()) { status(null); return; }
-  if (!stats) { if (statsDone) status('Les données de ventes ne sont pas encore générées pour ce site.'); return; }
-  const { clientWidth: w, clientHeight: hh } = map.getContainer();
-  const found = new Map();
-  // On sonde une grille : les communes proches du centre passent en premier.
-  const grid = [];
-  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) grid.push([(i / 8) * (w - 2) + 1, (j / 8) * (hh - 2) + 1]);
-  grid.sort((a, b) => Math.hypot(a[0] - w / 2, a[1] - hh / 2) - Math.hypot(b[0] - w / 2, b[1] - hh / 2));
-  for (const pt of grid) {
-    const fs = map.queryRenderedFeatures(pt, { layers: ['arr-fill', 'com-fill'] });
-    const f = fs.find((x) => x.layer.id === 'arr-fill') || fs[0];
-    if (f && !found.has(f.properties.code_insee)) found.set(f.properties.code_insee, f.properties.nom_officiel);
-  }
-  // Paris, Lyon et Marseille sont publiés par arrondissement.
-  for (const c of ['75056', '69123', '13055']) found.delete(c);
-  const codes = [...found].slice(0, MAX_COMMUNES);
-  codes.forEach(([c, n]) => load(c, n));
-  state.place = codes[0] ? { code: codes[0][0], name: codes[0][1] } : null;
-  if (communes.size > 40) [...communes].filter(([c]) => !found.has(c)).sort((a, b) => a[1].used - b[1].used).slice(0, communes.size - 40).forEach(([c]) => communes.delete(c));
-  reportLoading(found.size > MAX_COMMUNES);
-  if (!scanned) { scanned = true; if (state.tab !== 'estimer') render(); }
+const tiles = new Map();
+/** Communes ayant des ventes dans un cadre, d'après l'index du site : inutile d'attendre la carte. */
+async function communesAt(box) {
+  const parts = await Promise.all(tilesIn(box).map((k) => {
+    if (!tiles.has(k)) tiles.set(k, fetch(`data/index/${k}.json`).then((r) => { if (r.status === 404) return {}; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).catch((e) => { tiles.delete(k); throw e; }));
+    return tiles.get(k);
+  }));
+  return communesIn(parts, box);
 }
-function reportLoading(more) {
-  const list = [...communes.values()], busy = list.filter((c) => c.status === 'loading'), bad = list.filter((c) => c.status === 'error');
+const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+/** Cadre qu'aura la carte à une position donnée : on charge les ventes pendant le déplacement. */
+function frameAt([lon, lat], zoom) {
+  const { clientWidth: w, clientHeight: hh } = map.getContainer(), deg = 360 / (512 * 2 ** zoom), dx = (w / 2) * deg, dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
+  return [lon - dx, lat - dy, lon + dx, lat + dy];
+}
+function prepare(center, zoom) {
+  if (zoom >= LOCAL_ZOOM) communesAt(frameAt(center, zoom)).then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c.code, c.name))).catch(() => {});
+}
+let active = [], scan = 0, more = false;
+async function loadVisible() {
+  const run = ++scan;
+  if (!isLocal()) { active = []; scanned = true; $('progress').hidden = true; if (state.tab !== 'estimer') render(); return; }
+  let found;
+  try { found = await communesAt(frame()); } catch (e) { console.warn(e); if (run === scan) { scanned = true; status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => { status(null); loadVisible(); }); render(); } return; }
+  if (run !== scan) return;
+  more = found.length > MAX_COMMUNES;
+  const codes = found.slice(0, MAX_COMMUNES), before = active.join();
+  codes.forEach((c) => load(c.code, c.name));
+  active = codes.map((c) => c.code);
+  state.place = found[0] ? { code: found[0].code, name: found[0].name } : null;
+  if (communes.size > 40) [...communes].filter(([c]) => !active.includes(c)).sort((a, b) => a[1].used - b[1].used).slice(0, communes.size - 40).forEach(([c]) => communes.delete(c));
+  scanned = true;
+  reportLoading();
+  // L'échelle de couleurs ne porte que sur les communes affichées.
+  if (active.join() !== before) refreshData(); else if (state.tab !== 'estimer') render();
+}
+const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
+function reportLoading() {
+  const list = visible(), busy = list.filter((c) => c.status === 'loading'), bad = list.filter((c) => c.status === 'error');
   $('progress').hidden = !busy.length;
+  if (state.drawing || state.picking) return;
   if (busy.length) status(null);
   else if (bad.length) status(`Les ventes de ${bad.map((c) => c.name).slice(0, 3).join(', ')} n’ont pas pu être chargées.`, 'Réessayer', () => { loadVisible(); });
-  else if (more) status('Zoomez pour charger toutes les communes affichées.');
+  else if (more) status(`Seules les ${MAX_COMMUNES} communes les plus proches du centre sont affichées.`, 'Zoomer', () => map.easeTo({ zoom: map.getZoom() + 1 }));
   else status(null);
 }
 function status(text, action, fn) {
   const el = $('status');
   el.hidden = !text;
+  clearTimeout(status.timer);
+  if (text && !action) status.timer = setTimeout(() => { el.hidden = true; }, 7000);
   if (text) el.replaceChildren(text, action ? h('button', { onclick: fn }, action) : '');
 }
 
 let queued, scanned = false;
-const waiting = () => isLocal() && (!scanned || [...communes.values()].some((c) => c.status === 'loading'));
+const waiting = () => isLocal() && (!scanned || visible().some((c) => c.status === 'loading'));
 function refreshData() {
   reportLoading();
   clearTimeout(queued);
-  queued = setTimeout(() => { all = mergeSales([...communes.values()].map((c) => c.sales)); refresh(); }, 60);
+  queued = setTimeout(() => { all = mergeSales(visible().map((c) => c.sales)); refresh(); if (!waiting()) national(); }, 20);
 }
 
 /** Recalcule filtre, échelle de couleurs, carte et panneau. */
@@ -123,38 +140,51 @@ function refresh() {
 
 /* ---------- Carte ---------- */
 const PCI = { source: 'pci', sourceLayer: 'parcelle' };
-let painted = [];
 function drawSales() {
   if (!map.getSource('sales')) return;
   const list = state.tab === 'estimer' && state.estOut?.ok ? state.estOut.comps.map((c) => c.sale) : filtered;
   const byParcel = new Map();
   for (const s of list) if (s.lon !== null) { const g = byParcel.get(s.parcel); if (g) g.push(s); else byParcel.set(s.parcel, [s]); }
   const features = [], colors = ramp(), none = css('--none');
-  for (const id of painted) map.removeFeatureState({ ...PCI, id });
-  painted = [];
+  const plots = new Map();
   for (const [parcel, g] of byParcel) {
     const ok = g.filter(usable).map((s) => s.ppm2), med = ok.length ? median(ok) : null;
     const color = med === null ? none : colors[classOf(med, scale)];
     features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [g[0].lon, g[0].lat] }, properties: { parcel, n: g.length, color, med: med ?? 0 } });
-    const ids = new Set(g.flatMap((s) => s.parcels));
-    for (const id of ids) { map.setFeatureState({ ...PCI, id }, { color }); painted.push(id); }
+    for (const s of g) for (const id of s.parcels) plots.set(id, color);
   }
   map.getSource('sales').setData({ type: 'FeatureCollection', features });
+  parcelColors = plots; paintParcels();
+}
+let parcelColors = null;
+/** Colorie le cadastre, seulement à l'échelle où il est visible. */
+function paintParcels() {
+  if (!parcelColors || map.getZoom() < 14.8 || !map.getSource('pci')) return;
+  map.removeFeatureState(PCI);
+  for (const [id, color] of parcelColors) map.setFeatureState({ ...PCI, id }, { color });
+  parcelColors = null;
 }
 
+let natDone = {};
 function paintNational() {
+  if (!isLocal()) { national(); if (map.getZoom() > 6.5) towns(); if (state.theme !== 'prix') indicators(); }
   if (!stats) return;
   const m = natMetric(), enough = (v) => v && v[m] && v[m + 3] >= 5, theme = themed() && state.theme, colors = ramp(theme ? 'b' : 'r');
   if (theme) natScale = { ...indic.scale(theme) };
-  else {
+  else if (natScale.stamp !== `${m}${!!stats.com}`) {
+    natScale = { stamp: `${m}${!!stats.com}` };
     natScale.dep = breaks(Object.values(stats.dep).filter(enough).map((v) => v[m]));
     // Pondérée par les ventes : sinon les milliers de petites communes écrasent les nuances des villes.
-    natScale.com = breaks(Object.values(stats.com).filter(enough).flatMap((v) => new Array(Math.ceil(v[m + 3] / 50)).fill(v[m])));
+    natScale.com = stats.com && breaks(Object.values(stats.com).filter(enough).flatMap((v) => new Array(Math.ceil(v[m + 3] / 50)).fill(v[m])));
   }
   if (!map.getSource('dep')) return;
   const deps = theme && indic.departments(theme);
+  const z = map.getZoom(), stamp = [state.theme, !!theme, m, !!stats.com].join();
   for (const [key, src, sourceLayers] of [['dep', 'dep', [undefined]], ['com', 'adm', ['commune', 'arrondissement_municipal']]]) {
-    const ids = new Set([...Object.keys(stats[key]), ...(key === 'com' && indic ? Object.keys(indic.com) : key === 'dep' && deps ? Object.keys(deps) : [])]);
+    // Des milliers de communes : on ne les colorie qu'à l'échelle utile, et une fois par thème.
+    if (natDone[key] === stamp || (key === 'dep' ? z > 8.5 : z < 7.5 || z > LOCAL_ZOOM + 0.2)) continue;
+    natDone[key] = stamp;
+    const ids = new Set([...Object.keys(stats[key] || {}), ...(key === 'com' && indic ? Object.keys(indic.com) : key === 'dep' && deps ? Object.keys(deps) : [])]);
     for (const id of ids) {
       const v = areaValue(key, id);
       const color = v === null ? null : colors[classOf(v, natScale[key])];
@@ -165,7 +195,7 @@ function paintNational() {
 /** Valeur affichée pour un département (« dep ») ou une commune (« com »), selon le thème. */
 function areaValue(key, id) {
   if (themed()) return key === 'dep' ? indic.departments(state.theme)[id] ?? null : indic.value(state.theme, id);
-  const v = stats?.[key][id], m = natMetric();
+  const v = stats?.[key]?.[id], m = natMetric();
   return v && v[m] && v[m + 3] >= 5 ? v[m] : null;
 }
 const showValue = (v) => (themed() ? THEMES[state.theme].f(v) : `${eurm2(v)} (médiane)`);
@@ -268,11 +298,11 @@ function layersPanel() {
   if (box.hidden) return;
   const top = box.scrollTop, groups = Object.groupBy ? Object.groupBy(LAYERS, (l) => l.group) : LAYERS.reduce((a, l) => ((a[l.group] ??= []).push(l), a), {});
   const toggle = (id, label, on, fn, extra) => h('div', { class: 'opt' }, h('label', {}, h('input', { type: 'checkbox', id, checked: on, onchange: fn }), label), extra);
-  box.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Couches de la carte'), h('button', { class: 'link', onclick: closeLayers }, 'Fermer')),
+  box.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Couches de la carte'), h('span', {}, state.layers.size > 0 && h('button', { class: 'link', onclick: () => [...state.layers].forEach(toggleLayer) }, 'Tout retirer'), h('button', { class: 'link', onclick: closeLayers }, 'Fermer'))),
     h('fieldset', {}, h('legend', {}, 'Fond'), toggle('bg-sat', 'Vue aérienne', state.sat, toggleSat), toggle('bg-dark', 'Mode sombre', dark(), toggleTheme)),
     ...Object.entries(groups).map(([g, list]) => h('fieldset', {}, h('legend', {}, g), list.map((l) => {
       const on = state.layers.has(l.id);
-      return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l)));
+      return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l), l.hint && h('p', { class: 'note' }, l.hint)));
     }))),
     h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, transport.data.gouv.fr.'));
   box.scrollTop = top;
@@ -317,7 +347,7 @@ let styleRun = 0;
 async function setBase() {
   const run = ++styleRun, style = await basemap(dark());
   if (run !== styleRun) return;
-  painted = [];
+  natDone = {};
   map.setStyle(style, { diff: false });
   map.once('style.load', () => { addLayers(); });
 }
@@ -369,23 +399,36 @@ function onClick(e) {
     return;
   }
   const f = pickAt(e.point), poly = map.getZoom() >= 15 && map.queryRenderedFeatures(e.point, { layers: ['pci-fill'] })[0];
+  if (!$('layers').hidden && phone()) return closeLayers();
   if (f) selectParcel(f.properties.parcel, null, f.geometry.coordinates.slice()); else if (poly) selectParcel(poly.properties.idu, poly.properties, p);
   else if (state.parcel) selectParcel(null);
+  // Sur téléphone, la parcelle touchée ne doit pas finir cachée sous la fiche.
+  if (state.parcel && e.point.y > map.getContainer().clientHeight - hidden() - 50) map.easeTo({ center: p, offset: [0, -hidden() / 2] });
 }
+const touch = () => matchMedia('(pointer: coarse)').matches, tap = () => (touch() ? 'Touchez' : 'Cliquez sur');
+const phone = () => matchMedia('(max-width: 760px)').matches;
+/** Hauteur de carte cachée par le panneau, sur téléphone. */
+const hidden = () => (phone() && $('panel').dataset.snap === 'half' ? innerHeight * 0.56 - 112 : 0);
 function selectParcel(id, info, at, fromHistory) {
   const opening = id && !state.parcel, closing = !id && state.parcel;
+  if (opening) { state.scroll = $('panel').scrollTop; state.origin = null; }
   // Fermer la fiche revient à l'étape précédente, pour ne pas empiler l'historique.
   if (closing && !fromHistory && history.state?.fiche) { state.back = true; history.back(); }
   state.parcel = id; state.parcelInfo = info || null; state.parcelAt = at || null;
   if (map.getLayer('pci-sel')) map.setFilter('pci-sel', ['==', ['get', 'idu'], id || '']);
   if (id) openSheet(true);
+  // On retrouve la liste et le cadre d'où l'on venait.
+  if (closing) { state.restore = { at: state.scroll, id: closing }; if (state.origin) map.jumpTo(state.origin); state.origin = null; }
   render(true);
+  if (opening) $('view').querySelector('.back')?.focus({ preventScroll: true });
   if (!closing || !state.back) writeHash(opening);
 }
 addEventListener('popstate', () => {
   if (state.back) { state.back = false; return writeHash(); }
   const id = new URLSearchParams(location.hash.slice(1)).get('p');
+  const closing = !id && state.parcel, c = (new URLSearchParams(location.hash.slice(1)).get('c') || '').split(',').map(Number);
   if (id !== state.parcel) selectParcel(id, null, null, true);
+  if (!closing && c.length === 3 && c.every(Number.isFinite)) map.jumpTo({ center: [c[1], c[0]], zoom: c[2] });
 });
 function highlight(parcel) { if (map.getLayer('hover')) map.setFilter('hover', ['==', ['get', 'parcel'], parcel || '']); }
 
@@ -396,8 +439,8 @@ function addVertex(p, px) {
   state.drawing.push(p); drawZone(); drawHint();
 }
 function drawHint() {
-  if (state.drawing.length < 3) status('Cliquez sur la carte pour placer les coins de la zone.', 'Annuler', stopDraw);
-  else status('Recliquez sur le premier point pour fermer la zone.', 'Terminer', closeZone);
+  if (state.drawing.length < 3) status(tap() + ' la carte pour placer les coins de la zone.', 'Annuler', stopDraw);
+  else status((touch() ? 'Touchez à nouveau' : 'Recliquez sur') + ' le premier point pour fermer la zone.', 'Terminer', closeZone);
 }
 function closeZone() { state.zone = state.drawing; stopDraw(); state.shown = 40; render(true); openSheet(true); }
 function stopDraw() {
@@ -434,28 +477,41 @@ function inScope(list) {
   const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
   return list.filter((s) => s.lon !== null && s.lon >= w && s.lon <= e && s.lat >= so && s.lat <= n);
 }
+const TITLE = document.title;
 function render(top) {
   const view = $('view');
   view.classList.toggle('stale', waiting() && !state.parcel);
   let kids;
+  tabs();
   if (state.parcel) kids = parcelView();
-  else if (state.tab === 'estimer') kids = [tabs(), estimateView()];
+  else if (state.tab === 'estimer') kids = [estimateView()];
   else if (!isLocal()) kids = nationalView();
-  else kids = [tabs(), state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
+  else kids = [state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
   view.replaceChildren(...[kids].flat().filter(Boolean));
   if (top === true) $('panel').scrollTop = 0;
-  legend(); syncTools(); summary(); chips(); layersPanel(); highlight(null);
+  $('panel').classList.toggle('fiche', !!state.parcel);
+  $('controls').hidden = !!state.parcel || state.tab === 'estimer' || (state.tab === 'commune' && isLocal());
+  document.title = state.parcel ? `${view.querySelector('h2')?.textContent || 'Parcelle'} | Au m²` : TITLE;
+  if (state.restore && !state.parcel && !waiting()) {
+    const { at, id } = state.restore; state.restore = null; $('panel').scrollTop = at;
+    view.querySelector(`[data-parcel="${id}"]`)?.focus({ preventScroll: true });
+  }
+  legend(); syncTools(); summary(); chips(); highlight(null);
 }
 /** Sur mobile, l'essentiel reste lisible quand le panneau est replié. */
 function summary() {
   const el = $('summary'), ok = isLocal() ? inScope(filtered).filter(usable) : [];
-  if (!isLocal()) return el.replaceChildren(h('b', {}, 'Touchez un département ou cherchez une adresse'));
+  if (!isLocal()) return el.replaceChildren(h('b', {}, 'Touchez un département'));
   el.replaceChildren(h('b', {}, waiting() && !ok.length ? 'Les ventes arrivent' : ok.length ? eurm2(median(ok.map((s) => s.ppm2))) : 'Aucune vente ici'), h('span', {}, `${state.zone ? 'Zone dessinée' : state.place?.name || ''}${ok.length ? `, ${plural(ok.length, 'vente')}` : ''}`));
 }
 function tabs() {
-  const set = (t) => { state.tab = t; state.shown = 40; drawTarget(); drawSales(); render(); };
-  return h('div', { class: 'tabs', role: 'tablist' }, [['marche', 'Marché'], ['ventes', 'Ventes'], ['commune', 'Commune'], ['estimer', 'Estimer']].map(([k, l]) =>
-    h('button', { role: 'tab', 'aria-selected': String(state.tab === k), onclick: () => { set(k); $('view').querySelector('[aria-selected=true]')?.focus(); } }, l)));
+  const set = (t) => { state.tab = t; state.shown = 40; drawTarget(); drawSales(); render(true); };
+  const list = [['marche', 'Marché'], ['ventes', 'Ventes'], ['commune', 'Commune'], ['estimer', 'Estimer']], go = (k) => { set(k); $('tabs').querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); };
+  const on = list.findIndex(([k]) => k === state.tab), held = $('tabs').contains(document.activeElement);
+  $('tabs').hidden = !!state.parcel || (!isLocal() && state.tab !== 'estimer');
+  $('tabs').onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(list[(on + d + list.length) % list.length][0]); } };
+  $('tabs').replaceChildren(...list.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(state.tab === k), tabindex: state.tab === k ? 0 : -1, onclick: () => go(k) }, l)));
+  if (held) $('tabs').querySelector('[aria-selected=true]').focus({ preventScroll: true });
 }
 const placeName = () => (state.zone ? 'Zone dessinée' : state.place?.name || 'Secteur affiché');
 const where = () => (state.zone ? 'dans la zone dessinée' : 'dans le cadre de la carte');
@@ -463,7 +519,7 @@ const where = () => (state.zone ? 'dans la zone dessinée' : 'dans le cadre de l
 function marketView() {
   const base = inScope(state.base || []), list = inScope(filtered), ok = list.filter(usable);
   const kind = KINDS[state.f.type];
-  if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : 'Aucune vente ici'), !waiting() && h('p', { class: 'sub' }, 'Déplacez la carte, élargissez les filtres ou choisissez un autre type de bien.'));
+  if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : 'Aucune vente ici'), !waiting() && h('p', { class: 'sub' }, 'Déplacez la carte, élargissez les filtres ou choisissez un autre type de bien.'), !waiting() && NUM_KEYS.some((k) => state.f[k] != null) && h('p', {}, h('button', { class: 'btn', onclick: () => $('freset').onclick() }, 'Effacer les filtres')));
   const out = [h('h2', {}, placeName()), h('p', { class: 'sub' }, `${kind.label} ${where()}`)];
   if (ok.length) {
     const med = median(ok.map((s) => s.ppm2)), yoy = yearOnYear(ok);
@@ -486,7 +542,7 @@ function marketView() {
 }
 const quant = (list, q) => { const v = list.map((s) => s.ppm2).sort((a, b) => a - b); return v[Math.round((v.length - 1) * q)]; };
 
-const SORTS = { date: ['Plus récentes', (a, b) => (a.date < b.date ? 1 : -1)], cher: ['Prix décroissant', (a, b) => b.price - a.price], bas: ['Prix croissant', (a, b) => a.price - b.price], m2: ['€/m² décroissant', (a, b) => (b.ppm2 ?? -1) - (a.ppm2 ?? -1)], m2bas: ['€/m² croissant', (a, b) => (a.ppm2 ?? 1e12) - (b.ppm2 ?? 1e12)] };
+const SORTS = { date: ['Plus récentes', (a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)], cher: ['Prix décroissant', (a, b) => b.price - a.price], bas: ['Prix croissant', (a, b) => a.price - b.price], m2: ['€/m² décroissant', (a, b) => (b.ppm2 ?? -1) - (a.ppm2 ?? -1)], m2bas: ['€/m² croissant', (a, b) => (a.ppm2 ?? 1e12) - (b.ppm2 ?? 1e12)] };
 function salesView() {
   const list = inScope(filtered).sort(SORTS[state.sort][1]);
   return h('div', {}, h('h2', {}, placeName()), h('p', { class: 'sub' }, !list.length && waiting() ? 'Les ventes arrivent' : `${plural(list.length, 'vente')} ${where()}`),
@@ -498,7 +554,7 @@ function salesView() {
 }
 const describe = (s) => [KIND_LABEL[s.kind], s.area ? m2(s.area) : '', s.rooms ? plural(s.rooms, 'pièce') : ''].filter(Boolean).join(', ');
 function saleRow(s, extra) {
-  return h('button', { onpointerenter: () => highlight(s.parcel), onpointerleave: () => highlight(null), onfocus: () => highlight(s.parcel), onblur: () => highlight(null), onclick: () => { if (s.lon !== null) map.easeTo({ center: [s.lon, s.lat], zoom: Math.max(map.getZoom(), 17) }); selectParcel(s.parcel, null, s.lon !== null ? [s.lon, s.lat] : null); } },
+  return h('button', { onpointerenter: () => highlight(s.parcel), onpointerleave: () => highlight(null), onfocus: () => highlight(s.parcel), onblur: () => highlight(null), 'data-parcel': s.parcel, onclick: () => { const from = { center: map.getCenter(), zoom: map.getZoom() }, at = s.lon !== null ? [s.lon, s.lat] : null; selectParcel(s.parcel, null, at); if (at) { state.origin = from; map.easeTo({ center: at, zoom: Math.max(from.zoom, 17), offset: [0, -hidden() / 2] }); } } },
     h('b', {}, s.addr || 'Adresse non précisée'), h('b', {}, eur(s.price)),
     h('span', {}, describe(s)), h('span', {}, s.ppm2 ? eurm2(s.ppm2) : ''),
     h('span', {}, extra || day(s.date)), h('span', {}, s.city));
@@ -527,7 +583,7 @@ function parcelView() {
   }
   const loading = !c || c.status === 'loading';
   const area = state.parcelInfo?.contenance;
-  const out = [h('p', { class: 'ficheTop' }, h('button', { class: 'link', onclick: () => selectParcel(null) }, 'Retour aux résultats'), at && h('button', { class: 'btn save', 'aria-pressed': String(isSaved(id)), onclick: () => toggleSaved(id, label, at) }, isSaved(id) ? 'Enregistré' : 'Enregistrer')),
+  const out = [h('p', { class: 'ficheTop' }, h('button', { class: 'back', onclick: () => selectParcel(null) }, 'Résultats'), at && h('button', { class: 'btn save', 'aria-pressed': String(isSaved(id)), onclick: () => toggleSaved(id, label, at) }, isSaved(id) ? 'Enregistré' : 'Enregistrer')),
     h('h2', {}, label),
     h('p', { class: 'sub' }, `Section ${id.slice(8, 10).replace(/^0/, '')}, parcelle ${+id.slice(10)}${area ? `, ${m2(area)}` : ''}. Référence ${id}.`),
     at && h('p', { class: 'links' }, h('a', { href: `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${at[1]},${at[0]}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir la rue'),
@@ -541,12 +597,14 @@ function parcelView() {
     const gap = local && local.length >= 10 ? ppm2 / median(local) - 1 : null;
     const items = new Map();
     for (const it of s.items) { const k = [KIND_LABEL[it.type], it.area ? m2(it.area) : '', it.rooms ? plural(it.rooms, 'pièce') : ''].filter(Boolean).join(', '); items.set(k, (items.get(k) || 0) + 1); }
+    // Un seul logement et ses dépendances : une phrase suffit, pas de liste.
+    const annex = s.items.filter((i) => i.type !== 'dependance').length === 1 && s.items.length - 1;
     out.push(h('article', { class: 'deed' }, h('div', { class: 'price' }, eur(s.price)),
       h('p', { class: 'sub' }, `${s.nature}, le ${day(s.date)}`),
-      h('p', {}, h('b', {}, describe(s)), ppm2 ? `, soit ${eurm2(ppm2)}` : ''),
+      h('p', {}, h('b', {}, describe(s)), annex > 0 && `, avec ${plural(annex, 'dépendance')}`, ppm2 ? `, soit ${eurm2(ppm2)}` : ''),
       gap !== null && h('p', {}, Math.abs(gap) < 0.03 ? `Dans la médiane de ${s.city}.` : `${pct(Math.abs(gap)).slice(1)} ${gap > 0 ? 'au-dessus' : 'en dessous'} de la médiane de ${s.city} pour ce type de bien.`),
       prev && h('p', {}, `${pct(s.price / prev.price - 1)} depuis la vente du ${day(prev.date)}.`),
-      (items.size > 1 || s.items.length > 1) && h('ul', {}, [...items].map(([k, n]) => h('li', {}, n > 1 ? `${n} × ${k}` : k))),
+      !(annex > 0) && s.items.length > 1 && h('ul', {}, [...items].map(([k, n]) => h('li', {}, n > 1 ? `${n} × ${k}` : k))),
       s.land && s.kind !== 'terrain' ? h('p', { class: 'sub' }, `Terrain : ${m2(s.land)}`) : null,
       s.parcels.length > 1 && h('p', { class: 'sub' }, `Vente portant sur ${s.parcels.length} parcelles.`),
       s.note && h('span', { class: 'flag' }, NOTES[s.note])));
@@ -557,7 +615,8 @@ function parcelView() {
 
 function communeView() {
   const p = state.place;
-  if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !statsDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
+  indicators(); towns();
+  if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !indicDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
   const { rows, abc, radon } = indic.profile(p.code);
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
@@ -566,13 +625,13 @@ function communeView() {
     h('p', { class: 'note' }, 'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.'),
     h('details', {}, h('summary', {}, 'Comprendre ces chiffres'), h('ul', { class: 'defs' }, Object.values(THEMES).filter((t) => t.note).map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)))));
 }
-function setThemeKey(k) { state.theme = k; paintNational(); render(); writeHash(); }
+function setThemeKey(k) { state.theme = k; if (k !== 'prix') indicators(); paintNational(); render(); writeHash(); }
 function nationalView() {
   const m = natMetric(), label = KINDS[['logement', 'maison', 'appartement'][m]].label.toLowerCase(), th = themed() && THEMES[state.theme];
   const out = [h('h2', {}, 'Combien se vendent vraiment les biens, rue par rue'), h('p', { class: 'sub' }, 'Cherchez une adresse, ou zoomez jusqu’aux parcelles pour lire chaque vente publiée par l’administration fiscale.'),
     h('p', { class: 'actions' }, h('button', { class: 'btn main', onclick: () => { openSheet(false); locate.trigger(); } }, 'Voir autour de moi'), h('button', { class: 'btn', onclick: () => { state.tab = 'estimer'; drawTarget(); render(true); openSheet(true); } }, 'Estimer un bien')), savedView()];
   if (stats) {
-    if (indic) out.push(h('label', { class: 'theme' }, 'Colorer la carte selon', h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } }, Object.entries(THEMES).filter(([k]) => k === 'prix' || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
+    out.push(h('label', { class: 'theme' }, 'Colorer la carte selon', h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } }, Object.entries(THEMES).filter(([k]) => k === 'prix' || !indic || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
     if (th) out.push(h('p', { class: 'note' }, `${th.note} Source : ${th.src}.`));
     else if (!['logement', 'maison', 'appartement'].includes(state.f.type)) out.push(h('p', { class: 'flag' }, `À cette échelle, la carte montre les logements. Zoomez pour voir : ${KINDS[state.f.type].label.toLowerCase()}.`));
     const rows = Object.keys(th ? indic.departments(state.theme) : stats.dep).map((c) => [c, areaValue('dep', c)]).filter(([c, v]) => v !== null && deps?.[c]).sort((a, b) => b[1] - a[1]);
@@ -589,6 +648,27 @@ function chips() {
   $('chips').replaceChildren(...NUM_KEYS.filter((k) => state.f[k] != null).map((k) => h('button', { type: 'button', 'aria-label': `Retirer le filtre : ${names[k](state.f[k])}`, onclick: () => { state.f[k] = null; controls.grid(); changed(); } }, names[k](state.f[k]), h('span', { 'aria-hidden': 'true' }, ' ×'))));
 }
 let deps = null, locate;
+/* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
+const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const once = (fn) => { let p; return () => (p ??= fn()); };
+const repaint = () => { paintNational(); if (!isLocal() || state.tab === 'commune') render(); };
+const national = once(async () => {
+  const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
+  stats = st; statsDone = true;
+  if (st) { YEARS = st.years; controls.grid(); }
+  if (dg) deps = Object.fromEntries(dg.features.map((f) => { let b = [180, 90, -180, -90]; const walk = (c) => (typeof c[0] === 'number' ? (b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]) : c.forEach(walk)); walk(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[b[0], b[1]], [b[2], b[3]]] }]; }));
+  repaint();
+});
+const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; repaint(); });
+let indicDone = false;
+const indicators = once(async () => {
+  // Le rendement locatif croise les loyers et les prix par commune : il faut les deux.
+  const [raw] = await Promise.all([getJson('data/communes.json'), towns()]);
+  if (raw) indic = new Indicators(raw, stats);
+  indicDone = true;
+  if (!raw && state.theme !== 'prix') status('Les indicateurs communaux ne répondent pas. Rechargez la page.');
+  repaint();
+});
 function goDep(c) { const d = deps?.[c]; if (d) { state.tab = 'marche'; map.fitBounds(d.box, { padding: 30, minZoom: 8 }); openSheet(false); } }
 
 function legend() {
@@ -598,7 +678,8 @@ function legend() {
   const th = !local && themed() && THEMES[state.theme], fam = th ? 'b' : 'r';
   const label = local ? KINDS[state.f.type].label : KINDS[['logement', 'maison', 'appartement'][natMetric()]].label;
   el.replaceChildren(h('div', {}, th ? th.legend : `${label}, €/m²${local ? '' : map.getZoom() < 8 ? ' par département' : ' par commune'}`),
-    h('div', { class: 'scale' }, [0, 1, 2, 3, 4].map((i) => h('i', { style: `background:var(--${fam}${i})` })), [0, ...b].map((x) => h('span', {}, x >= 100 ? n0(x) : String(x).replace('.', ',')))));
+    h('div', { class: 'scale' }, [0, 1, 2, 3, 4].map((i) => h('i', { style: `background:var(--${fam}${i})` })), [0, ...b].map((x) => h('span', {}, x >= 100 ? n0(x) : String(x).replace('.', ',')))),
+    local ? h('div', { class: 'grey' }, h('i', {}), 'Prix atypique ou vente groupée') : '');
 }
 
 /* ---------- Estimation ---------- */
@@ -613,7 +694,7 @@ function estimateView() {
   const addr = h('input', { type: 'search', autocomplete: 'off', placeholder: '12 rue de la Plage, Soulac', value: e.label, role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'est-hits' });
   const form = h('form', { class: 'est', onsubmit: (ev) => { ev.preventDefault(); runEstimate(); } },
     h('label', { class: 'wide', style: 'position:relative' }, 'Adresse du bien', addr, box),
-    h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', onclick: () => { state.picking = true; openSheet(false); map.getCanvas().style.cursor = 'crosshair'; status('Cliquez sur l’emplacement du bien.', 'Annuler', () => { state.picking = false; map.getCanvas().style.cursor = ''; status(null); }); } }, 'Placer le bien sur la carte')),
+    h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', onclick: () => { state.picking = true; openSheet(false); map.getCanvas().style.cursor = 'crosshair'; status(tap() + ' l’emplacement du bien.', 'Annuler', () => { state.picking = false; map.getCanvas().style.cursor = ''; status(null); }); } }, 'Placer le bien sur la carte')),
     h('label', {}, 'Type', h('select', { onchange: (ev) => { e.kind = ev.target.value; state.estOut = null; render(); } }, ['appartement', 'maison'].map((k) => h('option', { value: k, selected: k === e.kind }, KIND_LABEL[k])))),
     field('Surface habitable (m²)', 'area', { required: true, min: 9, max: 1000 }), field('Pièces', 'rooms', { max: 30 }), e.kind === 'maison' ? field('Terrain (m²)', 'land') : null,
     h('div', { class: 'wide' }, h('button', { class: 'btn main' }, 'Estimer le prix')));
@@ -631,19 +712,18 @@ async function runEstimate() {
   state.estOut = { ok: false, msg: 'Recherche des ventes comparables…' };
   drawTarget(); render(); openSheet(true);
   // Le niveau 13 couvre le rayon de recherche et charge les communes voisines.
-  const moved = new Promise((r) => map.once('idle', r));
   map.jumpTo({ center: e.point, zoom: 13 });
-  await moved; loadVisible();
+  await loadVisible();
   const limit = Date.now() + 45000;
-  while ([...communes.values()].some((c) => c.status === 'loading') && Date.now() < limit) await new Promise((r) => setTimeout(r, 150));
+  while (visible().some((c) => c.status === 'loading') && Date.now() < limit) await new Promise((r) => setTimeout(r, 150));
   await new Promise((r) => setTimeout(r, 120));
   if (run !== estRun) return;
-  if (![...communes.values()].some((c) => c.status === 'ready')) return say('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion et relancez l’estimation.');
+  if (!visible().some((c) => c.status === 'ready')) return say('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion et relancez l’estimation.');
   const out = estimate(all, { kind: e.kind, area: +e.area, rooms: +e.rooms || 0, land: +e.land || 0, lon: e.point[0], lat: e.point[1] });
   if (!out.ok) out.msg = `Seulement ${plural(out.count, 'vente comparable', 'ventes comparables')} dans un rayon de 4 km : c’est trop peu pour estimer ce bien.`;
   state.estOut = out; state.tab = 'estimer';
   drawSales(); render();
-  if (out.ok) map.easeTo({ center: e.point, zoom: { 250: 16, 500: 15.3, 1000: 14.3, 2000: 13.4, 4000: 12.5 }[out.radius] });
+  if (out.ok) map.easeTo({ center: e.point, offset: [0, -hidden() / 2], zoom: { 250: 16, 500: 15.3, 1000: 14.3, 2000: 13.4, 4000: 12.5 }[out.radius] });
 }
 function estimateResult(o) {
   if (!o.ok) return h('p', { class: 'flag', role: 'status' }, o.msg);
@@ -706,14 +786,17 @@ function controls() {
   types.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(order[(order.indexOf(state.f.type) + d + order.length) % order.length]); } });
   paint();
   const grid = () => {
-    const pair = (label, a, b, u) => h('div', {}, h('span', {}, label), ...[[a, 'min'], [b, 'max']].map(([k, w]) => h('input', { type: 'number', min: 0, inputmode: 'numeric', placeholder: w, 'aria-label': `${label} ${w}. ${u}`, value: state.f[k] ?? '', onchange: (e) => { state.f[k] = e.target.value === '' ? null : +e.target.value; changed(); } })));
+    const pair = (label, a, b, u) => h('div', {}, h('span', {}, label), ...[[a, 'min'], [b, 'max']].map(([k, w]) => h('input', { type: 'number', min: 0, inputmode: 'numeric', placeholder: w, 'aria-label': `${label} ${w}. ${u}`, value: state.f[k] ?? '', onchange: (e) => { state.f[k] = e.target.value === '' ? null : +e.target.value; if (state.f[a] != null && state.f[b] != null && state.f[a] > state.f[b]) { [state.f[a], state.f[b]] = [state.f[b], state.f[a]]; grid(); } changed(); } })));
     const yr = (k, w) => h('select', { 'aria-label': w, onchange: (e) => { state.f[k] = e.target.value ? +e.target.value : null; changed(); } }, h('option', { value: '' }, w), YEARS.map((y) => h('option', { value: y, selected: state.f[k] === y }, y)));
     $('fgrid').replaceChildren(h('div', {}, h('span', {}, 'Années'), yr('from', 'Depuis'), yr('to', 'Jusqu’à')), pair('Prix (€)', 'priceMin', 'priceMax', 'euros'), pair('Surface (m²)', 'areaMin', 'areaMax', 'm²'), pair('Pièces', 'roomsMin', 'roomsMax', 'pièces'), pair('Terrain (m²)', 'landMin', 'landMax', 'm²'));
   };
   controls.grid = grid; grid(); countFilters();
   $('freset').onclick = () => { for (const k of NUM_KEYS) state.f[k] = null; grid(); changed(); };
   $('search').onsubmit = (e) => e.preventDefault();
-  suggest($('q'), $('hits'), (x) => { store.set('recent', [x, ...store.get('recent').filter((y) => y.label !== x.label)].slice(0, 5)); $('q').value = x.label; $('q').blur(); openSheet(false); if (state.tab === 'estimer') { state.tab = 'marche'; drawTarget(); } selectParcel(x.parcel || null, null, x.parcel ? x.center : null); map.flyTo({ center: x.center, zoom: x.zoom, speed: 2.2 }); });
+  suggest($('q'), $('hits'), (x) => { store.set('recent', [x, ...store.get('recent').filter((y) => y.label !== x.label)].slice(0, 5)); $('q').value = x.label; $('q').blur(); openSheet(false); if (state.tab === 'estimer') { state.tab = 'marche'; drawTarget(); } prepare(x.center, x.zoom); selectParcel(x.parcel || null, null, x.parcel ? x.center : null); map.flyTo({ center: x.center, zoom: x.zoom, speed: 2.2 }); });
+  let snap = null;
+  $('q').addEventListener('focus', () => { if (phone()) { snap = $('panel').dataset.snap; setSheet('full'); } });
+  $('q').addEventListener('blur', () => { if (snap) setSheet(snap); snap = null; });
   sheetDrag();
   $('t-layers').onclick = () => { const box = $('layers'), open = box.hidden; box.hidden = !open; $('t-layers').setAttribute('aria-expanded', String(open)); if (open) { openSheet(false); layersPanel(); } };
   $('home').onclick = (e) => { e.preventDefault(); state.zone = null; state.tab = 'marche'; drawZone(); drawTarget(); selectParcel(null); map.fitBounds([[-5.2, 41.3], [9.6, 51.1]]); };
@@ -731,7 +814,7 @@ async function start() {
   const at = readHash();
   try { if (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'; } catch {}
   try {
-    map = new GLMap({ container: 'map', style: { version: 8, sources: {}, layers: [] }, ...(at || { bounds: [[-5.2, 41.3], [9.6, 51.1]] }), minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, attributionControl: false });
+    map = new GLMap({ container: 'map', style: { version: 8, sources: {}, layers: [] }, ...(at || { bounds: [[-5.2, 41.3], [9.6, 51.1]] }), minZoom: 4, maxZoom: 19.5, locale: { 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'GeolocateControl.FindMyLocation': 'Me localiser', 'GeolocateControl.LocationNotAvailable': 'Position indisponible', 'AttributionControl.ToggleAttribution': 'Sources de la carte', 'Map.Title': 'Carte des ventes' }, dragRotate: false, pitchWithRotate: false, attributionControl: false });
   } catch { status('La carte a besoin de WebGL. Activez l’accélération graphique de votre navigateur.'); return; }
   window.__map = map;
   map.touchZoomRotate.disableRotation();
@@ -744,17 +827,11 @@ async function start() {
   map.on('mousemove', onMove); map.on('mouseout', untip); map.on('click', onClick);
   map.on('error', (e) => { if (!/404|AJAXError/.test(String(e.error?.message))) console.warn(e.error); });
   setSheet(state.parcel ? 'half' : 'peek');
-  map.on('movestart', untip);
-  let last = '';
-  map.on('moveend', () => { scanned = false; writeHash(); loadLive(); if (state.tab !== 'estimer') render(); });
-  // « idle » : les limites communales sont dessinées, on sait donc quoi charger.
-  map.on('idle', () => { const k = map.getBounds().toString(); if (k === last) { if (!scanned) { scanned = true; render(); } return; } if (!map.getLayer('com-fill') || !map.isSourceLoaded('adm')) return; last = k; loadVisible(); });
+  map.on('movestart', (e) => { untip(); if (e.originalEvent) state.origin = null; });
+  map.on('moveend', () => { scanned = false; writeHash(); loadLive(); paintParcels(); paintNational(); layersPanel(); loadVisible(); });
+  map.on('zoom', () => { if (!isLocal()) paintNational(); });
+  if (!at && !state.parcel) national();
   controls(); setBase(); render();
-  const [st, dg, ind] = await Promise.all(['data/stats.json', 'data/departements.json', 'data/communes.json'].map((u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-  stats = st; statsDone = true;
-  if (st) { YEARS = st.years; controls.grid(); }
-  if (ind) indic = new Indicators(ind, st);
-  if (dg) deps = Object.fromEntries(dg.features.map((f) => { let b = [180, 90, -180, -90]; const walk = (c) => (typeof c[0] === 'number' ? (b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]) : c.forEach(walk)); walk(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[b[0], b[1]], [b[2], b[3]]] }]; }));
-  paintNational(); render(); if (map.getLayer('com-fill')) loadVisible();
+  loadVisible();
 }
 start();

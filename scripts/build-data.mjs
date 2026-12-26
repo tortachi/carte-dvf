@@ -1,6 +1,7 @@
 // Fabrique les données du site à partir des fichiers officiels geo-dvf :
 //   data/ventes/{dép}/{commune}.json.gz   toutes les ventes d'une commune
-//   data/stats.json                       médianes par commune et par département
+//   data/index/{x}_{y}.json               communes ayant des ventes, par carreau de 0,2°
+//   data/stats.json, stats-com.json       médianes par département et par commune
 // Usage : node scripts/build-data.mjs [33 75 …]   (sans argument : toute la France)
 // Derrière un proxy : NODE_USE_ENV_PROXY=1
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -8,14 +9,14 @@ import { createGunzip, gzipSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { SaleBuilder, usable, median, packSales } from '../js/core.js';
+import { SaleBuilder, usable, median, packSales, addToIndex } from '../js/core.js';
 
 const BASE = 'https://files.data.gouv.fr/geo-dvf/latest/csv';
 const OUT = fileURLToPath(new URL('../data/', import.meta.url));
 const year = new Date().getFullYear();
 const ALL = [...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, '0')).filter((d) => !['20', '57', '67', '68'].includes(d)), '2A', '2B', '971', '972', '973', '974'];
 const DEPS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
-const com = {}, dep = {}, years = new Set();
+const com = {}, dep = {}, index = {}, years = new Set();
 let total = 0, bytes = 0, files = 0;
 
 async function sales(y, d) {
@@ -44,6 +45,7 @@ async function run(d) {
     const list = await sales(y, d);
     if (list.length) years.add(y);
     total += list.length;
+    addToIndex(index, list);
     for (const s of list) {
       // Une vente à cheval sur deux communes figure dans les deux fichiers.
       for (const c of new Set([s.com, ...s.parcels.map((p) => p.slice(0, 5))])) (lists[c] ??= []).push(s);
@@ -69,5 +71,9 @@ await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) a
 const missing = DEPS.filter((d) => !dep[d]);
 if (missing.length) throw new Error(`Aucune vente pour : ${missing.join(', ')}`);
 const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-await writeFile(`${OUT}stats.json`, JSON.stringify({ years: [...years].sort(), dep: sorted(dep), com: sorted(com) }));
+await writeFile(`${OUT}stats.json`, JSON.stringify({ years: [...years].sort(), dep: sorted(dep) }));
+await writeFile(`${OUT}stats-com.json`, JSON.stringify(sorted(com)));
+await rm(`${OUT}index`, { recursive: true, force: true });
+await mkdir(`${OUT}index`, { recursive: true });
+for (const [k, tile] of Object.entries(index)) await writeFile(`${OUT}index/${k}.json`, JSON.stringify(Object.fromEntries(Object.entries(tile).map(([c, [name, cells]]) => [c, [name, [...cells]]]))));
 console.log(`${total} ventes, ${files} fichiers, ${(bytes / 1e6).toFixed(1)} Mo, années ${[...years].sort().join(', ')}`);

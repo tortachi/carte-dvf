@@ -4,3 +4,5 @@ node_modules/
 data/communes.json
 data/equip/
 data/qpv.json
+data/stats-com.json
+data/index/

@@ -1,6 +1,6 @@
 // Données publiques lues en direct : couches de carte et environnement d'une parcelle.
-import { distance, inPolygon } from './core.js';
-import { EQUIP, equipTiles } from './equip.js';
+import { distance, inPolygon, tilesIn } from './core.js';
+import { EQUIP } from './equip.js';
 import { h, n0, eur, m2, plural, day } from './ui.js';
 
 const GEO = 'https://data.geopf.fr';
@@ -23,7 +23,7 @@ const PLACES = {
 const IRVE = 'irve_geojson_30-09-2026_wfs:irve';
 
 export const LAYERS = [
-  { id: 'dpe', group: 'Logement et énergie', label: 'Diagnostics énergétiques', live: true, min: 15, key: Object.entries(DPE).map(([k, c]) => [c, k]) },
+  { id: 'dpe', group: 'Logement et énergie', label: 'Diagnostics énergétiques', live: true, min: 15, key: Object.entries(DPE).map(([k, c]) => [c, k]), hint: 'Les 1 500 plus récents du cadre.' },
   { id: 'solaire', group: 'Logement et énergie', label: 'Potentiel solaire des toits', solid: true, tiles: wmts('CADASTRES.SOLAIRES.DETAILLES', 'CADASTRES.SOLAIRES.DETAILLES', 'PM_6_18'), min: 15, max: 18, opacity: 0.8, image: `${GEO}/annexes/ressources/legendes/ENR/CADASTRES.SOLAIRES.DETAILLES-legend.png` },
   { id: 'plu', group: 'Urbanisme et patrimoine', label: 'Zones du plan d’urbanisme', solid: true, tiles: wms('zone_secteur'), size: 512, min: 12, max: 19, opacity: 0.45, key: [['#e60000', 'Urbaine (U)'], ['#ff6565', 'À urbaniser (AU)'], ['#ffff00', 'Agricole (A)'], ['#56aa02', 'Naturelle (N)']] },
   { id: 'mh', group: 'Urbanisme et patrimoine', label: 'Abords des monuments historiques', tiles: wms('monument_historique'), size: 512, min: 12, max: 19, opacity: 0.55, key: [['#ff8000', 'Avis des Bâtiments de France requis']] },
@@ -76,7 +76,7 @@ export async function livePoints(id, [w, s, e, n], signal) {
     });
   }
   if (id === 'commerces') {
-    return (await equipment(equipTiles([w, s, e, n]))).filter((x) => x[1] >= w && x[1] <= e && x[2] >= s && x[2] <= n)
+    return (await equipment(tilesIn([w, s, e, n]))).filter((x) => x[1] >= w && x[1] <= e && x[2] >= s && x[2] <= n)
       .map(([k, lon, lat, name]) => point([lon, lat], { text: EQUIP[k].text, color: EQUIP[k].color, ink: '#fff', title: name || EQUIP[k].label, line1: name ? EQUIP[k].label : '', line2: '' }));
   }
   if (PLACES[id]) {
@@ -92,7 +92,8 @@ export async function livePoints(id, [w, s, e, n], signal) {
     }
     return [...st.values()].map((o) => point(o.at, { text: 'R', color: o.kw >= 50 ? '#0d2f73' : '#1d5fd1', ink: '#fff', title: o.p.nom_enseigne || 'Station de recharge', line1: `${plural(o.n, 'point')} de charge${o.kw ? `, jusqu’à ${n0(o.kw)} kW` : ''}`, line2: o.p.adresse_station || '' }));
   }
-  const { results } = await json(eduUrl('fr-en-annuaire-education', `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'nom_etablissement,type_etablissement,statut_public_prive,position'), signal);
+  // L'export n'est pas plafonné à 100 réponses, contrairement à la recherche.
+  const results = await json(eduUrl('fr-en-annuaire-education', `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'nom_etablissement,type_etablissement,statut_public_prive,position', 1000).replace('/records?', '/exports/json?'), signal);
   return results.filter((r) => r.position).map((r) => point([r.position.lon, r.position.lat], { text: r.type_etablissement[0], color: SCHOOL[r.type_etablissement], ink: '#fff', title: r.nom_etablissement, line1: `${r.type_etablissement === 'Ecole' ? 'École' : r.type_etablissement}, ${(r.statut_public_prive || '').toLowerCase()}`, line2: '' }));
 }
 const equipCache = new Map();
@@ -111,7 +112,7 @@ async function equipment(tiles) {
   return lists.flat();
 }
 const wfsBox = async (layer, [w, s, e, n], where, geom, signal) => {
-  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 1500, TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}` });
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 5000, TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}` });
   return (await json(`${GEO}/wfs/ows?${q}`, signal)).features.filter((f) => f.geometry);
 };
 /** Milieu de l'emprise d'une géométrie. */
@@ -179,7 +180,7 @@ const area = async (at) => {
 
 const far = (d) => (d < 1000 ? `${n0(Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
 const nearby = async (at) => {
-  const list = await equipment(equipTiles([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09]));
+  const list = await equipment(tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09]));
   const best = {};
   for (const [k, lon, lat, name] of list) { const d = distance(...at, lon, lat); if (!best[k] || d < best[k].d) best[k] = { d, name }; }
   return [h('ul', { class: 'mini' }, Object.entries(EQUIP).map(([k, e]) => h('li', {}, h('i', { class: 'letter', style: `background:${e.color};color:#fff` }, e.text),

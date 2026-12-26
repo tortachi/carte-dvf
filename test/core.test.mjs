@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSales, estimate, breaks, histogram, trend, inPolygon, mergeSales, splitCsv, matches, distance, packSales, unpackSales } from '../js/core.js';
+import { parseSales, estimate, breaks, histogram, trend, inPolygon, mergeSales, splitCsv, matches, distance, packSales, unpackSales, addToIndex, communesIn, tilesIn, tileOf } from '../js/core.js';
 
 const HEADER = 'id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,adresse_numero,adresse_suffixe,adresse_nom_voie,adresse_code_voie,code_postal,code_commune,nom_commune,code_departement,ancien_code_commune,ancien_nom_commune,id_parcelle,ancien_id_parcelle,numero_volume,lot1_numero,lot1_surface_carrez,lot2_numero,lot2_surface_carrez,lot3_numero,lot3_surface_carrez,lot4_numero,lot4_surface_carrez,lot5_numero,lot5_surface_carrez,nombre_lots,code_type_local,type_local,surface_reelle_bati,nombre_pieces_principales,code_nature_culture,nature_culture,code_nature_culture_speciale,nature_culture_speciale,surface_terrain,longitude,latitude';
 const row = (o) => {
@@ -35,7 +35,7 @@ test('les dispositions distinctes s’additionnent', () => {
 test('format compact : aller-retour sans perte, doublons entre communes écartés', () => {
   const list = parse(house, { id_mutation: '2024-2', surface_terrain: '10', longitude: '', latitude: '' }, { ...house, id_mutation: '2024-3', nature_mutation: 'Echange', id_parcelle: '33514000AB0001' }, { id_mutation: '2024-3', nature_mutation: 'Echange', id_parcelle: '33544000AB0002', surface_terrain: '9' });
   const back = unpackSales(JSON.parse(JSON.stringify(packSales(list))));
-  assert.deepEqual(back, list);
+  assert.deepEqual(back, list.sort((a, b) => (a.id < b.id ? -1 : 1)));
   assert.equal(mergeSales([list, back]).length, 3);
 });
 test('numéro cadastral fictif ignoré', () => assert.equal(parse({ ...house, adresse_numero: '9003' })[0].addr, 'Rue de la Plage'));
@@ -60,4 +60,20 @@ test('estimation : retrouve le prix local et refuse sans comparables', () => {
   const e = estimate([...near, ...far], { kind: 'maison', area: 100, lon: -1.12, lat: 45.51 });
   assert.ok(e.ok && e.ppm2 > 2900 && e.ppm2 < 3110 && e.low <= e.mid && e.mid <= e.high);
   assert.equal(estimate(near, { kind: 'appartement', area: 100, lon: -1.12, lat: 45.51 }).ok, false);
+});
+test('format compact : locaux multiples, numéros bis, parcelle hors commune', () => {
+  const list = parse({ ...house, adresse_numero: '4', adresse_suffixe: 'B' }, { code_type_local: '3', surface_reelle_bati: '0' }, { id_mutation: '2025-77', code_type_local: '1', surface_reelle_bati: '80' }, { id_mutation: '2025-77', code_type_local: '4', surface_reelle_bati: '30', id_parcelle: '33544000ZZ0001' });
+  const back = unpackSales(JSON.parse(JSON.stringify(packSales(list))));
+  const bag = (s) => ({ ...s, parcels: [...s.parcels].sort(), items: s.items.map((i) => JSON.stringify(i)).sort() });
+  assert.deepEqual(back.map(bag), list.map(bag));
+  assert.equal(back[0].addr, '4b Rue de la Plage');
+});
+test('repérage des communes du cadre, la plus proche du centre en tête', () => {
+  const [a] = parse(house), b = { ...a, com: '33544', city: 'Vensac', lon: -1.05, lat: 45.41 }, index = {};
+  addToIndex(index, [a, b]);
+  assert.deepEqual(Object.keys(index).sort(), [tileOf(-1.05, 45.41)]);
+  assert.notEqual(tileOf(-1.05, 45.41), tileOf(-0.95, 45.41));
+  const box = [-1.13, 45.4, -1.04, 45.52], found = communesIn(tilesIn(box).map((k) => index[k] || {}), box);
+  assert.deepEqual(found.map((c) => c.code).sort(), ['33514', '33544']);
+  assert.deepEqual(communesIn(Object.values(index), [-1.125, 45.505, -1.115, 45.515]).map((c) => c.name), ['Soulac-sur-Mer']);
 });
