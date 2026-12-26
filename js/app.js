@@ -187,10 +187,10 @@ function addLayers() {
   map.addSource('target', { type: 'geojson', data: EMPTY });
 
   map.addLayer({ id: 'ortho', type: 'raster', source: 'ortho', layout: { visibility: state.sat ? 'visible' : 'none' } }, firstLabel);
-  map.addLayer({ id: 'dep-fill', type: 'fill', source: 'dep', maxzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': 0.75 } }, firstLabel);
+  map.addLayer({ id: 'dep-fill', type: 'fill', source: 'dep', maxzoom: 8, paint: { 'fill-color': stateColor } }, firstLabel);
   map.addLayer({ id: 'dep-line', type: 'line', source: 'dep', maxzoom: 8, paint: { 'line-color': paper, 'line-width': 1 } }, firstLabel);
   for (const [id, layer] of [['com', 'commune'], ['arr', 'arrondissement_municipal']]) {
-    map.addLayer({ id: id + '-fill', type: 'fill', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'fill-color': stateColor, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0.68, LOCAL_ZOOM, 0] } }, firstLabel);
+    map.addLayer({ id: id + '-fill', type: 'fill', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'fill-color': stateColor } }, firstLabel);
     map.addLayer({ id: id + '-line', type: 'line', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'line-color': ['step', ['zoom'], paper, LOCAL_ZOOM, ink], 'line-opacity': ['step', ['zoom'], 0.7, LOCAL_ZOOM, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 1.2] } }, firstLabel);
   }
   addRasters(firstLabel);
@@ -213,16 +213,27 @@ function addLayers() {
   }
   map.addLayer({ id: 'hover', type: 'circle', source: 'sales', filter: ['==', ['get', 'parcel'], ''], paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': focus, 'circle-stroke-width': 4, 'circle-radius': 14 } });
   map.addLayer({ id: 'target', type: 'circle', source: 'target', paint: { 'circle-color': focus, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-radius': 9 } });
-  drawZone(); drawTarget(); drawSales(); paintNational(); loadLive();
+  drawZone(); drawTarget(); drawSales(); paintNational(); shadePrices(); loadLive();
 }
 
 /* ---------- Couches publiques ---------- */
 const LIVE = LAYERS.filter((l) => l.live);
 function addRasters(before) {
   for (const l of LAYERS) if (!l.live && state.layers.has(l.id) && !map.getLayer('ov-' + l.id)) {
+    if (l.geo) {
+      map.addSource('ov-' + l.id, { type: 'geojson', data: l.geo });
+      map.addLayer({ id: 'ov-' + l.id, type: 'fill', source: 'ov-' + l.id, minzoom: l.min, paint: { 'fill-color': l.color, 'fill-opacity': 0.25, 'fill-outline-color': l.color } }, before);
+      continue;
+    }
     map.addSource('ov-' + l.id, { type: 'raster', tiles: [l.tiles], tileSize: l.size || 256, minzoom: l.min, maxzoom: l.max });
     map.addLayer({ id: 'ov-' + l.id, type: 'raster', source: 'ov-' + l.id, minzoom: l.min, paint: { 'raster-opacity': l.opacity } }, before);
   }
+}
+/** Les couleurs de prix s'effacent quand une couche de fond est affichée par-dessus. */
+function shadePrices() {
+  const k = LAYERS.some((l) => !l.live && state.layers.has(l.id)) ? 0.15 : 1;
+  if (map.getLayer('dep-fill')) map.setPaintProperty('dep-fill', 'fill-opacity', 0.75 * k);
+  for (const id of ['com', 'arr']) if (map.getLayer(id + '-fill')) map.setPaintProperty(id + '-fill', 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 10.5, 0.68 * k, LOCAL_ZOOM, 0]);
 }
 function toggleLayer(id) {
   const l = LAYERS.find((x) => x.id === id), on = !state.layers.has(id);
@@ -235,7 +246,7 @@ function toggleLayer(id) {
     else if (on) addRasters('pci-fill');
     else if (map.getLayer('ov-' + id)) { map.removeLayer('ov-' + id); map.removeSource('ov-' + id); }
   }
-  layersPanel(); writeHash(); syncTools();
+  shadePrices(); layersPanel(); writeHash(); syncTools();
 }
 let liveRun = null;
 /** Recharge les points visibles ; un déplacement annule la demande précédente. */

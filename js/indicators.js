@@ -18,9 +18,12 @@ export const THEMES = {
   prop: { label: 'Ménages propriétaires', legend: 'Ménages propriétaires, %', f: pc, note: 'Part des ménages propriétaires de leur résidence principale.', src: 'INSEE, recensement' },
   chom: { label: 'Chômage', legend: 'Chômage au recensement, %', f: pc, note: 'Part des actifs de 15 à 64 ans qui se déclarent au chômage. Plus élevé que le taux officiel, mesuré autrement.', src: 'INSEE, recensement' },
   evol: { label: 'Évolution de la population', legend: 'Évolution par an de 2016 à 2022, %', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, note: 'Rythme annuel moyen entre 2016 et 2022.', src: 'INSEE, recensement' },
+  med: { label: 'Accès à un médecin généraliste', legend: 'Consultations accessibles par habitant et par an', f: (x) => `${d1(x)} par an`, note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.', src: 'DREES' },
+  fibre: { label: 'Accès à la fibre', legend: 'Locaux raccordables à la fibre, %', f: pc, note: 'Part des logements et locaux professionnels raccordables.', src: 'Arcep, Ma connexion internet' },
+  dette: { label: 'Dette de la commune', legend: 'Dette, € par habitant', f: (x) => `${n0(x)} €/hab.`, note: 'Encours de dette de la commune par habitant, budgets annexes compris.', src: 'Observatoire des finances locales (OFGL)' },
   dens: { label: 'Densité de population', legend: 'Habitants par km²', f: (x) => `${n0(x)} hab./km²`, note: 'Population municipale rapportée à la surface.', src: 'INSEE' },
 };
-const PROFILE = ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'camb', 'vac', 'pass'];
+const PROFILE = ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'fibre', 'vac', 'pass'];
 const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },

@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: textarea
     id: constat
-    attributes: { label: Que s'est-il passé ?, description: Et à quoi vous attendiez-vous ? }
+    attributes: { label: "Que s'est-il passé ?", description: "Et à quoi vous attendiez-vous ?" }
     validations: { required: true }
   - type: input
     id: lien

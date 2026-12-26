@@ -1,5 +1,5 @@
 // Données publiques lues en direct : couches de carte et environnement d'une parcelle.
-import { distance } from './core.js';
+import { distance, inPolygon } from './core.js';
 import { EQUIP, equipTiles } from './equip.js';
 import { h, n0, eur, m2, plural, day } from './ui.js';
 
@@ -36,10 +36,11 @@ export const LAYERS = [
   { id: 'sport', group: 'Vie quotidienne', label: 'Équipements sportifs', live: true, min: 13, key: [[PLACES.sport.color, 'Stade, piscine, gymnase']] },
   { id: 'culture', group: 'Vie quotidienne', label: 'Lieux culturels', live: true, min: 13, key: [[PLACES.culture.color, 'Musée, salle, bibliothèque']] },
   { id: 'irve', group: 'Vie quotidienne', label: 'Bornes de recharge', live: true, min: 13, key: [['#1d5fd1', 'Moins de 50 kW'], ['#0d2f73', '50 kW et plus']] },
-  { id: 'vie', group: 'Quartier, carreaux de 200 m', label: 'Niveau de vie', ...insee('NIVEAU.DE.VIE') },
-  { id: 'proprio', group: 'Quartier, carreaux de 200 m', label: 'Part de propriétaires', ...insee('PART.MENAGES.PROPRIETAIRES') },
-  { id: 'social', group: 'Quartier, carreaux de 200 m', label: 'Logements sociaux', ...insee('PART.LOGEMENTS.SOCIAUX') },
-  { id: 'ancien', group: 'Quartier, carreaux de 200 m', label: 'Logements d’avant 1945', ...insee('PART.LOGEMENTS.AVANT.1945') },
+  { id: 'qpv', group: 'Quartier', label: 'Quartiers prioritaires 2024', geo: 'data/qpv.json', color: '#b3261e', min: 8, key: [['#b3261e', 'Politique de la ville']] },
+  { id: 'vie', group: 'Quartier', label: 'Niveau de vie', ...insee('NIVEAU.DE.VIE') },
+  { id: 'proprio', group: 'Quartier', label: 'Part de propriétaires', ...insee('PART.MENAGES.PROPRIETAIRES') },
+  { id: 'social', group: 'Quartier', label: 'Logements sociaux', ...insee('PART.LOGEMENTS.SOCIAUX') },
+  { id: 'ancien', group: 'Quartier', label: 'Logements d’avant 1945', ...insee('PART.LOGEMENTS.AVANT.1945') },
   { id: 'bruit', group: 'Risques et nature', label: 'Bruit des aéroports', tiles: wms('dgac_peb_plan_wmsv'), size: 512, min: 9, max: 19, opacity: 0.55, key: [['#e0705f', 'A, très fort'], ['#d9a55f', 'B, fort'], ['#5fe08c', 'C, modéré'], ['#5f84e0', 'D, faible']] },
   { id: 'feu', group: 'Risques et nature', label: 'Débroussaillement obligatoire', tiles: wmts('IGNF_DEBROUSSAILLEMENT-ZONES-OLD', 'normal', 'PM_6_18'), min: 11, max: 18, opacity: 0.5, key: [['#a55eb4', 'Zone à débroussailler']] },
   { id: 'sismique', group: 'Risques et nature', label: 'Zones sismiques', solid: true, tiles: wmts('COMMUNES.SISMICITE'), min: 6, max: 16, opacity: 0.6, key: [['#e8e3d3', 'Très faible'], ['#fce79e', 'Faible'], ['#fdbf81', 'Modérée'], ['#ef827f', 'Moyenne']] },
@@ -161,11 +162,18 @@ const energy = async (at) => {
   ];
 };
 
+let qpvFile = null;
+async function priority(at) {
+  qpvFile ??= json('data/qpv.json').catch((e) => { qpvFile = null; throw e; });
+  const inside = (rings) => inPolygon(at[0], at[1], rings[0]) && !rings.slice(1).some((r) => inPolygon(at[0], at[1], r));
+  return (await qpvFile).features.find(({ geometry: g }) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some(inside))?.properties.nom ?? null;
+}
 const area = async (at) => {
-  const [c] = await wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1);
-  if (!c) return [h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
+  const [[c], q] = await Promise.all([wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1), priority(at).catch(() => null)]);
+  const qpv = q && h('p', {}, h('b', {}, `Quartier prioritaire : ${q}.`), ' Des aides et une TVA réduite peuvent s’y appliquer.');
+  if (!c) return [qpv || '', h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
   const rows = [['Niveau de vie moyen', `${eur(c.ind_snv_div_ind)} par an`], ['Ménages propriétaires', c.men_prop_div_men], ['Logements sociaux', c.part_log_soc_div_men], ['Ménages pauvres', c.men_pauv_div_men], ['65 ans et plus', c.part_ind_65p_div_ind], ['Logements d’avant 1945', c.part_log_av45_div_men]];
-  return [h('table', {}, h('tbody', {}, rows.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, typeof b === 'number' ? `${Math.round(b)} %` : b))))),
+  return [qpv || '', h('table', {}, h('tbody', {}, rows.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, typeof b === 'number' ? `${Math.round(b)} %` : b))))),
     h('p', { class: 'note' }, `Carreau de 200 m, environ ${plural(Math.round(c.ind), 'habitant')}.${+c.i_car_est ? ' Trop peu peuplé : valeurs estimées par l’INSEE.' : ''}`)];
 };
 

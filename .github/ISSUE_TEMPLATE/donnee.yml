@@ -8,5 +8,5 @@ body:
     validations: { required: true }
   - type: textarea
     id: usage
-    attributes: { label: À quoi servirait-elle sur la carte ? }
+    attributes: { label: "À quoi servirait-elle sur la carte ?" }
     validations: { required: true }

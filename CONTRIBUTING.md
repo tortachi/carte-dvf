@@ -1,0 +1,40 @@
+# Contribuer
+
+Une erreur ou une idée ? Ouvrez un [signalement](https://github.com/tortachi/carte-dvf/issues/new/choose).
+
+## Lancer le site
+
+Il faut Node 22, Python 3 et la commande `unzip`. Aucun paquet à installer.
+
+```sh
+npm run data -- 33          # ventes d'un département (sans argument : toute la France)
+npm run data:communes       # indicateurs par commune, environ 200 Mo à télécharger
+npm run data:equipements    # commerces et services, environ 140 Mo à télécharger
+npm start                   # http://localhost:8000
+npm test
+```
+
+## Organisation
+
+| Fichier | Rôle |
+|---|---|
+| `js/core.js` | Calculs purs, testés : ventes, médianes, estimation |
+| `js/app.js` | Carte, panneau, filtres, navigation |
+| `js/context.js` | Couches publiques et environnement d'une parcelle |
+| `js/indicators.js` | Thèmes de la carte et portrait de commune |
+| `js/equip.js` | Types de commerces et découpage en carreaux |
+| `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
+| `scripts/` | Préparation des données |
+
+## Règles
+
+- Pas d'outil de compilation ni de dépendance : le navigateur lit les fichiers tels quels.
+- Seulement des données de producteurs publics, avec leur source et leur année affichées.
+- Aucun texte externe inséré comme HTML, aucun traceur.
+- `npm test` doit passer.
+
+## Ajouter une donnée
+
+- **Par commune** : une fonction dans `SOURCES` (`scripts/build-communes.mjs`), puis une entrée dans `THEMES` (`js/indicators.js`).
+- **Couche de carte** : une entrée dans `LAYERS` (`js/context.js`).
+- Dans les deux cas, compléter `docs/donnees.md`.

@@ -74,6 +74,35 @@ const SOURCES = {
       return { year: 2022, evol, sec, prop, chom };
     } finally { await rm(dir, { recursive: true, force: true }); }
   },
+  async medecins() {
+    const dir = await mkdtemp(join(tmpdir(), 'apl-')), file = join(dir, 'a.xlsx');
+    try {
+      await writeFile(file, Buffer.from(await (await get('https://data.drees.solidarites-sante.gouv.fr/api/v2/catalog/datasets/530_l-accessibilite-potentielle-localisee-apl/attachments/indicateur_d_apl_aux_medecins_generalistes_xlsx')).arrayBuffer()));
+      const part = (p) => execFileSync('unzip', ['-p', file, p], { maxBuffer: 2e8 }).toString();
+      // Un onglet par année, dans l'ordre : le dernier est le plus récent.
+      const sheets = [...part('xl/workbook.xml').matchAll(/<sheet [^>]*name="APL (\d{4})"[^>]*sheetId="(\d+)"/g)].map((m) => [+m[1], m[2]]).sort((a, b) => b[0] - a[0]);
+      const strings = [...part('xl/sharedStrings.xml').matchAll(/<si>(.*?)<\/si>/gs)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+      const med = {};
+      for (const [, row] of part(`xl/worksheets/sheet${sheets[0][1]}.xml`).matchAll(/<row [^>]*>(.*?)<\/row>/gs)) {
+        const c = Object.fromEntries([...row.matchAll(/<c r="([A-Z]+)\d+"([^>]*)>(?:<f>.*?<\/f>)?<v>([^<]*)/g)].map(([, k, a, v]) => [k, a.includes('t="s"') ? strings[+v] : v]));
+        if (/^\w{5}$/.test(c.A) && num(c.C) !== null) med[c.A] = +num(c.C).toFixed(1);
+      }
+      return { year: sheets[0][0], med };
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  },
+  async fibre() {
+    const { rows } = await csv('https://data.arcep.fr/fixe/maconnexioninternet/statistiques/last/commune/commune_techno.csv');
+    const fibre = {};
+    for (const r of rows) if (r.type === 'all' && num(r.nbr) > 0 && num(r.elig_ftth) !== null) fibre[r.code_insee] = Math.round((num(r.elig_ftth) / num(r.nbr)) * 100);
+    return { year: +rows[0].date.slice(0, 4), fibre };
+  },
+  async dette() {
+    const base = 'https://data.ofgl.fr/api/explore/v2.1/catalog/datasets/ofgl-base-communes-consolidee';
+    const { results } = await (await get(`${base}/records?group_by=exer&select=exer&limit=50`)).json();
+    const year = Math.max(...results.map((r) => parseInt(r.exer, 10)));
+    const { rows } = await csv(`${base}/exports/csv?${new URLSearchParams({ select: 'insee,euros_par_habitant', where: `agregat="Encours de dette" and exer=date'${year}'`, delimiter: ';' })}`);
+    return { year, dette: Object.fromEntries(rows.map((r) => [r.insee, num(r.euros_par_habitant)]).filter(([, v]) => v !== null).map(([c, v]) => [c, Math.round(v)])) };
+  },
   async radon() {
     const { rows } = table((await (await get(DG + '531e3fbc-719b-4d71-8504-ce607eab553b')).text()).replaceAll(',', ';'));
     const radon = {};
@@ -154,3 +183,25 @@ const com = {};
 for (const c of [...codes].sort()) if (/^(\d\d|2[AB])\d{3}$/.test(c)) com[c] = fields.map((k) => data[k][c] ?? null);
 await writeFile(new URL('../data/communes.json', import.meta.url), JSON.stringify({ fields, years, com }));
 console.log(`${Object.keys(com).length} communes, ${fields.join(' ')}`);
+
+// Contours des quartiers prioritaires 2024 (moins utile que le reste : un échec n'arrête rien).
+try {
+  const g = await (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json();
+  // Simplification (Douglas-Peucker, environ 4 m) : le fichier est lu par les téléphones.
+  const thin = (p) => {
+    if (p.length < 5) return p;
+    const keep = new Set([0, p.length - 1]), stack = [[0, p.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop(), [ax, ay] = p[a], dx = p[b][0] - ax, dy = p[b][1] - ay, len = Math.hypot(dx, dy);
+      let best = 0, at = -1;
+      for (let i = a + 1; i < b; i++) { const d = len ? Math.abs(dy * (p[i][0] - ax) - dx * (p[i][1] - ay)) / len : Math.hypot(p[i][0] - ax, p[i][1] - ay); if (d > best) { best = d; at = i; } }
+      if (best > 0.00004) { keep.add(at); stack.push([a, at], [at, b]); }
+    }
+    return keep.size < 4 ? p : p.filter((_, i) => keep.has(i));
+  };
+  const round = (x) => (typeof x[0][0] === 'number' ? thin(x).map((c) => [+c[0].toFixed(5), +c[1].toFixed(5)]) : x.map(round));
+  const features = g.features.filter((f) => f.geometry).map((f) => ({ type: 'Feature', geometry: { type: f.geometry.type, coordinates: round(f.geometry.coordinates) }, properties: { nom: f.properties.nom_quartier } }));
+  if (features.length < 1000) throw new Error('presque vide');
+  await writeFile(new URL('../data/qpv.json', import.meta.url), JSON.stringify({ type: 'FeatureCollection', features }));
+  console.log(`${features.length} quartiers prioritaires`);
+} catch (e) { console.warn(`::warning::Quartiers prioritaires indisponibles : ${e.message}`); }

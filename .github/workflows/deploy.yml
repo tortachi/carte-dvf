@@ -34,6 +34,7 @@ jobs:
         run: |
           v=$(curl -sfIL --retry 4 "https://files.data.gouv.fr/geo-dvf/latest/csv/$(($(date +%Y) - 2))/departements/33.csv.gz" | grep -i '^last-modified' | tail -1 | md5sum | cut -c1-12)
           echo "v=$v-$(date +%Y)" >> "$GITHUB_OUTPUT"
+          echo "mois=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: cache
         with:
@@ -44,12 +45,27 @@ jobs:
       - name: Fabriquer les données
         if: steps.cache.outputs.cache-hit != 'true'
         run: npm run data
-      - name: Réunir les indicateurs communaux
-        run: npm run data:communes
+      # Fichiers annuels lourds de l'INSEE : refaits une fois par mois, ou si les scripts changent.
+      - uses: actions/cache@v4
+        id: publics
+        with:
+          path: |
+            data/communes.json
+            data/qpv.json
+            data/equip
+          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'js/equip.js') }}
+          restore-keys: publics-
+      - name: Réunir les données publiques
+        if: steps.publics.outputs.cache-hit != 'true'
+        run: |
+          npm run data:communes &
+          a=$!
+          npm run data:equipements || echo "::warning::Commerces et services non actualisés"
+          wait $a
       - name: Assembler le site
         run: |
           mkdir _site
-          cp -r index.html style.css js vendor fonts data _site/
+          cp -r index.html apercu.jpg style.css js vendor fonts data _site/
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
         id: deploy

@@ -1,0 +1,30 @@
+# Méthode
+
+## Prix au m²
+
+DVF contient une ligne par local et par nature de culture, avec le prix total répété à chaque ligne. `js/core.js` reconstitue une vente par mutation, compte son prix une seule fois et dédoublonne les surfaces.
+
+Le prix au m² n'existe que pour les ventes d'un seul type de bien. Les médianes écartent :
+
+- les ventes groupées ;
+- les natures autres que la vente ;
+- les prix inférieurs à 1 000 € ;
+- les prix au m² hors bornes.
+
+Ces ventes restent visibles, en gris.
+
+## Estimation
+
+L'estimation retient des ventes comparables proches, puis donne une médiane et une fourchette.
+
+Test sur 883 ventes de 2025 (Bordeaux, Nice, Brest, Soulac-sur-Mer), estimées avec les seules ventes antérieures : l'erreur médiane va de 14 à 22 % selon la ville et le type de bien, et 66 à 82 % des prix réels tombent dans la fourchette.
+
+L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une indication, pas une expertise.
+
+## Indicateurs communaux
+
+- **Moyenne départementale** : moyenne des communes, pondérée par leur population.
+- **Colonne France** : valeur de la commune où vit le Français médian.
+- **Rendement locatif brut** : loyer annuel des appartements, charges comprises, rapporté au prix médian. Il ignore charges, travaux, impôts et vacance.
+- **Passoires énergétiques** : part des F et G parmi les diagnostics réalisés depuis juillet 2021, et non dans tout le parc.
+- **Paris, Lyon, Marseille** : un arrondissement reprend la valeur de la ville quand la sienne n'est pas publiée.
