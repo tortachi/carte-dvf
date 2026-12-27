@@ -1,6 +1,7 @@
 // Données publiques lues en direct : couches de carte et environnement d'une parcelle.
 import { distance, inPolygon, tilesIn } from './core.js';
 import { EQUIP } from './equip.js';
+import { antennas, building, coownerships, keyword, sectorOf } from './immeuble.js';
 import { h, n0, eur, m2, plural, day } from './ui.js';
 
 const GEO = 'https://data.geopf.fr';
@@ -26,12 +27,16 @@ const irveLayer = () => (irve ??= json('data/irve.json').then((d) => d.layer).ca
 export const LAYERS = [
   { id: 'dpe', group: 'Logement et énergie', label: 'Diagnostics énergétiques', live: true, min: 15, key: Object.entries(DPE).map(([k, c]) => [c, k]), hint: 'Les 1 500 plus récents du cadre.' },
   { id: 'solaire', group: 'Logement et énergie', label: 'Potentiel solaire des toits', solid: true, tiles: wmts('CADASTRES.SOLAIRES.DETAILLES', 'CADASTRES.SOLAIRES.DETAILLES', 'PM_6_18'), min: 15, max: 18, opacity: 0.8, image: `${GEO}/annexes/ressources/legendes/ENR/CADASTRES.SOLAIRES.DETAILLES-legend.png` },
+  { id: 'copro', group: 'Logement et énergie', label: 'Copropriétés', live: true, min: 16.5, key: [['#6b4a1f', 'Copropriété immatriculée']] },
+  { id: 'chaleur', group: 'Logement et énergie', label: 'Réseaux de chaleur', tiles: wmts('SITE.PRODUCTION.CHALEUR.RCF.LINEAIRE', 'SITE.PRODUCTION.CHALEUR.RCF.LINEAIRE', 'PM_6_18'), min: 10, max: 18, opacity: 0.9, key: [['#b50d12', 'Réseau de chaleur'], ['#3c93e0', 'Réseau de froid']] },
   { id: 'plu', group: 'Urbanisme et patrimoine', label: 'Zones du plan d’urbanisme', solid: true, tiles: wms('zone_secteur'), size: 512, min: 12, max: 19, opacity: 0.45, key: [['#e60000', 'Urbaine (U)'], ['#ff6565', 'À urbaniser (AU)'], ['#ffff00', 'Agricole (A)'], ['#56aa02', 'Naturelle (N)']] },
   { id: 'mh', group: 'Urbanisme et patrimoine', label: 'Abords des monuments historiques', tiles: wms('monument_historique'), size: 512, min: 12, max: 19, opacity: 0.55, key: [['#ff8000', 'Avis des Bâtiments de France requis']] },
   { id: 'patri', group: 'Urbanisme et patrimoine', label: 'Sites patrimoniaux remarquables', tiles: wms('patrimoine_architectural'), size: 512, min: 12, max: 19, opacity: 0.6, key: [['#ff8000', 'Périmètre protégé']] },
   { id: 'commerces', group: 'Vie quotidienne', label: 'Commerces et cabinets médicaux', live: true, min: 14, key: Object.values(EQUIP).map((e) => [e.color, e.label]) },
   { id: 'ecoles', group: 'Vie quotidienne', label: 'Écoles, collèges et lycées', live: true, min: 12.5, key: [[SCHOOL.Ecole, 'École'], [SCHOOL.Collège, 'Collège'], [SCHOOL.Lycée, 'Lycée']] },
   { id: 'gares', group: 'Vie quotidienne', label: 'Gares, métros et trams', tiles: wmts('stations_transports_commun_france', 'normal', 'PM_4_15'), min: 9, max: 15, opacity: 1, key: [['#f56e14', 'Station']] },
+  { id: 'passagers', group: 'Vie quotidienne', label: 'Fréquentation des gares', tiles: wms('Frequentation-gares-ferroviaires'), size: 512, min: 7, max: 19, opacity: 0.9, key: [['#8b0014', 'Plus le point est gros, plus la gare a de voyageurs (2024)']] },
+  { id: 'mobile', group: 'Vie quotidienne', label: 'Antennes mobiles', live: true, min: 13, key: [['#4a2f8f', '5G'], ['#8a7fb0', '4G']] },
   { id: 'bus', group: 'Vie quotidienne', label: 'Arrêts de bus', tiles: wmts('IMPACTS-CLIMAT-Localisation-arrets-bus'), min: 12, max: 16, opacity: 0.9, key: [['#2b6690', 'Arrêt']] },
   { id: 'sante', group: 'Vie quotidienne', label: 'Hôpitaux et maisons de retraite', live: true, min: 12.5, key: [[PLACES.sante.color, 'Établissement de santé']] },
   { id: 'sport', group: 'Vie quotidienne', label: 'Équipements sportifs', live: true, min: 13, key: [[PLACES.sport.color, 'Stade, piscine, gymnase']] },
@@ -43,6 +48,7 @@ export const LAYERS = [
   { id: 'social', group: 'Quartier', label: 'Logements sociaux', ...insee('PART.LOGEMENTS.SOCIAUX') },
   { id: 'ancien', group: 'Quartier', label: 'Logements d’avant 1945', ...insee('PART.LOGEMENTS.AVANT.1945') },
   { id: 'bruit', group: 'Risques et nature', label: 'Bruit des aéroports', tiles: wms('dgac_peb_plan_wmsv'), size: 512, min: 9, max: 19, opacity: 0.55, key: [['#e0705f', 'A, très fort'], ['#d9a55f', 'B, fort'], ['#5fe08c', 'C, modéré'], ['#5f84e0', 'D, faible']] },
+  { id: 'trafic', group: 'Risques et nature', label: 'Trafic des grandes routes', tiles: wmts('IMPACTS-CLIMAT-Trafic-oyen-Journalier-Annuel', 'normal', 'PM_4_15'), min: 7, max: 15, opacity: 0.8, image: `${GEO}/annexes/meteo-france/legend/legende-tmja.png`, hint: 'Routes nationales et autoroutes de l’État.' },
   { id: 'feu', group: 'Risques et nature', label: 'Débroussaillement obligatoire', tiles: wmts('IGNF_DEBROUSSAILLEMENT-ZONES-OLD', 'normal', 'PM_6_18'), min: 11, max: 18, opacity: 0.5, key: [['#a55eb4', 'Zone à débroussailler']] },
   { id: 'sismique', group: 'Risques et nature', label: 'Zones sismiques', solid: true, tiles: wmts('COMMUNES.SISMICITE'), min: 6, max: 16, opacity: 0.6, key: [['#e8e3d3', 'Très faible'], ['#fce79e', 'Faible'], ['#fdbf81', 'Modérée'], ['#ef827f', 'Moyenne']] },
   { id: 'natura', group: 'Risques et nature', label: 'Natura 2000 (habitats)', tiles: wmts('Patrinat_SIC'), min: 7, max: 16, opacity: 0.45, key: [['#d2b01c', 'Site Natura 2000']] },
@@ -75,6 +81,13 @@ export async function livePoints(id, [w, s, e, n], signal) {
       title: `Classe ${r.etiquette_dpe}`, line1: [cap(r.type_batiment), r.surface_habitable_logement ? m2(r.surface_habitable_logement) : ''].filter(Boolean).join(', '), line2: r.adresse_ban || '',
       });
     });
+  }
+  const within = (x) => x[0] >= w && x[0] <= e && x[1] >= s && x[1] <= n;
+  if (id === 'copro') return (await coproTiles([w, s, e, n])).filter(within).map((c) => point([c[0], c[1]], { text: 'C', color: '#6b4a1f', ink: '#fff', title: c[2] || 'Copropriété', line1: coproText(c), line2: managerText(c) }));
+  if (id === 'mobile') {
+    const spots = new Map();
+    for (const [op, lon, lat, gen] of await tileLists('mobile', tilesIn([w, s, e, n])).then((l) => l.flat())) if (within([lon, lat])) { const k = `${lon.toFixed(4)},${lat.toFixed(4)}`, o = spots.get(k) ?? spots.set(k, { at: [lon, lat], ops: new Map() }).get(k); o.ops.set(op, Math.max(gen, o.ops.get(op) || 0)); }
+    return [...spots.values()].map((o) => { const g = Math.max(...o.ops.values()); return point(o.at, { text: String(g), color: g === 5 ? '#4a2f8f' : '#8a7fb0', ink: '#fff', title: 'Antenne mobile', line1: [...o.ops].map(([op, x]) => `${op} ${x}G`).join(', '), line2: '' }); });
   }
   if (id === 'commerces') {
     return (await equipment(tilesIn([w, s, e, n]))).filter((x) => x[1] >= w && x[1] <= e && x[2] >= s && x[2] <= n)
@@ -111,9 +124,13 @@ function tileLists(folder, tiles) {
     return tileCache.get(k);
   }));
 }
+// Carreaux de 0,05° pour les copropriétés, trop nombreuses dans les grandes villes.
+const coproTiles = async (box) => (await tileLists('copro', tilesIn(box.map((x) => x * 4)))).flat();
+const coproText = (c) => [plural(c[3], 'logement'), c[4] > c[3] && `${n0(c[4])} lots en tout`, c[5] && `construite ${/^\d/.test(c[5]) ? 'de ' : ''}${c[5]}`, c[6] && `règlement de ${c[6]}`].filter(Boolean).join(', ');
+const managerText = (c) => (/^(bénévole|professionnel)$/.test(c[7]) ? `Syndic ${c[7]}` : c[7] ? `Syndic : ${c[7]}` : 'Syndic non déclaré');
 const equipment = async (tiles) => (await tileLists('equip', tiles)).flat();
-const wfsBox = async (layer, [w, s, e, n], where, geom, signal) => {
-  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 5000, TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}` });
+const wfsBox = async (layer, [w, s, e, n], where, geom, signal, fields = '') => {
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 5000, TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}`, ...(fields && { PROPERTYNAME: fields }) });
   return (await json(`${GEO}/wfs/ows?${q}`, signal)).features.filter((f) => f.geometry);
 };
 /** Milieu de l'emprise d'une géométrie. */
@@ -148,6 +165,28 @@ const urbanism = async (at) => {
       : h('p', {}, 'Aucun zonage numérisé ici. Renseignez-vous en mairie.'),
     labels.length ? h('ul', {}, labels.map((l) => h('li', {}, l))) : h('p', { class: 'sub' }, 'Aucune servitude numérisée sur cette parcelle.'),
   ];
+};
+
+const estate = async (at, id) => {
+  const [x, y] = at, box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d];
+  const [b, co] = await Promise.all([
+    wfsBox('BDTOPO_V3:batiment', box(0.0002), '', 'geometrie', undefined, 'geometrie,date_d_apparition,nombre_de_logements,nombre_d_etages,materiaux_des_murs,hauteur').then((f) => building(f, at)),
+    coproTiles(box(0.0002)).then((l) => coownerships(l, id, at)).catch(() => null),
+  ]);
+  const rows = b && [['Année de construction', b.year], ['Logements', b.homes && n0(b.homes)], ['Étages, rez-de-chaussée compris', b.floors], ['Hauteur', b.height && `${n0(b.height)} m`], ['Murs', b.walls.join(' et ')]].filter(([, v]) => v);
+  return [rows?.length ? h('table', {}, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, String(v)))))) : h('p', {}, 'Aucun logement décrit sur ce terrain.'),
+    b && b.d > 0 && h('p', { class: 'note' }, 'Bâtiment le plus proche du point.'),
+    co === null ? h('p', {}, 'Le registre des copropriétés ne répond pas.') : co.list.length ? h('ul', { class: 'mini' }, co.list.slice(0, 5).map((c) => h('li', {}, h('i', { class: 'letter', style: 'background:#6b4a1f;color:#fff' }, 'C'), h('span', {}, `Copropriété, ${c[2] || 'adresse non précisée'}`, h('small', {}, `${coproText(c)}. ${managerText(c)}`)))))
+      : h('p', {}, 'Aucune copropriété immatriculée trouvée ici.'),
+    co?.list.length > 0 && !co.exact && h('p', { class: 'note' }, 'Rapprochée par la distance : le registre n’indique pas la parcelle.'),
+    h('p', { class: 'note' }, 'L’année vient des fichiers fonciers ; elle est approximative pour les immeubles anciens.')].filter(Boolean);
+};
+
+const phones = async (at) => {
+  const list = antennas((await tileLists('mobile', tilesIn([at[0] - 0.2, at[1] - 0.14, at[0] + 0.2, at[1] + 0.14]))).flat(), at);
+  if (!list.length) return [h('p', {}, 'Aucune antenne à moins de 15 km.')];
+  return [h('table', {}, h('tbody', {}, list.map(([op, g4, g5]) => h('tr', {}, h('td', {}, op), h('td', {}, g5 === g4 ? `5G à ${far(g5)}` : `4G à ${far(g4)}${g5 < Infinity ? `, 5G à ${far(g5)}` : ''}`))))),
+    h('p', { class: 'note' }, 'Antenne la plus proche de chaque opérateur, à vol d’oiseau. Le relief et les murs comptent aussi : la qualité réelle peut différer.')];
 };
 
 const energy = async (at) => {
@@ -188,20 +227,44 @@ const nearby = async (at) => {
     h('p', { class: 'note' }, 'Le plus proche de chaque type, à vol d’oiseau.')];
 };
 
+/** Collèges publics de secteur : la rue vient de l'IGN, le découpage de la carte scolaire. */
+async function sector([lon, lat]) {
+  const p = (await json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`)).features[0]?.properties;
+  if (!p?.citycode || p.distance > 200) return [];
+  const road = p.street || p.name || '', q = `code_insee="${p.citycode}"`, word = keyword(road).replace(/\W/g, '');
+  const { results } = await json(eduUrl('fr-en-carte-scolaire-colleges-publics', `${q} and (secteur_unique="O"${word ? ` or search(type_et_libelle,"${word}")` : ''})`, 'type_et_libelle,n_de_voie_debut,n_de_voie_fin,parite,code_rne,secteur_unique'));
+  return sectorOf(results, road, p.housenumber);
+}
+const versus = (v) => (typeof v !== 'number' ? '' : Math.abs(v) < 1 ? ', comme attendu' : `, ${plural(Math.abs(v), 'point')} ${v > 0 ? 'au-dessus' : 'au-dessous'} de l’attendu`);
+/** Réussite au brevet et au bac, session la plus récente : Map(établissement → texte). */
+async function exams(ids) {
+  const out = new Map(), get = async (set, year, exam, n, rate, gap) => {
+    const r = await json(eduUrl(set, `uai in (${ids})`, `uai,${year} as an,${n} as n,${rate} as taux,${gap} as va`) + `&order_by=${encodeURIComponent(`${year} desc`)}`).catch(() => ({ results: [] }));
+    for (const x of r.results) if (!out.has(x.uai) && x.taux !== null && x.n >= 10) out.set(x.uai, `${exam} ${String(x.an).slice(0, 4)} : ${Math.round(x.taux)} % de réussite${versus(x.va)}`);
+  };
+  await Promise.all([get('fr-en-indicateurs-valeur-ajoutee-colleges', 'session', 'brevet', 'nb_candidats_g', 'taux_de_reussite_g', 'va_du_taux_de_reussite_g'), get('fr-en-indicateurs-de-resultat-des-lycees-gt_v2', 'annee', 'bac', 'presents_total', 'taux_reu_total', 'va_reu_total')]);
+  return out;
+}
 const schools = async (at) => {
+  const zone = sector(at).catch(() => null);
   const { results } = await json(eduUrl('fr-en-annuaire-education', `within_distance(position,geom'POINT(${at[0]} ${at[1]})',5km) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'identifiant_de_l_etablissement as uai,nom_etablissement as nom,type_etablissement as type,statut_public_prive as statut,position') + `&order_by=${encodeURIComponent(`distance(position,geom'POINT(${at[0]} ${at[1]})')`)}`);
   const list = results.filter((r) => r.position).map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) })).sort((a, b) => a.d - b.d);
-  const near = [['Ecole', 3], ['Collège', 2], ['Lycée', 1]].flatMap(([t, n]) => list.filter((r) => r.type === t).slice(0, n));
+  const mine = await zone, near = [['Ecole', 3], ['Collège', 2], ['Lycée', 2]].flatMap(([t, n]) => list.filter((r) => r.type === t).slice(0, n));
+  const far5 = (mine || []).filter((u) => !near.some((r) => r.uai === u));
+  if (far5.length) near.push(...(await json(eduUrl('fr-en-annuaire-education', `identifiant_de_l_etablissement in (${far5.map((u) => `"${u}"`).join(',')})`, 'identifiant_de_l_etablissement as uai,nom_etablissement as nom,type_etablissement as type,statut_public_prive as statut,position')).catch(() => ({ results: [] }))).results.filter((r) => r.position && r.type === 'Collège').map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) })));
   if (!near.length) return [h('p', {}, 'Aucun établissement à moins de 5 km.')];
   const ips = new Map(), ids = near.map((r) => `"${r.uai}"`).join(',');
+  const marks = exams(ids);
   await Promise.all(['fr-en-ips-ecoles-ap2022', 'fr-en-ips-colleges-ap2023'].map(async (set) => {
     // L'indice social est un complément : son absence n'empêche pas d'afficher la liste.
     const r = await json(eduUrl(set, `uai in (${ids})`, 'uai,ips,rentree_scolaire')).catch(() => ({ results: [] }));
     for (const x of r.results) { const o = ips.get(x.uai); if (!o || x.rentree_scolaire > o.y) ips.set(x.uai, { y: x.rentree_scolaire, v: Math.round(+x.ips) }); }
   }));
-  return [h('ul', { class: 'mini' }, near.map((r) => h('li', {}, h('i', { class: 'letter', style: `background:${SCHOOL[r.type]};color:#fff` }, r.type === 'Ecole' ? 'É' : r.type[0]),
-    h('span', {}, r.nom, h('small', {}, `${far(r.d)}, ${(r.statut || '').toLowerCase()}${ips.get(r.uai)?.v ? `, indice social ${ips.get(r.uai).v}` : ''}`))))),
-    h('p', { class: 'note' }, 'Distances à vol d’oiseau. L’indice de position sociale décrit le milieu des élèves, en moyenne autour de 105, et non la qualité de l’établissement.')];
+  const exam = await marks, own = near.filter((r) => mine?.includes(r.uai));
+  return [own.length ? h('p', {}, h('b', {}, `Collège public de secteur : ${own.map((r) => r.nom).join(' ou ')}.`), own.length > 1 ? ' Le découpage officiel laisse le choix entre eux, ou dépend du numéro.' : '') : h('p', {}, 'Collège de secteur non trouvé : demandez-le au département.'),
+    h('ul', { class: 'mini' }, near.map((r) => h('li', {}, h('i', { class: 'letter', style: `background:${SCHOOL[r.type]};color:#fff` }, r.type === 'Ecole' ? 'É' : r.type[0]),
+    h('span', {}, r.nom, h('small', {}, `${far(r.d)}, ${(r.statut || '').toLowerCase()}${ips.get(r.uai)?.v ? `, indice social ${ips.get(r.uai).v}` : ''}`), exam.has(r.uai) && h('small', {}, exam.get(r.uai)))))),
+    h('p', { class: 'note' }, 'Distances à vol d’oiseau. L’indice de position sociale décrit le milieu des élèves, en moyenne autour de 105, et non la qualité de l’établissement. « L’attendu » est le résultat moyen d’établissements aux élèves comparables. Secteur donné d’après la carte scolaire publiée, à confirmer auprès du département.')];
 };
 
 /** Zones d'inondation potentielles de Vigicrues : par station, la hauteur d'eau qui atteint le terrain. */
@@ -225,11 +288,11 @@ const cache = new Map();
 export function parcelContext(id, at) {
   if (cache.has(id)) return cache.get(id);
   const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
-  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Commerces et santé', 'INSEE, Base permanente des équipements', nearby], ['Écoles', 'Éducation nationale', schools], ['Risques et terrain', 'Vigicrues, IGN, Géoportail de l’urbanisme', risks]]) {
+  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Bâtiment et copropriété', 'IGN et DGFiP, Anah', estate], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Commerces et santé', 'INSEE, Base permanente des équipements', nearby], ['Écoles', 'Éducation nationale', schools], ['Réseau mobile', 'Arcep', phones], ['Risques et terrain', 'Vigicrues, IGN, Géoportail de l’urbanisme', risks]]) {
     const body = h('div', { class: 'body' });
     const run = () => {
       body.replaceChildren(h('p', { class: 'sub' }, 'Chargement…'));
-      fn(at).then((kids) => body.replaceChildren(...kids.flat(), h('p', { class: 'src' }, `Source : ${src}`)))
+      fn(at, id).then((kids) => body.replaceChildren(...kids.flat(), h('p', { class: 'src' }, `Source : ${src}`)))
         .catch((e) => { console.warn(title, e); body.replaceChildren(h('p', { class: 'sub' }, 'Ce service public ne répond pas. '), h('button', { class: 'link', onclick: run }, 'Réessayer')); });
     };
     el.append(h('details', { open: title === 'Urbanisme' || title === 'Énergie' }, h('summary', {}, title), body));

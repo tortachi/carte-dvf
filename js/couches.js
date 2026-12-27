@@ -64,7 +64,7 @@ export function layersPanel() {
       const on = state.layers.has(l.id);
       return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l), l.hint && h('p', { class: 'note' }, l.hint)));
     }))),
-    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, transport.data.gouv.fr.'));
+    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, transport.data.gouv.fr.'));
   box.scrollTop = top;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }

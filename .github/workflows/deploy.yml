@@ -61,7 +61,9 @@ jobs:
             data/qpv
             data/irve.json
             data/equip
-          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'scripts/editions.mjs', 'js/equip.js') }}
+            data/copro
+            data/mobile
+          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'scripts/build-immeubles.mjs', 'scripts/editions.mjs', 'js/equip.js', 'js/immeuble.js') }}
           restore-keys: publics-
       - name: Réunir les données publiques
         if: steps.publics.outputs.cache-hit != 'true'
@@ -69,11 +71,14 @@ jobs:
         run: |
           npm run data:communes > communes.log 2>&1 &
           a=$!
+          npm run data:immeubles > immeubles.log 2>&1 &
+          b=$!
           npm run data:equipements || echo "::warning::Commerces et services non actualisés" | tee equip.log
           wait $a || ko=1
-          cat communes.log
+          wait $b || ko=1
+          cat communes.log immeubles.log
           [ -z "$ko" ] || exit 1
-          alertes=$(cat communes.log equip.log 2>/dev/null | grep '^::warning::' | sed 's/^::warning:://' || true)
+          alertes=$(cat communes.log immeubles.log equip.log 2>/dev/null | grep '^::warning::' | sed 's/^::warning:://' || true)
           [ -n "$alertes" ] || echo "complet=1" >> "$GITHUB_ENV"
           { echo 'alertes<<FIN_ALERTES'; echo "$alertes"; echo FIN_ALERTES; } >> "$GITHUB_OUTPUT"
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
@@ -86,6 +91,8 @@ jobs:
             data/qpv
             data/irve.json
             data/equip
+            data/copro
+            data/mobile
           key: ${{ steps.publics.outputs.cache-primary-key }}
       - name: Écrire les pages par commune
         run: npm run pages
@@ -102,6 +109,8 @@ jobs:
           au_moins 30000 data/ventes
           au_moins 1500 data/index
           au_moins 1500 data/equip
+          au_moins 3000 data/copro
+          au_moins 1500 data/mobile
           au_moins 300 data/qpv
           au_moins 18000 prix
           for f in data/stats.json data/stats-com.json data/evolution.json data/communes.json data/qpv.json data/irve.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
