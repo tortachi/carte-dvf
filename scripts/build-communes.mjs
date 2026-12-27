@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dossierComplet, download, filosofi, incomes, irve, loyers, retry, shrunk, yearOf } from './editions.mjs';
+import { dossierComplet, download, filosofi, incomes, irve, loyers, LIMIT, request, retry, shrunk, within, yearOf } from './editions.mjs';
 import { tilesIn } from '../js/core.js';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
@@ -16,10 +16,7 @@ const PREVIOUS = process.env.PREVIOUS_COMMUNES || 'https://tortachi.github.io/ca
 const PARENTS = { '75056': /^751\d\d$/, '69123': /^6938\d$/, '13055': /^132\d\d$/ };
 
 async function get(url) {
-  for (let i = 1; ; i++) {
-    try { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }
-    catch (e) { if (i === 3) throw new Error(`${url} : ${e.message}`); await new Promise((ok) => setTimeout(ok, 2000 * i)); }
-  }
+  return retry(async () => { const r = await request(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
 }
 const cells = (line) => line.replace(/\r$/, '').split(';').map((c) => c.replace(/^"|"$/g, ''));
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -156,13 +153,13 @@ const SOURCES = {
   },
 };
 
-const previous = await fetch(PREVIOUS).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const previous = await fetch(PREVIOUS, { signal: AbortSignal.timeout(120000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const covered = (k) => { const i = previous?.fields.indexOf(k) ?? -1; return i < 0 ? 0 : Object.values(previous.com).filter((v) => v[i] !== null && v[i] !== undefined).length; };
 const data = {}, years = {};
 let fresh = 0;
 await Promise.all(Object.entries(SOURCES).map(async ([name, fn]) => {
   try {
-    const { year, ...fields } = await retry(fn, 2); // un fichier coupé en route est redemandé
+    const { year, ...fields } = await within(LIMIT, () => retry(fn, 2)); // un fichier coupé en route est redemandé
     for (const [k, v] of Object.entries(fields)) { if (Object.keys(v).length < 100) throw new Error(`${k} : presque vide`); if (shrunk(Object.keys(v).length, covered(k))) throw new Error(`${k} : ${Object.keys(v).length} communes au lieu de ${covered(k)}`); data[k] = v; years[k] = year; }
     fresh++;
     console.log(name, year ?? '', Object.entries(fields).map(([k, v]) => `${k}=${Object.keys(v).length}`).join(' '));
@@ -187,7 +184,8 @@ console.log(`${Object.keys(com).length} communes, ${fields.join(' ')}`);
 
 // Contours des quartiers prioritaires 2024 (moins utile que le reste : un échec n'arrête rien).
 try {
-  const g = await retry(async () => (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json(), 2);
+  const online = async () => ({ features: (await (await get(new URL('qpv.json', PREVIOUS))).json()).features.map((f) => ({ ...f, properties: { nom_quartier: f.properties.nom } })) });
+  const g = await within(LIMIT / 5, () => retry(async () => (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json(), 2)).catch((e) => { console.warn(`::warning::Quartiers prioritaires : ${e.message}`); return within(LIMIT / 5, online); }); // à défaut, ceux du site en ligne
   // Simplification (Douglas-Peucker, environ 4 m) : le fichier est lu par les téléphones.
   const thin = (p) => {
     if (p.length < 5) return p;
@@ -216,5 +214,5 @@ try {
 } catch (e) { console.warn(`::warning::Quartiers prioritaires indisponibles : ${e.message}`); }
 
 const lastIrve = () => fetch(new URL('irve.json', PREVIOUS)).then((r) => r.json()).then((d) => d.layer); // à défaut, celle du site en ligne
-try { const layer = await irve().catch(lastIrve); await writeFile(new URL('../data/irve.json', import.meta.url), JSON.stringify({ layer })); console.log(layer); }
+try { const layer = await within(LIMIT / 5, irve).catch(lastIrve); await writeFile(new URL('../data/irve.json', import.meta.url), JSON.stringify({ layer })); console.log(layer); }
 catch (e) { console.warn(`::warning::Bornes de recharge : ${e.message}`); }

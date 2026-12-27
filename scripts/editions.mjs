@@ -1,22 +1,35 @@
 // Retrouve la dernière édition des fichiers dont l'adresse change chaque année, et les télécharge.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+
+/** Temps accordé à une source, tous essais compris. La publication entière s'arrête à 45 minutes : aucune source ne doit les prendre. */
+export const LIMIT = 15 * 60000;
+const clock = new AsyncLocalStorage();
+/** Exécute une tâche en temps limité : passé ce délai, ses téléchargements sont coupés et elle échoue. */
+export async function within(ms, fn) {
+  const signal = AbortSignal.timeout(ms);
+  try { return await clock.run(signal, fn); }
+  catch (e) { if (signal.aborted) throw new Error(`trop lent, abandonné après ${Math.round(ms / 60000)} min`, { cause: e }); throw e; }
+}
+/** « fetch » qui respecte le temps accordé à la source en cours, y compris pendant la lecture du fichier. */
+export const request = (url) => fetch(url, { signal: clock.getStore() });
 
 /** Recommence une tâche qui échoue, en attendant un peu plus à chaque fois. */
 export async function retry(fn, tries = 4, wait = 5000) {
   for (let i = 1; ; i++) {
     try { return await fn(); }
-    catch (e) { if (i === tries) throw e; console.log(`Nouvel essai ${i + 1}/${tries} : ${e.cause?.message || e.message}`); await new Promise((ok) => setTimeout(ok, wait * i)); }
+    catch (e) { if (i === tries || clock.getStore()?.aborted) throw e; console.log(`Nouvel essai ${i + 1}/${tries} : ${e.cause?.message || e.message}`); await new Promise((ok) => setTimeout(ok, wait * i)); }
   }
 }
 /** Télécharge un gros fichier ; une connexion coupée en route le reprend du début. */
 export const download = (url, file, tries, wait) => retry(async () => {
-  const r = await fetch(url);
+  const r = await request(url);
   if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
   await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
 }, tries, wait);
-const page = (url) => retry(async () => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
+const page = (url) => retry(async () => { const r = await request(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
 
 /** Années manquantes au milieu de la période, pour chaque département : { dép: [années présentes] }. */
 export function gaps(years) {

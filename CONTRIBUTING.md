@@ -70,6 +70,7 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 | Message | Que faire |
 |---|---|
 | Source « … » indisponible | Rien la première fois : l'ancienne donnée est gardée. Si cela dure, corriger la source dans `scripts/build-communes.mjs` |
+| Trop lent, abandonné | Rien : l'ancienne donnée est gardée. Si cela dure, augmenter `LIMIT` (`scripts/editions.mjs`) en restant sous les 45 minutes de la publication |
 | Communes au lieu de… | Fichier tronqué ou vraie baisse : ouvrir le fichier du producteur avant de changer le seuil `shrunk` (`scripts/editions.mjs`) |
 | Colonnes absentes, années manquantes | Le fichier DVF a changé : comparer avec `COLUMNS` (`js/core.js`), ou attendre la fin de sa mise en ligne |
 | Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et corriger `js/context.js` |
