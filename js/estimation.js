@@ -1,6 +1,6 @@
 // Estimation à partir des ventes voisines.
 import { estimate, KIND_LABEL } from './core.js';
-import { $, day, eur, eurm2, h, n0, plural } from './ui.js';
+import { $, day, eurm2, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
 import { all, loadVisible, status, visible } from './donnees.js';
 import { drawSales, drawTarget, hidden, selectParcel, tap } from './carte.js';
