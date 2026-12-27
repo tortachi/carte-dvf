@@ -15,6 +15,7 @@ import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
 export const MIN = 10;
 export const SITE = 'https://tortachi.github.io/carte-dvf/';
+export const REPORT = 'https://github.com/tortachi/carte-dvf/issues/new/choose';
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** « à Bordeaux », « au Havre », « aux Sables-d'Olonne ». */
 export const at = (name) => (/^Le /.test(name) ? `au ${name.slice(3)}` : /^Les /.test(name) ? `aux ${name.slice(4)}` : `à ${name}`);
@@ -42,15 +43,15 @@ export function summarize(code, sales) {
   };
 }
 
-export function shell({ title, description, path, crumbs, body, depth, script }) {
-  const up = '../'.repeat(depth), url = SITE + path.replace(/index\.html$/, '');
+export function shell({ title, description, path, crumbs, body, depth = 0, script, base, index = true }) {
+  const up = base ?? '../'.repeat(depth), url = SITE + path.replace(/index\.html$/, '');
   const trail = [['Carte', ''], ...crumbs];
   const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: trail.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + (p ?? path).replace(/index\.html$/, '') })) };
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${url}">
+${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}apercu.jpg">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="${up}pages.css">
@@ -58,7 +59,7 @@ export function shell({ title, description, path, crumbs, body, depth, script })
 </head><body>
 <header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail.slice(1).map(([name, p]) => (p === null ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${up}${p.replace(/index\.html$/, '')}">${esc(name)}</a>`)).join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}nouveautes/">Nouveautés</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+<footer><p><a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
 </body></html>
 `;
 }

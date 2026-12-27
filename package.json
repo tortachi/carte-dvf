@@ -10,6 +10,7 @@
     "data:communes": "node scripts/build-communes.mjs",
     "data:equipements": "node scripts/build-equipements.mjs",
     "pages": "node scripts/build-pages.mjs",
+    "infos": "node scripts/build-infos.mjs",
     "nouveautes": "node scripts/build-nouveautes.mjs",
     "start": "python3 -m http.server 8000"
   }
