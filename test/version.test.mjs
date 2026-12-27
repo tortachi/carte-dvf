@@ -14,6 +14,6 @@ test('version : tous les scripts et styles d’une page sont marqués', () => {
 test('version : aucun import entre modules n’est oublié', () => {
   for (const f of readdirSync(new URL('js/', root))) {
     const s = stampJs(read(`js/${f}`), 'abc');
-    for (const [ref] of s.matchAll(/'\.\.?\/[^']*\.m?js[^']*'/g)) assert.match(ref, /\?v=abc'$/, `${f} : ${ref}`);
+    for (const [ref] of s.matchAll(/'\.\.?\/[^']*\.m?js(?!on)[^']*'/g)) assert.match(ref, /\?v=abc'$/, `${f} : ${ref}`);
   }
 });

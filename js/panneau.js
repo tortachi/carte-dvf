@@ -2,10 +2,10 @@
 import { inPolygon, KIND_LABEL, KINDS, evolution, median, niceRound, toCsv, usable } from './core.js';
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { grouped, THEMES } from './indicators.js';
-import { depOf, PAGE_MIN, pagePath } from './pages.js';
+import { depOf, pagePath } from './pages.js';
 import { parcelContext, parcelPoint } from './context.js';
 import { isLocal, isSaved, locate, map, natMetric, NUM_KEYS, state, store, writeHash } from './etat.js';
-import { all, communes, deps, filtered, indic, indicators, indicDone, scale, stats, status, themed, towns, waiting, YEARS } from './donnees.js';
+import { all, communes, deps, filtered, indic, national, portrait, scale, stats, status, themed, waiting, YEARS } from './donnees.js';
 import { areaClass, areaValue, family, drawSales, drawTarget, hidden, highlight, natScale, paintNational, selectParcel, syncTools } from './carte.js';
 import { estimateFrom, estimateView } from './estimation.js';
 import { changed, controls } from './commandes.js';
@@ -173,27 +173,20 @@ function parcelView() {
 
 function communeView() {
   const p = state.place;
-  indicators(); towns();
-  if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !indicDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
-  const { rows, abc, radon, small } = indic.profile(p.code), dep = deps?.[depOf(p.code)]?.name;
+  national();
+  const ready = p ? portrait(p.code) : null;
+  if (!ready) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, ready === null ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
+  const { rows, abc, radon, small, page, wines } = indic.profile(p.code), dep = deps?.[depOf(p.code)]?.name;
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
-    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`)),
+    dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`)),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
       grouped(rows).map(([g, list]) => h('tbody', {}, h('tr', { class: 'rubrique' }, h('th', { colspan: 3, scope: 'colgroup' }, g)), list.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france)))))),
     small && h('p', {}, h('b', {}, 'Petite ville de demain. '), 'L’État aide la commune à rénover son centre.'),
-    wines(p.code),
-    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: `acheter/#c=${p.code}` }, 'Comparer avec d’autres communes')),
+    wines.length > 0 && h('details', {}, h('summary', {}, `${plural(wines.length, 'appellation')} d’origine`), h('p', {}, wines.join(', ')), h('p', { class: 'src' }, 'Source : INAO, vins, fromages et autres produits.')),
+    dep && page && h('p', {}, h('a', { href: `acheter/#c=${p.code}` }, 'Comparer avec d’autres communes')),
     radon && h('p', {}, h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `), 'Gaz naturel du sous-sol, classement officiel par commune.'),
     h('p', { class: 'note' }, 'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.'),
     h('details', {}, h('summary', {}, 'Comprendre ces chiffres'), h('ul', { class: 'defs' }, Object.values(THEMES).filter((t) => t.note).map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)))));
-}
-let labels = null;
-/** Appellations d'origine de la commune, lues à part : la liste est longue. */
-function wines(code) {
-  const box = h('div');
-  (labels ??= fetch('data/aoc.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).catch((e) => { labels = null; console.warn('appellations', e); }))
-    .then((d) => { const l = d?.com[code]?.map((i) => d.noms[i]); if (l) box.append(h('details', {}, h('summary', {}, `${plural(l.length, 'appellation')} d’origine`), h('p', {}, l.join(', ')), h('p', { class: 'src' }, 'Source : INAO, vins, fromages et autres produits.'))); });
-  return box;
 }
 function setThemeKey(k) { state.theme = k; paintNational(); render(); writeHash(); }
 function nationalView() {

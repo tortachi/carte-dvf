@@ -2,6 +2,7 @@
 import { breaks, communesIn, matches, mergeSales, tilesIn, usable } from './core.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
+import { depOf } from './pages.js';
 import { isLocal, LOCAL_ZOOM, map, MAX_COMMUNES, state } from './etat.js';
 import { drawSales, paintNational } from './carte.js';
 import { render } from './panneau.js';
@@ -110,7 +111,7 @@ const jobs = [];
 const once = (fn) => { let p; jobs.push(() => { p = null; }); return () => (p ??= fn()); };
 /** Une donnée manque : on propose de tout redemander. Sur une ville, elle est secondaire et sera redemandée au besoin. */
 function failed(text) {
-  const again = () => { jobs.forEach((reset) => reset()); indicDone = false; };
+  const again = () => { jobs.forEach((reset) => reset()); };
   if (isLocal() && state.tab !== 'commune') again();
   else status(text, 'Réessayer', () => { again(); status(null); paintNational(); render(); });
 }
@@ -130,12 +131,26 @@ export const trends = once(async () => {
   else if (state.theme === 'tend') failed('L’évolution des prix ne répond pas.');
   repaint();
 });
-export let indicDone = false;
+/** Indicateurs : le résumé national d'abord, puis le département ou le thème affiché, jamais toute la France. */
 export const indicators = once(async () => {
-  // Le rendement locatif croise les loyers et les prix par commune : il faut les deux.
-  const [raw] = await Promise.all([getJson('data/communes.json'), towns(), trends()]);
-  if (raw) indic = new Indicators(raw, stats);
-  indicDone = true;
-  if (!raw) failed('Les indicateurs communaux ne répondent pas.');
+  const raw = await getJson('data/indicateurs/resume.json');
+  if (raw) indic = new Indicators(raw, null);
+  else failed('Les indicateurs communaux ne répondent pas.');
   repaint();
 });
+const parts = new Map(), missing = new Set();
+jobs.push(() => { parts.clear(); missing.clear(); });
+function part(name, put) {
+  if (!parts.has(name)) parts.set(name, Promise.all([getJson(`data/indicateurs/${name}.json`), indicators()]).then(([d]) => {
+    if (d && indic) put(d); else { missing.add(name); failed('Les indicateurs communaux ne répondent pas.'); }
+    repaint();
+  }));
+}
+/** Valeurs d'un thème pour toutes les communes, pour colorier la carte. */
+export const column = (key) => part(`t-${key}`, (d) => { indic.columns[key] = d; });
+/** Portrait d'une commune : prêt (true), en route (null) ou indisponible (false). */
+export function portrait(code) {
+  const d = `d-${depOf(code)}`;
+  part(d, (x) => indic.add(d, x));
+  return indic?.loaded.has(d) || (missing.has(d) ? false : null);
+}
