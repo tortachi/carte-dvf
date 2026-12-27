@@ -57,6 +57,7 @@ function estimateResult(o) {
   return h('div', {}, h('p', { class: 'hero' }, n0(r(o.mid)), h('small', {}, ' €')),
     h('div', { class: 'range' }, h('i', { style: `left:${pos}%` })), h('div', { class: 'ends' }, h('span', {}, eur(r(o.low))), h('span', {}, eur(r(o.high)))),
     h('p', {}, `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${o.radius < 1000 ? o.radius + ' m' : o.radius / 1000 + ' km'}. Fiabilité ${o.confidence}.`),
+    h('p', {}, h('a', { href: `acheter/#prix=${r(o.mid)}` }, 'Simuler le prêt pour ce prix')),
     h('p', { class: 'note' }, 'Lors de nos tests sur des ventes de 2025, environ sept prix réels sur dix tombaient dans la fourchette. L’état du bien, l’étage et la vue ne figurent pas dans les données : cette indication ne remplace pas l’avis d’un professionnel.'),
     h('h3', {}, 'Les ventes les plus comparables'), h('ul', { class: 'sales' }, o.comps.slice(0, 12).map(({ sale, d }) => h('li', {}, saleRow(sale, `${day(sale.date)}, à ${n0(d)} m`)))));
 }
