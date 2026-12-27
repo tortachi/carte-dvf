@@ -1,9 +1,8 @@
 // État partagé : filtres, position, adresse de la page, mémoire locale.
-import { KINDS } from './core.js';
+import { KINDS, LOCAL_ZOOM } from './core.js';
 import { THEMES } from './indicators.js';
 import { LAYERS } from './context.js';
 
-export const LOCAL_ZOOM = 11.7, MAX_COMMUNES = 12;
 export const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export const NUM_KEYS = ['from', 'to', 'priceMin', 'priceMax', 'areaMin', 'areaMax', 'roomsMin', 'roomsMax', 'landMin', 'landMax', 'ppmMin', 'ppmMax'];

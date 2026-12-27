@@ -44,6 +44,14 @@ export function unpackSales(d) {
   });
 }
 
+/** À partir de ce niveau de zoom, la carte montre les ventes elles-mêmes, commune par commune. */
+export const LOCAL_ZOOM = 11.7, MAX_COMMUNES = 12;
+/** Cadre [ouest, sud, est, nord] d'une carte de w sur hh pixels, d'après son centre et son zoom. */
+export function frameOf([lon, lat], zoom, w, hh) {
+  const deg = 360 / (512 * 2 ** zoom), dx = (w / 2) * deg, dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
+  return [lon - dx, lat - dy, lon + dx, lat + dy];
+}
+export const salesUrl = (code, root) => new URL(`data/ventes/${code.slice(0, code.startsWith('97') ? 3 : 2)}/${code}.json.gz?v=2`, root).href;
 /** Communes ayant des ventes dans le cadre, de la plus proche du centre à la plus lointaine. */
 export function communesIn(tiles, [w, s, e, n]) {
   const cx = (w + e) / 2, cy = (s + n) / 2, k = Math.cos((cy * Math.PI) / 180), best = new Map();

@@ -33,6 +33,7 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |
 | `scripts/empreintes.mjs`, `scripts/recolte.sh` | Publication : quelles données refaire, et leur fabrication en parallèle |
+| `js/depart.js`, `js/worker.js` | Premier script exécuté : demande les ventes de l’écran d’arrivée avant que la carte soit prête |
 | `js/base.js` | Briques communes au navigateur et aux scripts : la modifier refait toutes les données |
 | `scripts/tranches.mjs` | Découpe des indicateurs par département et par thème, lue par le navigateur |
 | `js/autour.js` | Règles testées : accidents, pistes, pente, zones à faibles émissions, cultures |

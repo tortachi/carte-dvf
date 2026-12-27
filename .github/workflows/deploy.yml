@@ -179,7 +179,7 @@ jobs:
           mkdir _site
           cp -r index.html manifest.webmanifest icons sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix nouveautes mentions acheter 404.html _site/
           node scripts/version.mjs _site "${GITHUB_SHA::8}"
-          mo=$(du -sm _site | cut -f1); echo "Site : $mo Mo"
+          mo=$(du -sm --apparent-size _site | cut -f1); echo "Site : $mo Mo"
           [ "$mo" -lt 900 ] || echo "::warning::Le site pèse $mo Mo ; GitHub Pages s'arrête à 1 000"
       - name: Ouvrir le site dans un navigateur
         run: node scripts/essai.mjs _site

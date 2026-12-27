@@ -1,7 +1,8 @@
 // Couches publiques et leur menu.
 import { $, h } from './ui.js';
 import { LAYERS, livePoints } from './context.js';
-import { css, dark, LOCAL_ZOOM, map, state, writeHash } from './etat.js';
+import { LOCAL_ZOOM } from './core.js';
+import { css, dark, map, state, writeHash } from './etat.js';
 import { status } from './donnees.js';
 import { setBase, syncTools } from './carte.js';
 import { render } from './panneau.js';
