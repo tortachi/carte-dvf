@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dossierComplet, filosofi, incomes, irve, loyers, yearOf } from './editions.mjs';
+import { dossierComplet, filosofi, incomes, irve, loyers, shrunk, yearOf } from './editions.mjs';
 import { tilesIn } from '../js/core.js';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
@@ -159,12 +159,13 @@ const SOURCES = {
 };
 
 const previous = await fetch(PREVIOUS).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const covered = (k) => { const i = previous?.fields.indexOf(k) ?? -1; return i < 0 ? 0 : Object.values(previous.com).filter((v) => v[i] !== null && v[i] !== undefined).length; };
 const data = {}, years = {};
 let fresh = 0;
 await Promise.all(Object.entries(SOURCES).map(async ([name, fn]) => {
   try {
     const { year, ...fields } = await fn();
-    for (const [k, v] of Object.entries(fields)) { if (Object.keys(v).length < 100) throw new Error(`${k} : presque vide`); data[k] = v; years[k] = year; }
+    for (const [k, v] of Object.entries(fields)) { if (Object.keys(v).length < 100) throw new Error(`${k} : presque vide`); if (shrunk(Object.keys(v).length, covered(k))) throw new Error(`${k} : ${Object.keys(v).length} communes au lieu de ${covered(k)}`); data[k] = v; years[k] = year; }
     fresh++;
     console.log(name, year ?? '', Object.entries(fields).map(([k, v]) => `${k}=${Object.keys(v).length}`).join(' '));
   } catch (e) { console.warn(`::warning::Source « ${name} » indisponible : ${e.message}`); }

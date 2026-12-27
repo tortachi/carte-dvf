@@ -12,6 +12,8 @@
     "pages": "node scripts/build-pages.mjs",
     "infos": "node scripts/build-infos.mjs",
     "nouveautes": "node scripts/build-nouveautes.mjs",
+    "essai": "node scripts/essai.mjs",
+    "veille": "node scripts/veille.mjs",
     "start": "python3 -m http.server 8000"
   }
 }

@@ -37,10 +37,13 @@ export function splitCsv(line) {
 const num = (s) => (s === '' || s === undefined ? null : Number(s));
 
 /** Accumule des lignes geo-dvf, puis rend une vente par mutation (et non par ligne). */
+/** Colonnes lues dans les fichiers DVF : si l'une change de nom, mieux vaut s'arrêter que compter des surfaces nulles. */
+export const COLUMNS = ['id_mutation', 'date_mutation', 'numero_disposition', 'nature_mutation', 'valeur_fonciere', 'adresse_numero', 'adresse_suffixe', 'adresse_nom_voie', 'code_postal', 'code_commune', 'nom_commune', 'id_parcelle', 'code_type_local', 'surface_reelle_bati', 'nombre_pieces_principales', 'code_nature_culture', 'code_nature_culture_speciale', 'surface_terrain', 'lot1_numero', 'lot2_numero', 'longitude', 'latitude'];
 export class SaleBuilder {
   constructor(header) {
     this.ix = Object.fromEntries(splitCsv(header.replace(/^\uFEFF/, '').trim()).map((k, i) => [k, i]));
-    if (!('id_mutation' in this.ix) || !('valeur_fonciere' in this.ix)) throw new Error('Format DVF inattendu');
+    const lost = COLUMNS.filter((k) => !(k in this.ix));
+    if (lost.length) throw new Error(`Format DVF inattendu, colonnes absentes : ${lost.join(', ')}`);
     this.groups = new Map();
   }
   add(line) {

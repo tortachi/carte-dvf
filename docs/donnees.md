@@ -31,7 +31,7 @@ Préparés par `scripts/build-communes.mjs`.
 
 « Automatique » : `scripts/editions.mjs` ou l'adresse du producteur mène toujours au dernier fichier. Si le producteur change de format, la publication l'affiche en avertissement.
 
-Quand une source ne répond pas, la dernière version publiée est conservée.
+Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière version publiée est conservée.
 
 ## Commerces et services
 
