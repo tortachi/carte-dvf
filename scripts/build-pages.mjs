@@ -14,8 +14,8 @@ import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
 export const MIN = 10;
-const SITE = 'https://tortachi.github.io/carte-dvf/';
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const SITE = 'https://tortachi.github.io/carte-dvf/';
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** « à Bordeaux », « au Havre », « aux Sables-d'Olonne ». */
 export const at = (name) => (/^Le /.test(name) ? `au ${name.slice(3)}` : /^Les /.test(name) ? `aux ${name.slice(4)}` : `à ${name}`);
 const nice = (name) => name.replace(/ Arrondissement$/, ' arrondissement');
@@ -42,7 +42,7 @@ export function summarize(code, sales) {
   };
 }
 
-function shell({ title, description, path, crumbs, body, depth, script }) {
+export function shell({ title, description, path, crumbs, body, depth, script }) {
   const up = '../'.repeat(depth), url = SITE + path.replace(/index\.html$/, '');
   const trail = [['Carte', ''], ...crumbs];
   const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: trail.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + (p ?? path).replace(/index\.html$/, '') })) };
@@ -58,7 +58,7 @@ function shell({ title, description, path, crumbs, body, depth, script }) {
 </head><body>
 <header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail.slice(1).map(([name, p]) => (p === null ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${up}${p.replace(/index\.html$/, '')}">${esc(name)}</a>`)).join('')}</nav></header>
 <main>${body}</main>
-<footer><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+<footer><p><a href="${up}nouveautes/">Nouveautés</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
 </body></html>
 `;
 }

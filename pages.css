@@ -45,6 +45,8 @@ th[scope=row] a, .near a { padding: 10px 0; margin: -10px 0; }
 .near { list-style: none; margin: 0; padding: 0; columns: 2 280px; column-gap: 40px; }
 .near li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .near span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.news h3 { margin: 18px 0 2px; font-size: 17px; }
+.news p { max-width: 60ch; margin: 0 0 6px; }
 .note, footer { color: var(--ink-2); font-size: 14px; }
 footer { margin-top: 56px; padding-bottom: 40px; }
 footer p { border-top: 1px solid var(--line); padding-top: 16px; }
