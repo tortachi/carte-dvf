@@ -23,7 +23,7 @@ let total = 0, bytes = 0, files = 0;
 async function sales(y, d) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(`${BASE}/${y}/departements/${d}.csv.gz`);
+      const r = await fetch(`${BASE}/${y}/departements/${d}.csv.gz`, { signal: AbortSignal.timeout(180000) });
       if (r.status === 404) return []; // millésime non publié
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       let b = null;
