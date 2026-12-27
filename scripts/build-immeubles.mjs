@@ -4,7 +4,8 @@
 // Usage : node scripts/build-immeubles.mjs [copro|mobile]
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { splitCsv, tileOf } from '../js/core.js';
+import { tileOf } from '../js/base.js';
+import { splitCsv } from './csv.mjs';
 import { parcelRef } from '../js/immeuble.js';
 import { add, download, harvest, page, rows } from './editions.mjs';
 

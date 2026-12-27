@@ -8,7 +8,8 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { splitCsv, tileOf } from '../js/core.js';
+import { tileOf } from '../js/base.js';
+import { splitCsv } from './csv.mjs';
 import { add, download, harvest, lighten, LIMIT, page, resources, rows, thin, within } from './editions.mjs';
 
 const out = (k) => fileURLToPath(new URL(`../data/${k}/`, import.meta.url));

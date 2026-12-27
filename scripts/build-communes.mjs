@@ -8,8 +8,9 @@ import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dossierComplet, download, filosofi, incomes, irve, lighten, loyers, LIMIT, request, resources, retry, shrunk, within, yearOf } from './editions.mjs';
-import { splitCsv, tilesIn } from '../js/core.js';
+import { dossierComplet, download, filosofi, incomes, irve, kept, lighten, loyers, LIMIT, request, resources, retry, shrunk, within, yearOf } from './editions.mjs';
+import { tilesIn } from '../js/base.js';
+import { splitCsv } from './csv.mjs';
 import { climates } from './climat.mjs';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
@@ -69,9 +70,9 @@ const SOURCES = {
   },
   // Recensement : une seule très large table, lue ligne à ligne.
   async recensement() {
-    const dir = await mkdtemp(join(tmpdir(), 'rp-')), zip = process.env.DOSSIER_ZIP || join(dir, 'd.zip');
+    const dir = await mkdtemp(join(tmpdir(), 'rp-'));
     try {
-      if (!process.env.DOSSIER_ZIP) await download(await dossierComplet(), zip);
+      const zip = process.env.DOSSIER_ZIP || await kept(await dossierComplet(), join(dir, 'd.zip'));
       const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
       const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
       const evol = {}, sec = {}, prop = {}, hlm = {}, chom = {}, mais = {}, anc = {}, neuf = {}, piec = {}, ets = {}, crea = {};

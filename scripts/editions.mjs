@@ -1,7 +1,7 @@
 // Retrouve la dernière édition des fichiers dont l'adresse change chaque année, et les télécharge.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -33,6 +33,16 @@ export const download = (url, file, tries, wait) => retry(async () => {
   if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
   await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
 }, tries, wait);
+/** Gros fichier de l'INSEE, gardé dans INSEE_DIR s'il est défini. Il n'y entre qu'une fois complet. */
+export async function kept(url, file, dir = process.env.INSEE_DIR) {
+  if (!dir) { await download(url, file); return file; }
+  const place = join(dir, url.split('/').pop());
+  if (await access(place).then(() => true, () => false)) return place;
+  await mkdir(dir, { recursive: true });
+  await download(url, `${place}.part`);
+  await rename(`${place}.part`, place);
+  return place;
+}
 export const page = (url) => retry(async () => { const r = await request(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
 
 /** Écrit une liste par carreau, et la liste des carreaux, qui sert à les reprendre plus tard. */
@@ -96,12 +106,6 @@ const five = ([x, y]) => [+x.toFixed(5), +y.toFixed(5)];
 /** Allège une surface ; un contour réduit à moins de quatre points garde son tracé d'origine. */
 export const lighten = (x) => { if (typeof x[0][0] !== 'number') return x.map(lighten); const t = thin(x); return (t.length < 4 ? x : t).map(five); };
 
-/** Années manquantes au milieu de la période, pour chaque département : { dép: [années présentes] }. */
-export function gaps(years) {
-  const all = Object.values(years).flat(), a = Math.min(...all), b = Math.max(...all), out = [];
-  for (const [d, list] of Object.entries(years)) for (let y = a; y <= b; y++) if (!list.includes(y)) out.push(`${y}/${d}`);
-  return out;
-}
 /** Un indicateur qui perd un tiers de ses communes d'une édition à l'autre est sans doute tronqué. */
 export const shrunk = (now, before) => before >= 100 && now < before * 0.67;
 

@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COLUMNS, SaleBuilder } from '../js/core.js';
-import { download, gaps, request, retry, shrunk, within } from '../scripts/editions.mjs';
+import { COLUMNS, gaps, SaleBuilder } from '../scripts/ventes.mjs';
+import { download, request, retry, shrunk, within } from '../scripts/editions.mjs';
 import { services } from '../scripts/veille.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ test('DVF : une colonne renommée arrête la fabrication', () => {
   assert.throws(() => new SaleBuilder(COLUMNS.join(',').replace('surface_reelle_bati', 'surface_batie')), /surface_reelle_bati/);
 });
 test('DVF : toute colonne lue est vérifiée', () => {
-  for (const [, k] of read('js/core.js').matchAll(/\bg\(\w+(?:\[0\])?, '(\w+)'\)/g)) assert.ok(COLUMNS.includes(k), k);
+  for (const [, k] of read('scripts/ventes.mjs').matchAll(/\bg\(\w+(?:\[0\])?, '(\w+)'\)/g)) assert.ok(COLUMNS.includes(k), k);
 });
 test('DVF : une année absente est repérée, pas la fin de la période', () => {
   assert.deepEqual(gaps({ 33: [2021, 2022, 2023], 75: [2021, 2023] }), ['2022/75']);

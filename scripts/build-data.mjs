@@ -9,16 +9,15 @@ import { createGunzip, gzipSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { gaps } from './editions.mjs';
-import { SaleBuilder, usable, median, packSales, addToIndex } from '../js/core.js';
+import { median, usable } from '../js/base.js';
+import { isMainThread, serve, team } from './equipe.mjs';
+import { addToIndex, gaps, packSales, SaleBuilder } from './ventes.mjs';
 
 const BASE = 'https://files.data.gouv.fr/geo-dvf/latest/csv';
 const OUT = fileURLToPath(new URL('../data/', import.meta.url));
 const year = new Date().getFullYear();
 const ALL = [...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, '0')).filter((d) => !['20', '57', '67', '68'].includes(d)), '2A', '2B', '971', '972', '973', '974'];
 const DEPS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
-const com = {}, dep = {}, index = {}, years = new Set(), seen = {};
-let total = 0, bytes = 0, files = 0;
 
 async function sales(y, d) {
   for (let attempt = 1; ; attempt++) {
@@ -40,11 +39,13 @@ async function sales(y, d) {
 // [médiane logements, maisons, appartements, puis les trois volumes]
 const summary = ({ m, a }) => { const l = [m.concat(a), m, a]; return [...l.map((v) => (v.length ? Math.round(median(v)) : 0)), ...l.map((v) => v.length)]; };
 
+/** Un département : écrit ses communes et rend ses chiffres. */
 async function run(d) {
-  const all = { m: [], a: [] }, per = {}, lists = {};
+  const all = { m: [], a: [] }, per = {}, lists = {}, index = {}, years = [];
+  let total = 0, bytes = 0, files = 0;
   for (let y = year - 6; y <= year; y++) {
     const list = await sales(y, d);
-    if (list.length) { years.add(y); (seen[d] ??= []).push(y); }
+    if (list.length) years.push(y);
     total += list.length;
     addToIndex(index, list);
     for (const s of list) {
@@ -62,21 +63,35 @@ async function run(d) {
     bytes += z.length; files++;
     await writeFile(`${OUT}ventes/${d}/${c}.json.gz`, z);
   }
-  if (all.m.length + all.a.length) dep[d] = summary(all);
-  for (const [c, v] of Object.entries(per)) com[c] = summary(v);
-  console.log(d, dep[d]?.join(' ') ?? 'aucune vente');
+  return { d, dep: all.m.length + all.a.length ? summary(all) : null, com: Object.fromEntries(Object.entries(per).map(([c, v]) => [c, summary(v)])), index, years, total, bytes, files };
 }
-const queue = [...DEPS];
-await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
-// Garde-fou : ne jamais publier une source incomplète.
-const missing = DEPS.filter((d) => !dep[d]);
-if (missing.length) throw new Error(`Aucune vente pour : ${missing.join(', ')}`);
-const holes = gaps(seen);
-if (holes.length) throw new Error(`Années manquantes : ${holes.slice(0, 20).join(', ')}`);
-const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-await writeFile(`${OUT}stats.json`, JSON.stringify({ years: [...years].sort(), dep: sorted(dep) }));
-await writeFile(`${OUT}stats-com.json`, JSON.stringify(sorted(com)));
-await rm(`${OUT}index`, { recursive: true, force: true });
-await mkdir(`${OUT}index`, { recursive: true });
-for (const [k, tile] of Object.entries(index)) await writeFile(`${OUT}index/${k}.json`, JSON.stringify(Object.fromEntries(Object.entries(tile).map(([c, [name, cells]]) => [c, [name, [...cells]]]))));
-console.log(`${total} ventes, ${files} fichiers, ${(bytes / 1e6).toFixed(1)} Mo, années ${[...years].sort().join(', ')}`);
+
+if (isMainThread) await main(); else serve(run);
+
+async function main() {
+  const com = {}, dep = {}, index = {}, years = new Set(), seen = {};
+  let total = 0, bytes = 0, files = 0;
+  // Deux départements à la fois par cœur : l'un se télécharge pendant que l'autre se calcule.
+  for (const r of await team(new URL(import.meta.url), DEPS, 2)) {
+    total += r.total; bytes += r.bytes; files += r.files;
+    if (r.dep) dep[r.d] = r.dep;
+    Object.assign(com, r.com);
+    if (r.years.length) seen[r.d] = r.years;
+    for (const y of r.years) years.add(y);
+    // Une commune vendue dans deux fichiers voisins réunit les mailles des deux.
+    for (const [k, tile] of Object.entries(r.index)) for (const [c, [name, cells]] of Object.entries(tile)) { const o = ((index[k] ??= {})[c] ??= [name, new Set()]); for (const x of cells) o[1].add(x); }
+    console.log(r.d, r.dep?.join(' ') ?? 'aucune vente');
+  }
+  // Garde-fou : ne jamais publier une source incomplète.
+  const missing = DEPS.filter((d) => !dep[d]);
+  if (missing.length) throw new Error(`Aucune vente pour : ${missing.join(', ')}`);
+  const holes = gaps(seen);
+  if (holes.length) throw new Error(`Années manquantes : ${holes.slice(0, 20).join(', ')}`);
+  const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+  await writeFile(`${OUT}stats.json`, JSON.stringify({ years: [...years].sort(), dep: sorted(dep) }));
+  await writeFile(`${OUT}stats-com.json`, JSON.stringify(sorted(com)));
+  await rm(`${OUT}index`, { recursive: true, force: true });
+  await mkdir(`${OUT}index`, { recursive: true });
+  for (const [k, tile] of Object.entries(index)) await writeFile(`${OUT}index/${k}.json`, JSON.stringify(Object.fromEntries(Object.entries(tile).map(([c, [name, cells]]) => [c, [name, [...cells]]]))));
+  console.log(`${total} ventes, ${files} fichiers, ${(bytes / 1e6).toFixed(1)} Mo, années ${[...years].sort().join(', ')}`);
+}

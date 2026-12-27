@@ -39,76 +39,117 @@ jobs:
           v=$(curl -sfIL --retry 4 "https://files.data.gouv.fr/geo-dvf/latest/csv/$(($(date +%Y) - 2))/departements/33.csv.gz" | grep -i '^last-modified' | tail -1 | md5sum | cut -c1-12)
           echo "v=$v-$(date +%Y)" >> "$GITHUB_OUTPUT"
           echo "mois=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: cache
+      # Une copie gardée par famille de données : seules celles dont le script ou la source a changé sont refaites.
+      # Les données publiques sont relues une fois par mois.
+      - name: Empreintes des scripts
+        id: h
+        run: node scripts/empreintes.mjs >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: ventes
         with:
           path: |
             data/ventes
             data/stats.json
             data/stats-com.json
             data/index
-          key: dvf-${{ steps.src.outputs.v }}-${{ hashFiles('scripts/build-data.mjs', 'js/core.js') }}
-      - name: Fabriquer les données
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: npm run data
-      # Fichiers annuels lourds de l'INSEE : refaits une fois par mois, ou si les scripts changent.
+          key: ventes-${{ steps.src.outputs.v }}-${{ steps.h.outputs.ventes }}
       - uses: actions/cache/restore@v6
-        id: publics
+        id: communes
         with:
           path: |
             data/communes.json
             data/qpv.json
             data/qpv
             data/irve.json
-            data/equip
+            data/aoc.json
+          key: communes-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.communes }}
+          restore-keys: communes-
+      - uses: actions/cache/restore@v6
+        id: immeubles
+        with:
+          path: |
             data/copro
             data/mobile
+          key: immeubles-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.immeubles }}
+          restore-keys: immeubles-
+      - uses: actions/cache/restore@v6
+        id: autour
+        with:
+          path: |
             data/accidents
             data/lieux
             data/velo
             data/zfe.json
             data/zfe-cadres.json
-            data/aoc.json
-          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'scripts/build-immeubles.mjs', 'scripts/build-autour.mjs', 'scripts/editions.mjs', 'js/equip.js', 'js/immeuble.js') }}
-          restore-keys: publics-
-      - name: Réunir les données publiques
-        if: steps.publics.outputs.cache-hit != 'true'
+          key: autour-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.autour }}
+          restore-keys: autour-
+      - uses: actions/cache/restore@v6
+        id: equip
+        with:
+          path: |
+            data/equip
+          key: equip-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.equip }}
+          restore-keys: equip-
+      # L'INSEE sert ses gros fichiers très lentement : ils sont gardés un mois, même quand nos scripts changent.
+      - uses: actions/cache/restore@v6
+        id: insee
+        if: steps.communes.outputs.cache-hit != 'true' || steps.equip.outputs.cache-hit != 'true'
+        with:
+          path: .insee
+          key: insee-${{ steps.src.outputs.mois }}
+      - name: Fabriquer les données
         id: recolte
-        run: |
-          npm run data:communes > communes.log 2>&1 &
-          a=$!
-          npm run data:immeubles > immeubles.log 2>&1 &
-          b=$!
-          npm run data:autour > autour.log 2>&1 &
-          c=$!
-          npm run data:equipements || echo "::warning::Commerces et services non actualisés" | tee equip.log
-          wait $a || ko=1
-          wait $b || ko=1
-          wait $c || ko=1
-          cat communes.log immeubles.log autour.log
-          [ -z "$ko" ] || exit 1
-          alertes=$(cat communes.log immeubles.log autour.log equip.log 2>/dev/null | grep '^::warning::' | sed 's/^::warning:://' || true)
-          [ -n "$alertes" ] || echo "complet=1" >> "$GITHUB_ENV"
-          { echo 'alertes<<FIN_ALERTES'; echo "$alertes"; echo FIN_ALERTES; } >> "$GITHUB_OUTPUT"
+        env:
+          INSEE_DIR: .insee
+        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }}
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
       - uses: actions/cache/save@v6
-        if: env.complet == '1'
+        if: ${{ !cancelled() && steps.recolte.outputs.ventes == '1' }}
+        with:
+          path: |
+            data/ventes
+            data/stats.json
+            data/stats-com.json
+            data/index
+          key: ${{ steps.ventes.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.communes == '1' }}
         with:
           path: |
             data/communes.json
             data/qpv.json
             data/qpv
             data/irve.json
-            data/equip
+            data/aoc.json
+          key: ${{ steps.communes.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.immeubles == '1' }}
+        with:
+          path: |
             data/copro
             data/mobile
+          key: ${{ steps.immeubles.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.autour == '1' }}
+        with:
+          path: |
             data/accidents
             data/lieux
             data/velo
             data/zfe.json
             data/zfe-cadres.json
-            data/aoc.json
-          key: ${{ steps.publics.outputs.cache-primary-key }}
+          key: ${{ steps.autour.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.equip == '1' }}
+        with:
+          path: |
+            data/equip
+          key: ${{ steps.equip.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.insee.outputs.cache-hit != 'true' && steps.recolte.outputs.communes == '1' && steps.recolte.outputs.equip == '1' }}
+        with:
+          path: .insee
+          key: insee-${{ steps.src.outputs.mois }}
       - name: Écrire les pages par commune
         run: npm run pages
       - name: Écrire les mentions légales et la page 404
