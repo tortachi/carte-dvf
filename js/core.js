@@ -6,11 +6,11 @@ export const KINDS = {
   appartement: { label: 'Appartements', kinds: ['appartement'], area: 'habitable' },
   terrain: { label: 'Terrains', kinds: ['terrain'], area: 'de terrain' },
   local: { label: 'Locaux pro', kinds: ['local'], area: 'bâtie' },
-  autre: { label: 'Autres', kinds: ['dependance', 'mixte'], area: 'bâtie' },
+  autre: { label: 'Autres', kinds: ['dependance', 'mixte', 'plan'], area: 'bâtie' },
 };
 export const KIND_LABEL = {
   maison: 'Maison', appartement: 'Appartement', terrain: 'Terrain',
-  local: 'Local professionnel', dependance: 'Dépendance', mixte: 'Ensemble mixte',
+  local: 'Local professionnel', dependance: 'Dépendance', mixte: 'Ensemble mixte', plan: 'Bien vendu sur plan',
 };
 // Bornes de plausibilité du prix au m² : au-delà, la vente reste visible mais sort des médianes.
 const BOUNDS = { maison: [100, 50000], appartement: [100, 50000], local: [20, 50000], terrain: [0.1, 10000] };
@@ -91,7 +91,9 @@ export class SaleBuilder {
     }
     const main = items.filter((i) => i.type !== 'dependance');
     const types = new Set(main.map((i) => i.type));
-    const kind = types.size > 1 ? 'mixte' : types.size === 1 ? [...types][0] : items.length ? 'dependance' : 'terrain';
+    // Vente sur plan : le bien n'existe pas encore, la source n'en donne ni le type ni la surface.
+    const plan = !items.length && /futur d.ach/i.test(g(rows[0], 'nature_mutation'));
+    const kind = plan ? 'plan' : types.size > 1 ? 'mixte' : types.size === 1 ? [...types][0] : items.length ? 'dependance' : 'terrain';
     const land = [...lands.values()].reduce((a, b) => a + b, 0);
     const area = kind === 'terrain' ? land : (main.length ? main : items).reduce((a, b) => a + b.area, 0);
     const nature = g(rows[0], 'nature_mutation');
@@ -141,7 +143,7 @@ export function mergeSales(lists) {
   return [...byId.values()];
 }
 
-const KIND_IDS = ['maison', 'appartement', 'dependance', 'local', 'terrain', 'mixte'];
+const KIND_IDS = ['maison', 'appartement', 'dependance', 'local', 'terrain', 'mixte', 'plan'];
 const delta = (a) => a.map((x, i) => (i ? x - a[i - 1] : x));
 const undelta = (a) => { let n = 0; return a.map((x) => (n += x)); };
 const DAY = 864e5, dateOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
@@ -346,6 +348,6 @@ export function estimate(sales, t) {
 
 export function toCsv(sales) {
   const cols = [['date', 'date'], ['nature', 'nature'], ['type', 'kind'], ['prix_eur', 'price'], ['surface_m2', 'area'], ['pieces', 'rooms'], ['terrain_m2', 'land'], ['prix_m2', 'ppm2'], ['remarque', 'note'], ['adresse', 'addr'], ['code_postal', 'zip'], ['commune', 'city'], ['code_insee', 'com'], ['parcelle', 'parcel'], ['longitude', 'lon'], ['latitude', 'lat']];
-  const q = (v) => { v = v ?? ''; if (typeof v === 'number') v = +v.toFixed(6); v = String(v); return /[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  return '\uFEFF' + [cols.map((c) => c[0]).join(';'), ...sales.map((s) => cols.map((c) => q(s[c[1]])).join(';'))].join('\n');
+  const q = (v, c) => { v = v ?? ''; if (typeof v === 'number') v = String(+v.toFixed(c === 'lon' || c === 'lat' ? 6 : 2)).replace('.', ','); v = String(v); return /[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  return '\uFEFF' + [cols.map((c) => c[0]).join(';'), ...sales.map((s) => cols.map((c) => q(s[c[1]], c[1])).join(';'))].join('\n');
 }

@@ -13,6 +13,8 @@ Le prix au m² n'existe que pour les ventes d'un seul type de bien. Les médiane
 
 Ces ventes restent visibles, en gris.
 
+Pour une vente sur plan, la source ne donne souvent ni le type ni la surface du bien : elle est rangée dans « Autres », sans prix au m². Les terrains réunissent toutes les natures, à bâtir comme agricoles.
+
 ## Estimation
 
 L'estimation retient des ventes comparables proches, puis donne une médiane et une fourchette.

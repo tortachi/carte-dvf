@@ -527,8 +527,9 @@ function marketView() {
   if (ok.length) {
     const med = median(ok.map((s) => s.ppm2)), yoy = yearOnYear(ok);
     out.push(h('p', { class: 'hero' }, n0(med), h('small', {}, ' €/m²')),
-      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, yoy ? `, ${pct(yoy.change)} sur les 12 derniers mois publiés.` : '.'),
+      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, yoy && !state.f.to ? `, ${pct(yoy.change)} sur les 12 derniers mois publiés.` : '.'),
       h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))], ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
+    if (state.f.type === 'terrain') out.push(h('p', { class: 'note' }, 'Terrains de toute nature, à bâtir comme agricoles : le prix au m² varie énormément de l’un à l’autre.'));
   } else out.push(h('p', { class: 'sub' }, `${plural(list.length, 'vente')}, sans prix au m² exploitable.`));
   const vals = base.filter(usable).map((s) => s.ppm2);
   const hist = vals.length >= 10 && priceScale(vals, scale, [state.f.ppmMin, state.f.ppmMax], ([lo, hi]) => { state.f.ppmMin = lo; state.f.ppmMax = hi; changed(); });
@@ -622,7 +623,7 @@ function communeView() {
   if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !indicDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
   const { rows, abc, radon } = indic.profile(p.code), dep = deps?.[depOf(p.code)]?.name;
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
-    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^[AEIOUYÉÈH]/i.test(p.name) ? 'd’' : 'de '}${p.name}`)),
+    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`)),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
       h('tbody', {}, rows.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france))))),
     radon && h('p', {}, h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `), 'Gaz naturel du sous-sol, classement officiel par commune.'),
