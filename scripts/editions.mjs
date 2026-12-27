@@ -1,5 +1,22 @@
-// Retrouve la dernière édition des fichiers dont l'adresse change chaque année.
-const page = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; };
+// Retrouve la dernière édition des fichiers dont l'adresse change chaque année, et les télécharge.
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
+/** Recommence une tâche qui échoue, en attendant un peu plus à chaque fois. */
+export async function retry(fn, tries = 4, wait = 5000) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) { if (i === tries) throw e; console.log(`Nouvel essai ${i + 1}/${tries} : ${e.cause?.message || e.message}`); await new Promise((ok) => setTimeout(ok, wait * i)); }
+  }
+}
+/** Télécharge un gros fichier ; une connexion coupée en route le reprend du début. */
+export const download = (url, file, tries, wait) => retry(async () => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
+  await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
+}, tries, wait);
+const page = (url) => retry(async () => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
 
 /** Années manquantes au milieu de la période, pour chaque département : { dép: [années présentes] }. */
 export function gaps(years) {

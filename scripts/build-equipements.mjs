@@ -2,17 +2,14 @@
 //   data/equip/{x}_{y}.json   carreaux de 0,2° : [[type, longitude, latitude, nom], …]
 // Usage : node scripts/build-equipements.mjs [fichier.zip]   (demande la commande « unzip »)
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EQUIP } from '../js/equip.js';
 import { tileOf } from '../js/core.js';
-import { equipements } from './editions.mjs';
+import { download, equipements } from './editions.mjs';
 
 const OUT = fileURLToPath(new URL('../data/equip/', import.meta.url));
 const TYPE = Object.fromEntries(Object.entries(EQUIP).flatMap(([k, e]) => e.codes.map((c) => [c, k])));
@@ -21,10 +18,8 @@ const dir = await mkdtemp(join(tmpdir(), 'bpe-'));
 try {
   let zip = process.argv[2];
   if (!zip) {
-    const r = await fetch(await equipements());
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     zip = join(dir, 'bpe.zip');
-    await pipeline(Readable.fromWeb(r.body), createWriteStream(zip));
+    await download(await equipements(), zip);
   }
   const tiles = new Map(), counts = {};
   let h = null;

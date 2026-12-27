@@ -2,15 +2,13 @@
 // Usage : node scripts/build-communes.mjs   (demande la commande « unzip »)
 // Une source en panne ne bloque pas la publication : on reprend alors la dernière version en ligne.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
 import { execFileSync, spawn } from 'node:child_process';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dossierComplet, filosofi, incomes, irve, loyers, shrunk, yearOf } from './editions.mjs';
+import { dossierComplet, download, filosofi, incomes, irve, loyers, retry, shrunk, yearOf } from './editions.mjs';
 import { tilesIn } from '../js/core.js';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
@@ -57,7 +55,7 @@ const SOURCES = {
   async recensement() {
     const dir = await mkdtemp(join(tmpdir(), 'rp-')), zip = process.env.DOSSIER_ZIP || join(dir, 'd.zip');
     try {
-      if (!process.env.DOSSIER_ZIP) await pipeline(Readable.fromWeb((await get(await dossierComplet())).body), createWriteStream(zip));
+      if (!process.env.DOSSIER_ZIP) await download(await dossierComplet(), zip);
       const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
       const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
       const evol = {}, sec = {}, prop = {}, chom = {};
@@ -164,7 +162,7 @@ const data = {}, years = {};
 let fresh = 0;
 await Promise.all(Object.entries(SOURCES).map(async ([name, fn]) => {
   try {
-    const { year, ...fields } = await fn();
+    const { year, ...fields } = await retry(fn, 2); // un fichier coupé en route est redemandé
     for (const [k, v] of Object.entries(fields)) { if (Object.keys(v).length < 100) throw new Error(`${k} : presque vide`); if (shrunk(Object.keys(v).length, covered(k))) throw new Error(`${k} : ${Object.keys(v).length} communes au lieu de ${covered(k)}`); data[k] = v; years[k] = year; }
     fresh++;
     console.log(name, year ?? '', Object.entries(fields).map(([k, v]) => `${k}=${Object.keys(v).length}`).join(' '));
@@ -189,7 +187,7 @@ console.log(`${Object.keys(com).length} communes, ${fields.join(' ')}`);
 
 // Contours des quartiers prioritaires 2024 (moins utile que le reste : un échec n'arrête rien).
 try {
-  const g = await (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json();
+  const g = await retry(async () => (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json(), 2);
   // Simplification (Douglas-Peucker, environ 4 m) : le fichier est lu par les téléphones.
   const thin = (p) => {
     if (p.length < 5) return p;

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { COLUMNS, SaleBuilder } from '../js/core.js';
-import { gaps, shrunk } from '../scripts/editions.mjs';
+import { download, gaps, shrunk } from '../scripts/editions.mjs';
 import { services } from '../scripts/veille.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -24,4 +27,16 @@ test('veille : les couches de la carte sont toutes trouvées dans le code', () =
   const src = read('js/context.js'), s = services(src);
   assert.equal(s.wmts.length + s.wms.length, (src.match(/tiles: wm(?:s|ts)\('|\.\.\.insee\(/g)).length);
   assert.ok(s.wfs.length >= 5 && s.images.length >= 2);
+});
+test('téléchargement : une connexion coupée en route est reprise, une panne durable est signalée', async () => {
+  let calls = 0, cut = 1; const body = Buffer.alloc(300000, 'a');
+  const server = createServer((q, r) => { r.writeHead(200, { 'content-length': body.length }); if (++calls <= cut) r.write(body.subarray(0, 100000), () => r.destroy()); else r.end(body); });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const dir = mkdtempSync(join(tmpdir(), 'dl-')), file = join(dir, 'f'), url = `http://127.0.0.1:${server.address().port}/`;
+  try {
+    await download(url, file, 3, 1);
+    assert.equal(calls, 2); assert.ok(readFileSync(file).equals(body));
+    cut = Infinity; calls = 0;
+    await assert.rejects(download(url, file, 3, 1)); assert.equal(calls, 3);
+  } finally { server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
