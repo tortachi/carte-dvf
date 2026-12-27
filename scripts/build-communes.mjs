@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dossierComplet, download, filosofi, incomes, irve, loyers, LIMIT, request, retry, shrunk, within, yearOf } from './editions.mjs';
-import { tilesIn } from '../js/core.js';
+import { splitCsv, tilesIn } from '../js/core.js';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
 const PREVIOUS = process.env.PREVIOUS_COMMUNES || 'https://tortachi.github.io/carte-dvf/data/communes.json';
@@ -55,7 +55,7 @@ const SOURCES = {
       if (!process.env.DOSSIER_ZIP) await download(await dossierComplet(), zip);
       const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
       const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
-      const evol = {}, sec = {}, prop = {}, chom = {};
+      const evol = {}, sec = {}, prop = {}, hlm = {}, chom = {};
       let ix = null, y1 = 0, y0 = 0; // millésimes : le dernier, et le précédent pour la population
       for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
         const c = cells(line);
@@ -63,12 +63,13 @@ const SOURCES = {
         const v = (k) => num(c[ix[k]]), ratio = (o, a, b, min) => { if (a !== null && b >= min) o[c[0]] = +((a / b) * 100).toFixed(1); };
         ratio(sec, v(`P${y1}_RSECOCC`), v(`P${y1}_LOG`), 20);
         ratio(prop, v(`P${y1}_RP_PROP`), v(`P${y1}_RP`), 20);
+        ratio(hlm, v(`P${y1}_RP_LOCHLMV`), v(`P${y1}_RP`), 20);
         ratio(chom, v(`P${y1}_CHOM1564`), v(`P${y1}_ACT1564`), 50);
         const a = v(`P${y0}_POP`), b = v(`P${y1}_POP`);
         if (a >= 50 && b) evol[c[0]] = +(((b / a) ** (1 / (y1 - y0)) - 1) * 100).toFixed(1);
       }
       if (await done) throw new Error('archive incomplète');
-      return { year: 2000 + y1, evol, sec, prop, chom };
+      return { year: 2000 + y1, evol, sec, prop, hlm, chom };
     } finally { await rm(dir, { recursive: true, force: true }); }
   },
   async medecins() {
@@ -113,6 +114,44 @@ const SOURCES = {
     const { rows } = await csv(`${base}/exports/csv?delimiter=%3B&select=insee_com,taux_global_tfb,taux_plein_teom,thsurtaxrstau&where=exercice%3D%22${year}%22`);
     const pick = (k) => Object.fromEntries(rows.map((r) => [r.insee_com, num(r[k])]).filter(([, v]) => v));
     return { year, tfb: pick('taux_global_tfb'), teom: pick('taux_plein_teom'), surtaxe: pick('thsurtaxrstau') };
+  },
+  // Part des prélèvements d'eau du robinet conformes aux limites de qualité, bactériologiques et chimiques.
+  async eau() {
+    const { resources } = await (await get('https://www.data.gouv.fr/api/1/datasets/5cf8d9ed8b4c4110294c841d/')).json(), now = new Date();
+    // L'année en cours ne compte qu'à partir de juillet : avant, trop peu de prélèvements.
+    const [last] = resources.map((r) => [+(r.title.match(/^dis-(\d{4})\.zip$/)?.[1] ?? 0), r.url]).filter(([y]) => y && (y < now.getFullYear() || now.getMonth() >= 6)).sort((a, b) => b[0] - a[0]);
+    if (!last) throw new Error('fichier introuvable');
+    const dir = await mkdtemp(join(tmpdir(), 'eau-')), zip = join(dir, 'e.zip');
+    try {
+      await download(last[1], zip);
+      const read = async (name, need, each) => {
+        const child = spawn('unzip', ['-p', zip, name], { stdio: ['ignore', 'pipe', 'inherit'] }), done = new Promise((ok, ko) => { child.on('close', (c) => (c ? ko(new Error(`unzip : ${c}`)) : ok())); child.on('error', ko); });
+        let h = null;
+        for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
+          const c = splitCsv(line);
+          if (!h) { h = c; for (const k of need) if (!h.includes(k)) throw new Error(`colonne ${k} absente`); } else each(need.map((k) => c[h.indexOf(k)]));
+        }
+        await done;
+      };
+      const nets = new Map(), sums = {}, eau = {};
+      await read('DIS_PLV_*.txt', ['cdreseau', 'plvconformitebacterio', 'plvconformitechimique'], ([net, bac, chi]) => { const s = nets.get(net) ?? nets.set(net, [0, 0]).get(net); s[0]++; if (bac !== 'N' && chi !== 'N') s[1]++; });
+      const seen = new Set();
+      await read('DIS_COM_UDI_*.txt', ['inseecommune', 'cdreseau'], ([c, net]) => { const s = nets.get(net); if (!s || seen.has(c + net)) return; seen.add(c + net); const o = (sums[c] ??= [0, 0]); o[0] += s[0]; o[1] += s[1]; });
+      for (const [c, [n, ok]] of Object.entries(sums)) if (n >= 5) eau[c] = +((ok / n) * 100).toFixed(1);
+      return { year: last[0], eau };
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  },
+  // Logements autorisés par an pour 1 000 habitants, en moyenne sur les trois dernières années complètes.
+  async permis() {
+    const base = 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/', id = '9c90a880-4ba0-49b4-b99d-d7dd6c810dd0';
+    const { datafiles } = await (await get(`${base}datasets/6513ee3a3b05e5cd969c270f`)).json(), today = new Date().toISOString();
+    const last = datafiles.find((f) => f.rid === id)?.millesimes.filter((m) => m.date_diffusion < today).map((m) => m.millesime).sort().at(-1);
+    if (!last) throw new Error('aucun millésime diffusé');
+    const year = +last.slice(0, 4) - 1, total = {}, constr = {};
+    const [{ rows }, people] = await Promise.all([csv(`${base}datafiles/${id}/csv?${new URLSearchParams({ millesime: last, withColumnName: true, withColumnDescription: false, withColumnUnit: false, ANNEE: `gte:${year - 2}`, TYPE_LGT: 'eq:Tous Logements' })}`), SOURCES.population()]);
+    for (const r of rows) if (+r.ANNEE >= year - 2 && +r.ANNEE <= year && r.TYPE_LGT === 'Tous Logements') total[r.COMM] = (total[r.COMM] || 0) + (num(r.LOG_AUT) || 0);
+    for (const [c, n] of Object.entries(total)) if (people.pop[c] >= 50) constr[c] = +(((n / 3) * 1000) / people.pop[c]).toFixed(1);
+    return { year, constr };
   },
   async cambriolages() {
     const src = Readable.fromWeb((await get(DG + '44ef4323-1097-48d5-8719-3c544b55d294')).body), gz = createGunzip();

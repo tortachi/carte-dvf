@@ -17,6 +17,8 @@ export const THEMES = {
   vac: { label: 'Logements vacants', legend: 'Logements privés vacants, %', f: pc, note: 'Part du parc privé inoccupée au 1er janvier.', src: 'LOVAC, ministère du Logement' },
   sec: { label: 'Résidences secondaires', legend: 'Résidences secondaires, % des logements', f: pc, note: 'Part des logements occupés occasionnellement.', src: 'INSEE, recensement' },
   prop: { label: 'Ménages propriétaires', legend: 'Ménages propriétaires, %', f: pc, note: 'Part des ménages propriétaires de leur résidence principale.', src: 'INSEE, recensement' },
+  hlm: { label: 'Logements sociaux', legend: 'Résidences principales en HLM, %', f: pc, note: 'Part des résidences principales louées à un organisme HLM. Ce n’est pas le taux légal de la loi SRU, calculé autrement.', src: 'INSEE, recensement' },
+  constr: { label: 'Logements autorisés', legend: 'Logements autorisés par an pour 1 000 habitants', f: (x) => `${d1(x)} ‰ par an`, note: 'Permis de construire accordés, en moyenne sur trois ans. Tous ne sont pas construits.', src: 'Sitadel, ministère de la Transition écologique' },
   chom: { label: 'Chômage', legend: 'Chômage au recensement, %', f: pc, note: 'Part des actifs de 15 à 64 ans qui se déclarent au chômage. Plus élevé que le taux officiel, mesuré autrement.', src: 'INSEE, recensement' },
   evol: { label: 'Évolution de la population', legend: 'Évolution de la population par an, %', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, note: 'Rythme annuel moyen entre les deux derniers recensements comparables, à environ six ans d’écart.', src: 'INSEE, recensement' },
   med: { label: 'Accès à un médecin généraliste', legend: 'Consultations accessibles par habitant et par an', f: (x) => `${d1(x)} par an`, note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.', src: 'DREES' },
@@ -27,10 +29,11 @@ export const THEMES = {
 /** Classe de couleur d'une évolution [variation en %, nette ou non, ventes] : 0 et 1 baissent, 2 est neutre, 3 et 4 montent. */
 export const trendClass = ([v, net]) => (!net ? 2 : v <= -5 ? 0 : v < 0 ? 1 : v < 5 ? 3 : 4);
 export const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
-const PROFILE = ['tend', 'pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'fibre', 'vac', 'pass'];
+const PROFILE = ['tend', 'pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'hlm', 'sec', 'constr', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'eau', 'fibre', 'vac', 'pass'];
 const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
+  eau: { label: 'Eau du robinet conforme', f: pc },
   teom: { label: 'Taxe d’ordures ménagères', f: pc },
   surtaxe: { label: 'Majoration résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
 };

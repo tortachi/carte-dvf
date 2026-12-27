@@ -1,6 +1,7 @@
 // Retrouve la dernière édition des fichiers dont l'adresse change chaque année, et les télécharge.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createWriteStream } from 'node:fs';
+import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -29,7 +30,30 @@ export const download = (url, file, tries, wait) => retry(async () => {
   if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
   await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
 }, tries, wait);
-const page = (url) => retry(async () => { const r = await request(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
+export const page = (url) => retry(async () => { const r = await request(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; }, 3, 2000);
+
+/** Écrit une liste par carreau, et la liste des carreaux, qui sert à les reprendre plus tard. */
+export async function saveTiles(out, tiles) {
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  for (const [k, list] of tiles) await writeFile(`${out}${k}.json`, JSON.stringify(list));
+  await writeFile(`${out}liste.json`, JSON.stringify([...tiles.keys()]));
+}
+const ONLINE = process.env.PREVIOUS_DATA || 'https://tortachi.github.io/carte-dvf/data/';
+/** Sans copie locale, la publication serait refusée : on reprend les carreaux déjà en ligne. */
+export async function tilesOnline(name, out) {
+  if (await access(out).then(() => true, () => false)) return;
+  try {
+    await within(LIMIT / 3, async () => {
+      const get = async (k) => (await page(`${ONLINE}${name}/${k}.json`)).text();
+      const list = await get('liste'), left = JSON.parse(list), files = [['liste', list]];
+      await Promise.all(Array.from({ length: 12 }, async () => { while (left.length) { const k = left.pop(); files.push([k, await get(k)]); } }));
+      await mkdir(out, { recursive: true });
+      for (const [k, text] of files) await writeFile(`${out}${k}.json`, text);
+      console.log(`${name} : ${files.length - 1} carreaux repris du site en ligne`);
+    });
+  } catch (e) { console.warn(`Copie en ligne illisible (${name}) : ${e.message}`); }
+}
 
 /** Années manquantes au milieu de la période, pour chaque département : { dép: [années présentes] }. */
 export function gaps(years) {
