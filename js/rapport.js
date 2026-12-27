@@ -13,7 +13,7 @@ function report(o) {
   const b = o.subject, [lon, lat] = b.point;
   const facts = [KIND_LABEL[b.kind], m2(+b.area), +b.rooms && plural(+b.rooms, 'pièce'), b.kind === 'maison' && +b.land && `terrain de ${m2(+b.land)}`].filter(Boolean).join(', ');
   return [
-    h('p', { class: 'brand' }, h('b', {}, 'Au m²'), h('span', {}, `Estimation du ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`)),
+    h('p', { class: 'brand' }, h('b', {}, 'Au m²'), h('span', {}, `Estimation du ${day(new Date().toLocaleDateString('sv-SE'))}`)),
     h('h1', {}, b.label === 'Parcelle choisie' ? `Bien situé à ${lat.toFixed(5)}, ${lon.toFixed(5)}` : b.label), h('p', {}, `${facts}.`),
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')), ...rangeBar(o),
     h('p', {}, `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${radius(o.radius)}. Fiabilité ${o.confidence}.`),

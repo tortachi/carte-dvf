@@ -25,13 +25,14 @@ npm test
 | `js/carte.js`, `js/couches.js` | Dessin et gestes ; couches publiques et leur menu |
 | `js/panneau.js` | Marché, ventes, commune, fiche de parcelle |
 | `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
+| `js/rapport.js` | Rapport d'estimation à imprimer |
 | `js/context.js` | Couches publiques et environnement d'une parcelle |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `js/pret.js`, `js/achat.js` | Page « Préparer un achat » : calculs testés, puis affichage |
-| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) |
+| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site |
 
 ## Vitesse d'affichage
 

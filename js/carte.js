@@ -183,7 +183,7 @@ export function onClick(e) {
   if (!map.getLayer('target')) return;
   const p = [e.lngLat.lng, e.lngLat.lat];
   if (state.drawing) return addVertex(p, e.point);
-  if (state.picking) { state.picking = false; state.est.point = p; state.est.label = 'Point choisi sur la carte'; map.getCanvas().style.cursor = ''; status(null); drawTarget(); return runEstimate(); }
+  if (state.picking) { stopPick(); state.est.point = p; state.est.label = 'Point choisi sur la carte'; drawTarget(); return runEstimate(); }
   const live = liveAt(e.point);
   if (live) return onMove(e);
   untip();
@@ -241,6 +241,8 @@ function closeZone() { state.zone = state.drawing; stopDraw(); state.shown = 40;
 export function stopDraw() {
   state.drawing = null; map.doubleClickZoom.enable(); map.getCanvas().style.cursor = ''; drawZone(); status(null); syncTools();
 }
+/** Fin du placement d'un bien sur la carte, choisi ou abandonné. */
+export function stopPick() { if (!state.picking) return; state.picking = false; map.getCanvas().style.cursor = ''; status(null); }
 export function syncTools() {
   $('t-draw').setAttribute('aria-pressed', !!state.drawing);
   $('t-draw').textContent = state.zone ? 'Effacer la zone' : 'Dessiner une zone';

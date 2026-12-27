@@ -100,24 +100,34 @@ export function refresh() {
   scale = breaks(base.filter(usable).map((s) => s.ppm2));
   const { ppmMin: lo, ppmMax: hi } = state.f;
   filtered = lo == null && hi == null ? base : base.filter((s) => s.ppm2 !== null && (lo == null || s.ppm2 >= lo) && (hi == null || s.ppm2 < hi));
-  drawSales(); paintNational(); render();
+  drawSales(); paintNational(); if (!typing()) render();
 }
+/** Quelqu'un remplit le formulaire d'estimation : le redessiner couperait sa saisie. */
+const typing = () => state.tab === 'estimer' && !state.parcel && $('view').contains(document.activeElement);
 /* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
 const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const once = (fn) => { let p; return () => (p ??= fn()); };
-const repaint = () => { paintNational(); if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render(); };
+const jobs = [];
+const once = (fn) => { let p; jobs.push(() => { p = null; }); return () => (p ??= fn()); };
+/** Une donnée manque : on propose de tout redemander. Sur une ville, elle est secondaire et sera redemandée au besoin. */
+function failed(text) {
+  const again = () => { jobs.forEach((reset) => reset()); indicDone = false; };
+  if (isLocal() && state.tab !== 'commune') again();
+  else status(text, 'Réessayer', () => { again(); status(null); paintNational(); render(); });
+}
+const repaint = () => { paintNational(); if (typing()) return; if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render(); };
 export const national = once(async () => {
   const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
   stats = st;
+  if (!st || !dg) failed('Les prix par département ne répondent pas.');
   if (st) { YEARS = st.years; controls.grid(); }
   if (dg) deps = Object.fromEntries(dg.features.map((f) => { let b = [180, 90, -180, -90]; const walk = (c) => (typeof c[0] === 'number' ? (b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]) : c.forEach(walk)); walk(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[b[0], b[1]], [b[2], b[3]]] }]; }));
   repaint();
 });
-export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; repaint(); });
+export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; else if (!com) failed('Les prix par commune ne répondent pas.'); repaint(); });
 export const trends = once(async () => {
   const [evo] = await Promise.all([getJson('data/evolution.json'), national()]);
   if (stats && evo) stats.evo = evo;
-  else if (state.theme === 'tend') status('L’évolution des prix ne répond pas. Rechargez la page.');
+  else if (state.theme === 'tend') failed('L’évolution des prix ne répond pas.');
   repaint();
 });
 export let indicDone = false;
@@ -126,6 +136,6 @@ export const indicators = once(async () => {
   const [raw] = await Promise.all([getJson('data/communes.json'), towns(), trends()]);
   if (raw) indic = new Indicators(raw, stats);
   indicDone = true;
-  if (!raw && state.theme !== 'prix') status('Les indicateurs communaux ne répondent pas. Rechargez la page.');
+  if (!raw) failed('Les indicateurs communaux ne répondent pas.');
   repaint();
 });

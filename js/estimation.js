@@ -3,32 +3,34 @@ import { estimate, KIND_LABEL } from './core.js';
 import { $, day, eurm2, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
 import { all, loadVisible, status, visible } from './donnees.js';
-import { drawSales, drawTarget, hidden, selectParcel, tap } from './carte.js';
+import { drawSales, drawTarget, hidden, selectParcel, stopPick, tap } from './carte.js';
 import { openSheet, render, saleRow } from './panneau.js';
 import { geocode, suggest } from './recherche.js';
 import { LIMITS, printReport, radius, rangeBar, roundPrice } from './rapport.js';
 
 /* ---------- Estimation ---------- */
+let estRun = 0;
+/** Le bien a changé : l'ancien résultat ne doit pas rester sous la nouvelle saisie. On n'efface que lui, pour ne pas couper la frappe. */
+function outdated() { estRun++; if (!state.estOut) return; state.estOut = null; $('est-out')?.remove(); drawSales(); }
 export function estimateFrom(s, at) {
   state.est = { kind: s?.kind === 'maison' ? 'maison' : 'appartement', area: s?.area || '', rooms: s?.rooms || '', land: s?.kind === 'maison' ? s.land || '' : '', point: at, label: s?.addr ? `${s.addr}, ${s.city}` : 'Parcelle choisie' };
-  state.tab = 'estimer'; if (at) state.est.point = at; selectParcel(null); drawTarget();
+  estRun++; state.estOut = null; state.tab = 'estimer'; if (at) state.est.point = at; selectParcel(null); drawTarget();
   if (state.est.area) runEstimate();
 }
 export function estimateView() {
-  const e = state.est, field = (label, key, attrs = {}) => h('label', {}, label, h('input', { type: 'number', min: 0, inputmode: 'numeric', value: e[key], oninput: (ev) => { e[key] = ev.target.value; }, ...attrs }));
+  const e = state.est, field = (label, key, attrs = {}) => h('label', {}, label, h('input', { type: 'number', min: 0, inputmode: 'numeric', value: e[key], oninput: (ev) => { e[key] = ev.target.value; outdated(); }, ...attrs }));
   const box = h('ul', { class: 'hits', id: 'est-hits', role: 'listbox', hidden: true });
   const addr = h('input', { type: 'search', autocomplete: 'off', placeholder: '12 rue de la Plage, Soulac', value: e.label, role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'est-hits' });
   const form = h('form', { class: 'est', onsubmit: (ev) => { ev.preventDefault(); runEstimate(); } },
     h('label', { class: 'wide', style: 'position:relative' }, 'Adresse du bien', addr, box),
-    h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', onclick: () => { state.picking = true; openSheet(false); map.getCanvas().style.cursor = 'crosshair'; status(tap() + ' l’emplacement du bien.', 'Annuler', () => { state.picking = false; map.getCanvas().style.cursor = ''; status(null); }); } }, 'Placer le bien sur la carte')),
-    h('label', {}, 'Type', h('select', { onchange: (ev) => { e.kind = ev.target.value; state.estOut = null; render(); } }, ['appartement', 'maison'].map((k) => h('option', { value: k, selected: k === e.kind }, KIND_LABEL[k])))),
+    h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', onclick: () => { state.picking = true; openSheet(false); map.getCanvas().style.cursor = 'crosshair'; status(tap() + ' l’emplacement du bien.', 'Annuler', stopPick); } }, 'Placer le bien sur la carte')),
+    h('label', {}, 'Type', h('select', { onchange: (ev) => { e.kind = ev.target.value; outdated(); render(); } }, ['appartement', 'maison'].map((k) => h('option', { value: k, selected: k === e.kind }, KIND_LABEL[k])))),
     field('Surface habitable (m²)', 'area', { required: true, min: 9, max: 1000 }), field('Pièces', 'rooms', { max: 30 }), e.kind === 'maison' ? field('Terrain (m²)', 'land') : null,
     h('div', { class: 'wide' }, h('button', { class: 'btn main' }, 'Estimer le prix')));
   suggest(addr, box, (hit) => { e.point = hit.center; e.label = hit.label; addr.value = hit.label; drawTarget(); if (+e.area) runEstimate(); }, false);
-  addr.addEventListener('input', () => { e.point = null; e.label = addr.value; });
-  return h('div', {}, h('h2', {}, 'Estimer un bien à partir des ventes voisines'), form, state.estOut && estimateResult(state.estOut));
+  addr.addEventListener('input', () => { e.point = null; e.label = addr.value; outdated(); drawTarget(); });
+  return h('div', {}, h('h2', {}, 'Estimer un bien à partir des ventes voisines'), form, state.estOut && h('div', { id: 'est-out' }, estimateResult(state.estOut)));
 }
-let estRun = 0;
 export async function runEstimate() {
   const e = state.est, run = ++estRun;
   const say = (msg) => { state.estOut = { ok: false, msg }; drawSales(); render(); };

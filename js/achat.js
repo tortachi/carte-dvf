@@ -98,7 +98,7 @@ async function showWhere() {
   const all = reachable(d.communes, { price: state.prix, type: state.type, area: state.surface, from, km: state.rayon }).sort(SORT[state.tri][1]);
   if (!all.length) return box.replaceChildren(h('p', {}, `Aucune commune ne donne ${m2(state.surface)} pour ${eur(state.prix)} à cette distance. Élargissez la zone ou réduisez la surface.`));
   box.replaceChildren(h('p', {}, h('b', {}, plural(all.length, 'commune')), ` où ${eur(state.prix)} donnent au moins ${m2(state.surface)}, au prix médian.`),
-    h('div', { class: 'scroll' }, h('table', { class: 'reach' }, h('thead', {}, h('tr', {}, ['Commune', 'Prix médian', 'Surface', ''].map((x) => h('th', { scope: 'col' }, x)))),
+    h('div', { class: 'scroll' }, h('table', { class: 'reach' }, h('thead', {}, h('tr', {}, ['Commune', 'Prix médian', 'Surface', ''].map((x) => h(x ? 'th' : 'td', x ? { scope: 'col' } : {}, x)))),
       h('tbody', {}, all.slice(0, shown).map((r) => h('tr', {}, h('th', { scope: 'row' }, link(d, r.c), r.d < 1 ? '' : h('small', {}, `${n0(r.d)} km`)), h('td', {}, eurm2(r.ppm2), r.recent ? '' : ' *'), h('td', {}, m2(Math.floor(r.surface))),
         h('td', {}, compared.includes(r.c[1]) ? 'Comparée' : h('button', { type: 'button', class: 'link', disabled: compared.length >= LAST, 'aria-label': `Comparer ${nice(r.c)}`, onclick: () => add(r.c[1]) }, 'Comparer'))))))),
     all.length > shown ? h('p', {}, h('button', { type: 'button', class: 'btn', onclick: () => { shown += 40; showWhere(); } }, 'Voir plus de communes')) : '',
