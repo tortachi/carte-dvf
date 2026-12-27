@@ -1,10 +1,10 @@
 // Dessin de la carte et réponses aux gestes.
-import { breaks, classOf, KIND_LABEL, median, usable } from './core.js';
+import { breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, usable } from './core.js';
 import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
-import { css, dark, EMPTY, isLocal, LOCAL_ZOOM, map, natMetric, ramp, state, writeHash } from './etat.js';
+import { css, dark, EMPTY, isLocal, map, natMetric, ramp, state, writeHash } from './etat.js';
 import { column, filtered, indic, indicators, national, scale, stats, status, themed, towns, trends } from './donnees.js';
 import { addRasters, closeLayers, liveAt, loadLive, shadePrices } from './couches.js';
 import { openSheet, render } from './panneau.js';

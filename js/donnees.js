@@ -1,9 +1,10 @@
 // Chargement des ventes et des données nationales.
-import { breaks, communesIn, matches, mergeSales, tilesIn, usable } from './core.js';
+import { breaks, communesIn, frameOf, LOCAL_ZOOM, matches, MAX_COMMUNES, mergeSales, salesUrl, tilesIn, usable } from './core.js';
+import { getJson, worker } from './depart.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
 import { depOf } from './pages.js';
-import { isLocal, LOCAL_ZOOM, map, MAX_COMMUNES, state } from './etat.js';
+import { isLocal, map, state } from './etat.js';
 import { drawSales, paintNational } from './carte.js';
 import { render } from './panneau.js';
 import { controls } from './commandes.js';
@@ -15,7 +16,6 @@ export let stats = null, all = [], filtered = [], scale = null, indic = null, de
 export const themed = () => (state.theme === 'tend' ? !!stats?.evo : state.theme !== 'prix' && indic?.has(state.theme));
 
 /* ---------- Données ---------- */
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 worker.onmessage = ({ data }) => {
   const c = communes.get(data.key);
   if (!c) return;
@@ -27,8 +27,7 @@ function load(code, name) {
   const c = communes.get(code);
   if (c && c.status !== 'error') { c.used = Date.now(); return; }
   communes.set(code, { name, sales: [], status: 'loading', used: Date.now() });
-  const dep = code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
-  worker.postMessage({ key: code, url: new URL(`data/ventes/${dep}/${code}.json.gz?v=2`, document.baseURI).href });
+  worker.postMessage({ key: code, url: salesUrl(code, document.baseURI) });
 }
 const tiles = new Map();
 /** Communes ayant des ventes dans un cadre, d'après l'index du site : inutile d'attendre la carte. */
@@ -42,8 +41,8 @@ async function communesAt(box) {
 const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
 /** Cadre qu'aura la carte à une position donnée : on charge les ventes pendant le déplacement. */
 function frameAt([lon, lat], zoom) {
-  const { clientWidth: w, clientHeight: hh } = map.getContainer(), deg = 360 / (512 * 2 ** zoom), dx = (w / 2) * deg, dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
-  return [lon - dx, lat - dy, lon + dx, lat + dy];
+  const { clientWidth, clientHeight } = map.getContainer();
+  return frameOf([lon, lat], zoom, clientWidth, clientHeight);
 }
 export function prepare(center, zoom) {
   if (zoom >= LOCAL_ZOOM) communesAt(frameAt(center, zoom)).then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c.code, c.name))).catch(() => {});
@@ -90,8 +89,11 @@ export function rescan() { scanned = false; loadVisible(); }
 export const waiting = () => isLocal() && (!scanned || visible().some((c) => c.status === 'loading'));
 function refreshData() {
   reportLoading();
+  // Une grande ville arrive par morceaux : tant qu'il en manque, on ne recalcule que de temps en temps.
+  const partial = waiting();
+  if (partial && queued) return;
   clearTimeout(queued);
-  queued = setTimeout(() => { all = mergeSales(visible().map((c) => c.sales)); refresh(); if (!waiting()) national(); }, 20);
+  queued = setTimeout(() => { queued = null; all = mergeSales(visible().map((c) => c.sales)); refresh(); if (!waiting()) national(); }, partial ? 600 : 20);
 }
 
 /** Recalcule filtre, échelle de couleurs, carte et panneau. */
@@ -101,12 +103,18 @@ export function refresh() {
   scale = breaks(base.filter(usable).map((s) => s.ppm2));
   const { ppmMin: lo, ppmMax: hi } = state.f;
   filtered = lo == null && hi == null ? base : base.filter((s) => s.ppm2 !== null && (lo == null || s.ppm2 >= lo) && (hi == null || s.ppm2 < hi));
-  drawSales(); paintNational(); if (!typing()) render();
+  if (!isLocal()) { drawSales(); paintNational(); if (!typing()) render(); return; }
+  // Les chiffres d'abord : dessiner des milliers de points prend plus longtemps.
+  if (!typing()) render();
+  const mine = ++drawing, draw = () => { if (mine === drawing) { drawing++; drawSales(); paintNational(); if (all.length || !waiting()) arrived(); } };
+  requestAnimationFrame(() => setTimeout(draw)); setTimeout(draw, 200); // le second pour un onglet en arrière-plan
 }
+let drawing = 0, arrived;
+/** Les premières ventes sont affichées, ou n'arrivent pas assez vite pour faire attendre le fond de carte. */
+export const firstSales = new Promise((ok) => { arrived = ok; });
 /** Quelqu'un remplit le formulaire d'estimation : le redessiner couperait sa saisie. */
 const typing = () => state.tab === 'estimer' && !state.parcel && $('view').contains(document.activeElement);
 /* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
-const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const jobs = [];
 const once = (fn) => { let p; jobs.push(() => { p = null; }); return () => (p ??= fn()); };
 /** Une donnée manque : on propose de tout redemander. Sur une ville, elle est secondaire et sera redemandée au besoin. */
