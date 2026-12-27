@@ -1,7 +1,7 @@
 // Réunit les indicateurs publics par commune : data/communes.json
 // Usage : node scripts/build-communes.mjs   (demande la commande « unzip »)
 // Une source en panne ne bloque pas la publication : on reprend alors la dernière version en ligne.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { execFileSync, spawn } from 'node:child_process';
@@ -10,6 +10,8 @@ import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dossierComplet, filosofi, incomes, irve, loyers, yearOf } from './editions.mjs';
+import { tilesIn } from '../js/core.js';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
 const PREVIOUS = process.env.PREVIOUS_COMMUNES || 'https://tortachi.github.io/carte-dvf/data/communes.json';
@@ -39,39 +41,39 @@ const SOURCES = {
     return { year: null, pop, dens };
   },
   async loyers() {
-    const read = async (id) => Object.fromEntries((await csv(DG + id)).rows.map((r) => [r.INSEE_C, num(r.loypredm2)]).filter(([, v]) => v).map(([c, v]) => [c, +v.toFixed(1)]));
-    return { year: 2025, loyA: await read('55b34088-0964-415f-9df7-d87dd98a09be'), loyM: await read('129f764d-b613-44e4-952c-5ff50a8c9b73') };
+    const last = await loyers();
+    const read = async (url) => Object.fromEntries((await csv(url)).rows.map((r) => [r.INSEE_C, num(r.loypredm2)]).filter(([, v]) => v).map(([c, v]) => [c, +v.toFixed(1)]));
+    return { year: last.year, loyA: await read(last.appartement), loyM: await read(last.maison) };
   },
   async revenus() {
     const dir = await mkdtemp(join(tmpdir(), 'filo-')), zip = join(dir, 'f.zip');
     try {
-      await writeFile(zip, Buffer.from(await (await get('https://www.insee.fr/fr/statistiques/fichier/7756729/base-cc-filosofi-2021-geo2024_csv.zip')).arrayBuffer()));
-      const { rows } = table(execFileSync('unzip', ['-p', zip, 'cc_filosofi_2021_COM.csv'], { maxBuffer: 1e8 }).toString());
-      const pick = (k) => Object.fromEntries(rows.map((r) => [r.CODGEO, num(r[k])]).filter(([, v]) => v !== null));
-      return { year: 2021, rev: pick('MED21'), pauv: pick('TP6021') };
+      await writeFile(zip, Buffer.from(await (await get(await filosofi())).arrayBuffer()));
+      // Depuis l'édition 2025, l'INSEE publie une ligne par commune et par mesure.
+      return incomes(table(execFileSync('unzip', ['-p', zip, 'DS_FILOSOFI_CC_data.csv'], { maxBuffer: 2e8 }).toString()).rows);
     } finally { await rm(dir, { recursive: true, force: true }); }
   },
   // Recensement : une seule très large table, lue ligne à ligne.
   async recensement() {
     const dir = await mkdtemp(join(tmpdir(), 'rp-')), zip = process.env.DOSSIER_ZIP || join(dir, 'd.zip');
     try {
-      if (!process.env.DOSSIER_ZIP) await pipeline(Readable.fromWeb((await get('https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet_31_12_2025.zip')).body), createWriteStream(zip));
+      if (!process.env.DOSSIER_ZIP) await pipeline(Readable.fromWeb((await get(await dossierComplet())).body), createWriteStream(zip));
       const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
       const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
       const evol = {}, sec = {}, prop = {}, chom = {};
-      let ix = null;
+      let ix = null, y1 = 0, y0 = 0; // millésimes : le dernier, et le précédent pour la population
       for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
         const c = cells(line);
-        if (!ix) { ix = Object.fromEntries(c.map((k, i) => [k, i])); if (!('P22_RSECOCC' in ix)) throw new Error('format inattendu'); continue; }
+        if (!ix) { ix = Object.fromEntries(c.map((k, i) => [k, i])); const has = (f) => c.map((k) => +(k.match(new RegExp(`^P(\\d\\d)_${f}$`))?.[1] ?? 0)).filter(Boolean).sort((a, b) => b - a); [y1] = has('RSECOCC'); y0 = has('POP').find((y) => y < y1); if (!y1 || !y0) throw new Error('format inattendu'); continue; }
         const v = (k) => num(c[ix[k]]), ratio = (o, a, b, min) => { if (a !== null && b >= min) o[c[0]] = +((a / b) * 100).toFixed(1); };
-        ratio(sec, v('P22_RSECOCC'), v('P22_LOG'), 20);
-        ratio(prop, v('P22_RP_PROP'), v('P22_RP'), 20);
-        ratio(chom, v('P22_CHOM1564'), v('P22_ACT1564'), 50);
-        const a = v('P16_POP'), b = v('P22_POP');
-        if (a >= 50 && b) evol[c[0]] = +(((b / a) ** (1 / 6) - 1) * 100).toFixed(1);
+        ratio(sec, v(`P${y1}_RSECOCC`), v(`P${y1}_LOG`), 20);
+        ratio(prop, v(`P${y1}_RP_PROP`), v(`P${y1}_RP`), 20);
+        ratio(chom, v(`P${y1}_CHOM1564`), v(`P${y1}_ACT1564`), 50);
+        const a = v(`P${y0}_POP`), b = v(`P${y1}_POP`);
+        if (a >= 50 && b) evol[c[0]] = +(((b / a) ** (1 / (y1 - y0)) - 1) * 100).toFixed(1);
       }
       if (await done) throw new Error('archive incomplète');
-      return { year: 2022, evol, sec, prop, chom };
+      return { year: 2000 + y1, evol, sec, prop, chom };
     } finally { await rm(dir, { recursive: true, force: true }); }
   },
   async medecins() {
@@ -107,7 +109,7 @@ const SOURCES = {
     const { rows } = table((await (await get(DG + '531e3fbc-719b-4d71-8504-ce607eab553b')).text()).replaceAll(',', ';'));
     const radon = {};
     for (const r of rows) { const n = +r.classe_potentiel_radon?.match(/\d/)?.[0]; if (n && +r.valeur > 0) radon[r.geocode_commune] = n; }
-    return { year: 2026, radon };
+    return { year: await yearOf('531e3fbc-719b-4d71-8504-ce607eab553b'), radon };
   },
   async taxes() {
     const base = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/fiscalite-locale-des-particuliers';
@@ -140,7 +142,7 @@ const SOURCES = {
   },
   async zonage() {
     const { h, rows } = await csv(DG + '13f7282b-8a25-43ab-9713-8bb4e476df55');
-    return { year: 2026, abc: Object.fromEntries(rows.map((r) => [r[h[0]], r[h[3]]]).filter(([, v]) => v)) };
+    return { year: await yearOf('13f7282b-8a25-43ab-9713-8bb4e476df55'), abc: Object.fromEntries(rows.map((r) => [r[h[0]], r[h[3]]]).filter(([, v]) => v)) };
   },
   async dpe() {
     const deps = [...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, '0')).filter((d) => d !== '20'), '2A', '2B', '971', '972', '973', '974'];
@@ -203,5 +205,17 @@ try {
   const features = g.features.filter((f) => f.geometry).map((f) => ({ type: 'Feature', geometry: { type: f.geometry.type, coordinates: round(f.geometry.coordinates) }, properties: { nom: f.properties.nom_quartier } }));
   if (features.length < 1000) throw new Error('presque vide');
   await writeFile(new URL('../data/qpv.json', import.meta.url), JSON.stringify({ type: 'FeatureCollection', features }));
-  console.log(`${features.length} quartiers prioritaires`);
+  // Les mêmes par carreaux de 0,2° : la fiche d'une parcelle ne lit que le sien.
+  const tiles = new Map(), dir = new URL('../data/qpv/', import.meta.url);
+  for (const f of features) {
+    const xy = f.geometry.coordinates.flat(Infinity), x = xy.filter((_, i) => i % 2 === 0), y = xy.filter((_, i) => i % 2);
+    for (const k of tilesIn([Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)])) { if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(f); }
+  }
+  await rm(dir, { recursive: true, force: true }); await mkdir(dir, { recursive: true });
+  for (const [k, list] of tiles) await writeFile(new URL(`${k}.json`, dir), JSON.stringify(list));
+  console.log(`${features.length} quartiers prioritaires, ${tiles.size} carreaux`);
 } catch (e) { console.warn(`::warning::Quartiers prioritaires indisponibles : ${e.message}`); }
+
+const lastIrve = () => fetch(new URL('irve.json', PREVIOUS)).then((r) => r.json()).then((d) => d.layer); // à défaut, celle du site en ligne
+try { const layer = await irve().catch(lastIrve); await writeFile(new URL('../data/irve.json', import.meta.url), JSON.stringify({ layer })); console.log(layer); }
+catch (e) { console.warn(`::warning::Bornes de recharge : ${e.message}`); }

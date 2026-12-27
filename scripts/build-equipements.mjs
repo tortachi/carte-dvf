@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EQUIP } from '../js/equip.js';
 import { tileOf } from '../js/core.js';
+import { equipements } from './editions.mjs';
 
-const URL_BPE = 'https://www.insee.fr/fr/statistiques/fichier/8217525/BPE25.zip'; // à actualiser chaque année
 const OUT = fileURLToPath(new URL('../data/equip/', import.meta.url));
 const TYPE = Object.fromEntries(Object.entries(EQUIP).flatMap(([k, e]) => e.codes.map((c) => [c, k])));
 
@@ -21,7 +21,7 @@ const dir = await mkdtemp(join(tmpdir(), 'bpe-'));
 try {
   let zip = process.argv[2];
   if (!zip) {
-    const r = await fetch(URL_BPE);
+    const r = await fetch(await equipements());
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     zip = join(dir, 'bpe.zip');
     await pipeline(Readable.fromWeb(r.body), createWriteStream(zip));

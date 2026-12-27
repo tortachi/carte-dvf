@@ -1,0 +1,46 @@
+// Recherche d’adresse, de commune ou de parcelle.
+import { h } from './ui.js';
+import { parcelPoint } from './context.js';
+import { map, store } from './etat.js';
+import { status } from './donnees.js';
+
+const GEOCODE = 'https://data.geopf.fr/geocodage/search';
+/* ---------- Recherche ---------- */
+export async function geocode(q, index = 'address') {
+  const near = map.getZoom() > 9 ? `&lon=${map.getCenter().lng.toFixed(3)}&lat=${map.getCenter().lat.toFixed(3)}` : '';
+  const r = await fetch(`${GEOCODE}?q=${encodeURIComponent(q)}&index=${index}&limit=6&autocomplete=1${near}`);
+  if (!r.ok) throw new Error(r.status);
+  return (await r.json()).features.map(({ geometry, properties: p }) => ({ center: geometry.coordinates, label: p.label || p.city, sub: p.type === 'municipality' ? `Commune, ${p.context}` : p.context || '', zoom: { municipality: 13, housenumber: 17.5, street: 16, locality: 15 }[p.type] || 14 }));
+}
+export function suggest(input, list, pick, communesToo = true) {
+  let hits = [], sel = -1, timer, run = 0;
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sel = -1; };
+  const show = (title) => {
+    list.hidden = false; input.setAttribute('aria-expanded', 'true');
+    list.replaceChildren(...(title ? [h('li', { class: 'title', 'aria-hidden': 'true' }, title)] : []), ...(hits.length ? hits.map((x, i) => h('li', { role: 'option', id: `${list.id}-${i}`, 'aria-selected': String(i === sel), onpointerdown: (e) => { e.preventDefault(); close(); pick(x); } }, x.label, h('small', {}, x.sub))) : [h('li', { 'aria-disabled': 'true' }, 'Aucune adresse trouvée. Vérifiez l’orthographe ou ajoutez la commune.')]));
+    if (sel >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${sel}`); else input.removeAttribute('aria-activedescendant');
+  };
+  const search = async () => {
+    const q = input.value.trim(), me = ++run;
+    if (!q && communesToo) { hits = store.get('recent'); sel = -1; return hits.length ? show('Recherches récentes') : close(); }
+    if (q.length < 3) return close();
+    const id = q.replace(/\s/g, '').toUpperCase();
+    if (communesToo && /^(\d{2}|2[AB])\d{6}[\dA-Z]{2}\d{4}$/.test(id)) {
+      const at = await parcelPoint(id).catch(() => null);
+      hits = at ? [{ center: at, label: `Parcelle ${id}`, sub: 'Référence cadastrale', zoom: 18, parcel: id }] : [];
+    } else try { const res = await geocode(q); if (me !== run) return; hits = communesToo ? res : res.filter((x) => x.zoom !== 13); } catch { if (me === run) status('La recherche d’adresse ne répond pas. Réessayez dans un instant.'); return; }
+    if (me === run) { sel = -1; show(); }
+  };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 220); });
+  input.addEventListener('blur', close);
+  if (communesToo) input.addEventListener('focus', () => { input.select(); if (!input.value.trim()) search(); });
+  input.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape') return close();
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !list.hidden) { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; show(); }
+    if (e.key === 'Enter' && (communesToo || sel >= 0)) {
+      e.preventDefault(); clearTimeout(timer);
+      if (list.hidden || !hits.length) await search();
+      const x = hits[Math.max(0, sel)]; if (x) { close(); pick(x); }
+    }
+  });
+}

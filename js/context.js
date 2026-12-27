@@ -19,8 +19,9 @@ const PLACES = {
   sport: { cat: 'Sport', text: 'S', color: '#0b7a5c' },
   culture: { cat: 'Culture et loisirs', text: 'C', color: '#7a3fb0', only: ['Musée', 'Salle de spectacle ou conférence', 'Centre de documentation', 'Monument', 'Ecomusée', 'Parc de loisirs', 'Parc zoologique'] },
 };
-// Couche datée par l'IGN : à actualiser à chaque nouvelle édition.
-const IRVE = 'irve_geojson_30-09-2026_wfs:irve';
+// Le nom de cette couche IGN change à chaque édition : la publication note le dernier.
+let irve = null;
+const irveLayer = () => (irve ??= json('data/irve.json').then((d) => d.layer).catch((e) => { irve = null; throw e; }));
 
 export const LAYERS = [
   { id: 'dpe', group: 'Logement et énergie', label: 'Diagnostics énergétiques', live: true, min: 15, key: Object.entries(DPE).map(([k, c]) => [c, k]), hint: 'Les 1 500 plus récents du cadre.' },
@@ -86,7 +87,7 @@ export async function livePoints(id, [w, s, e, n], signal) {
   if (id === 'irve') {
     // Une ligne par point de charge : on regroupe par station.
     const st = new Map();
-    for (const x of await wfsBox(IRVE, [w, s, e, n], '', 'wkb_geometry', signal)) {
+    for (const x of await wfsBox(await irveLayer(), [w, s, e, n], '', 'wkb_geometry', signal)) {
       const k = x.geometry.coordinates.map((v) => v.toFixed(4)).join(), kw = +x.properties.puissance_nominale || 0, o = st.get(k);
       if (o) { o.n++; o.kw = Math.max(o.kw, kw); } else st.set(k, { at: x.geometry.coordinates, n: 1, kw, p: x.properties });
     }
@@ -96,21 +97,21 @@ export async function livePoints(id, [w, s, e, n], signal) {
   const results = await json(eduUrl('fr-en-annuaire-education', `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`, 'nom_etablissement,type_etablissement,statut_public_prive,position', 1000).replace('/records?', '/exports/json?'), signal);
   return results.filter((r) => r.position).map((r) => point([r.position.lon, r.position.lat], { text: r.type_etablissement[0], color: SCHOOL[r.type_etablissement], ink: '#fff', title: r.nom_etablissement, line1: `${r.type_etablissement === 'Ecole' ? 'École' : r.type_etablissement}, ${(r.statut_public_prive || '').toLowerCase()}`, line2: '' }));
 }
-const equipCache = new Map();
-/** Équipements de plusieurs carreaux ; un carreau absent est un carreau sans équipement. */
-async function equipment(tiles) {
+const tileCache = new Map();
+/** Listes rangées par carreaux de 0,2° ; un carreau absent est un carreau vide. */
+function tileLists(folder, tiles) {
   const load = async (k) => {
-    const r = await fetch(`data/equip/${k}.json`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`data/${k}.json`, { signal: AbortSignal.timeout(15000) });
     if (r.status === 404) return [];
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   };
-  const lists = await Promise.all(tiles.map((k) => {
-    if (!equipCache.has(k)) equipCache.set(k, load(k).catch((e) => { equipCache.delete(k); throw e; }));
-    return equipCache.get(k);
+  return Promise.all(tiles.map((t) => `${folder}/${t}`).map((k) => {
+    if (!tileCache.has(k)) tileCache.set(k, load(k).catch((e) => { tileCache.delete(k); throw e; }));
+    return tileCache.get(k);
   }));
-  return lists.flat();
 }
+const equipment = async (tiles) => (await tileLists('equip', tiles)).flat();
 const wfsBox = async (layer, [w, s, e, n], where, geom, signal) => {
   const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 5000, TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}` });
   return (await json(`${GEO}/wfs/ows?${q}`, signal)).features.filter((f) => f.geometry);
@@ -130,8 +131,8 @@ export async function parcelPoint(id) {
 }
 
 /* ---------- Environnement d'une parcelle ---------- */
-const wfs = async (layer, geom, [lon, lat], count = 30) => {
-  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', COUNT: count, TYPENAMES: layer, CQL_FILTER: `INTERSECTS(${geom},SRID=4326;POINT(${lon} ${lat}))` });
+const wfs = async (layer, geom, [lon, lat], count = 30, fields = '') => {
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', COUNT: count, TYPENAMES: layer, CQL_FILTER: `INTERSECTS(${geom},SRID=4326;POINT(${lon} ${lat}))`, ...(fields && { PROPERTYNAME: fields }) });
   return (await json(`${GEO}/wfs?${q}`)).features.map((f) => f.properties);
 };
 const ZONES = { U: 'Zone urbaine, constructible sous conditions', AUc: 'Zone à urbaniser, ouverte à la construction', AUs: 'Zone à urbaniser plus tard, fermée pour l’instant', A: 'Zone agricole, constructions très limitées', N: 'Zone naturelle, constructions très limitées', Ah: 'Zone agricole avec habitat', Nh: 'Zone naturelle avec habitat' };
@@ -163,11 +164,10 @@ const energy = async (at) => {
   ];
 };
 
-let qpvFile = null;
 async function priority(at) {
-  qpvFile ??= json('data/qpv.json').catch((e) => { qpvFile = null; throw e; });
+  const [zones] = await tileLists('qpv', tilesIn([...at, ...at]));
   const inside = (rings) => inPolygon(at[0], at[1], rings[0]) && !rings.slice(1).some((r) => inPolygon(at[0], at[1], r));
-  return (await qpvFile).features.find(({ geometry: g }) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some(inside))?.properties.nom ?? null;
+  return zones.find(({ geometry: g }) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some(inside))?.properties.nom ?? null;
 }
 const area = async (at) => {
   const [[c], q] = await Promise.all([wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1), priority(at).catch(() => null)]);
@@ -204,10 +204,18 @@ const schools = async (at) => {
     h('p', { class: 'note' }, 'Distances à vol d’oiseau. L’indice de position sociale décrit le milieu des élèves, en moyenne autour de 105, et non la qualité de l’établissement.')];
 };
 
+/** Zones d'inondation potentielles de Vigicrues : par station, la hauteur d'eau qui atteint le terrain. */
+export function floodLevels(zones) {
+  const low = new Map();
+  for (const z of zones) if (z.hauteurstation > 0) { const k = z.lbstationhydro || 'la plus proche', v = z.hauteurstation / 1000; if (!low.has(k) || v < low.get(k)) low.set(k, v); }
+  return [...low];
+}
 const risks = async (at) => {
-  const [alt, sup] = await Promise.all([json(`${GEO}/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${at[0]}&lat=${at[1]}&resource=ign_rge_alti_wld&zonly=true`).catch(() => null), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
+  const [flood, alt, sup] = await Promise.all([wfs('VIGINOND-DIFFUSION:zip', 'the_geom', at, 50, 'lbstationhydro,hauteurstation').then(floodLevels).catch(() => null), json(`${GEO}/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${at[0]}&lat=${at[1]}&resource=ign_rge_alti_wld&zonly=true`).catch(() => null), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
   const z = alt?.elevations?.[0], pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
   return [z > -1000 && h('p', {}, `Altitude du terrain : ${z.toFixed(0)} m.`),
+    flood === null ? h('p', {}, 'Les cartes d’inondation ne répondent pas.') : flood.length ? h('p', {}, h('b', {}, 'Zone inondable. '), `Selon les cartes de l’État, l’eau peut atteindre ce terrain ${flood.map(([st, v]) => `à partir de ${v.toFixed(1).replace('.', ',')}\u00a0m à la station ${st}`).join(', ou ')}.`)
+      : h('p', {}, 'Hors des zones d’inondation cartographiées par Vigicrues, qui ne couvrent qu’une partie des cours d’eau.'),
     h('p', {}, pm.size ? `Terrain couvert par un ${[...pm].map((s) => SUP[s].toLowerCase()).join(' et un ')}.` : 'Aucun plan de prévention des risques numérisé sur ce terrain. Cela ne prouve pas l’absence de risque.'),
     h('p', {}, h('a', { href: 'https://www.georisques.gouv.fr/', target: '_blank', rel: 'noopener noreferrer' }, 'Obtenir le rapport complet sur Géorisques'))].filter(Boolean);
 };
@@ -217,7 +225,7 @@ const cache = new Map();
 export function parcelContext(id, at) {
   if (cache.has(id)) return cache.get(id);
   const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
-  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Commerces et santé', 'INSEE, Base permanente des équipements 2025', nearby], ['Écoles', 'Éducation nationale', schools], ['Risques et terrain', 'IGN, Géoportail de l’urbanisme', risks]]) {
+  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Commerces et santé', 'INSEE, Base permanente des équipements', nearby], ['Écoles', 'Éducation nationale', schools], ['Risques et terrain', 'Vigicrues, IGN, Géoportail de l’urbanisme', risks]]) {
     const body = h('div', { class: 'body' });
     const run = () => {
       body.replaceChildren(h('p', { class: 'sub' }, 'Chargement…'));

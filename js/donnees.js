@@ -1,0 +1,125 @@
+// Chargement des ventes et des données nationales.
+import { breaks, communesIn, matches, mergeSales, tilesIn, usable } from './core.js';
+import { $, h } from './ui.js';
+import { Indicators } from './indicators.js';
+import { isLocal, LOCAL_ZOOM, map, MAX_COMMUNES, state } from './etat.js';
+import { drawSales, paintNational } from './carte.js';
+import { render } from './panneau.js';
+import { controls } from './commandes.js';
+
+const THIS_YEAR = new Date().getFullYear();
+export let YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - 5 + i);
+export const communes = new Map(); // code → { name, sales, status }
+export let stats = null, all = [], filtered = [], scale = null, indic = null, deps = null;
+export const themed = () => state.theme !== 'prix' && indic?.has(state.theme);
+
+/* ---------- Données ---------- */
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+worker.onmessage = ({ data }) => {
+  const c = communes.get(data.key);
+  if (!c) return;
+  if (data.error) { c.status = 'error'; console.warn(data.key, data.error); } else { c.status = 'ready'; c.sales = data.sales; }
+  refreshData();
+};
+worker.onerror = () => status('Votre navigateur est trop ancien pour lire les ventes. Mettez-le à jour.');
+function load(code, name) {
+  const c = communes.get(code);
+  if (c && c.status !== 'error') { c.used = Date.now(); return; }
+  communes.set(code, { name, sales: [], status: 'loading', used: Date.now() });
+  const dep = code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
+  worker.postMessage({ key: code, url: new URL(`data/ventes/${dep}/${code}.json.gz?v=2`, document.baseURI).href });
+}
+const tiles = new Map();
+/** Communes ayant des ventes dans un cadre, d'après l'index du site : inutile d'attendre la carte. */
+async function communesAt(box) {
+  const parts = await Promise.all(tilesIn(box).map((k) => {
+    if (!tiles.has(k)) tiles.set(k, fetch(`data/index/${k}.json`).then((r) => { if (r.status === 404) return {}; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).catch((e) => { tiles.delete(k); throw e; }));
+    return tiles.get(k);
+  }));
+  return communesIn(parts, box);
+}
+const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+/** Cadre qu'aura la carte à une position donnée : on charge les ventes pendant le déplacement. */
+function frameAt([lon, lat], zoom) {
+  const { clientWidth: w, clientHeight: hh } = map.getContainer(), deg = 360 / (512 * 2 ** zoom), dx = (w / 2) * deg, dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
+  return [lon - dx, lat - dy, lon + dx, lat + dy];
+}
+export function prepare(center, zoom) {
+  if (zoom >= LOCAL_ZOOM) communesAt(frameAt(center, zoom)).then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c.code, c.name))).catch(() => {});
+}
+let active = [], scan = 0, more = false;
+export async function loadVisible() {
+  const run = ++scan;
+  if (!isLocal()) { active = []; scanned = true; $('progress').hidden = true; if (state.tab !== 'estimer') render(); return; }
+  let found;
+  try { found = await communesAt(frame()); } catch (e) { console.warn(e); if (run === scan) { scanned = true; status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => { status(null); loadVisible(); }); render(); } return; }
+  if (run !== scan) return;
+  more = found.length > MAX_COMMUNES;
+  const codes = found.slice(0, MAX_COMMUNES), before = active.join();
+  codes.forEach((c) => load(c.code, c.name));
+  active = codes.map((c) => c.code);
+  state.place = found[0] ? { code: found[0].code, name: found[0].name } : null;
+  if (communes.size > 40) [...communes].filter(([c]) => !active.includes(c)).sort((a, b) => a[1].used - b[1].used).slice(0, communes.size - 40).forEach(([c]) => communes.delete(c));
+  scanned = true;
+  reportLoading();
+  // L'échelle de couleurs ne porte que sur les communes affichées.
+  if (active.join() !== before) refreshData(); else if (state.tab !== 'estimer') render();
+}
+export const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
+function reportLoading() {
+  const list = visible(), busy = list.filter((c) => c.status === 'loading'), bad = list.filter((c) => c.status === 'error');
+  $('progress').hidden = !busy.length;
+  if (state.drawing || state.picking) return;
+  if (busy.length) status(null);
+  else if (bad.length) status(`Les ventes de ${bad.map((c) => c.name).slice(0, 3).join(', ')} n’ont pas pu être chargées.`, 'Réessayer', () => { loadVisible(); });
+  else if (more) status(`Seules les ${MAX_COMMUNES} communes les plus proches du centre sont affichées.`, 'Zoomer', () => map.easeTo({ zoom: map.getZoom() + 1 }));
+  else status(null);
+}
+export function status(text, action, fn) {
+  const el = $('status');
+  el.hidden = !text;
+  clearTimeout(status.timer);
+  if (text && !action) status.timer = setTimeout(() => { el.hidden = true; }, 7000);
+  if (text) el.replaceChildren(text, action ? h('button', { onclick: fn }, action) : '');
+}
+
+let queued, scanned = false;
+/** La carte a bougé : les communes affichées sont à revoir. */
+export function rescan() { scanned = false; loadVisible(); }
+export const waiting = () => isLocal() && (!scanned || visible().some((c) => c.status === 'loading'));
+function refreshData() {
+  reportLoading();
+  clearTimeout(queued);
+  queued = setTimeout(() => { all = mergeSales(visible().map((c) => c.sales)); refresh(); if (!waiting()) national(); }, 20);
+}
+
+/** Recalcule filtre, échelle de couleurs, carte et panneau. */
+export function refresh() {
+  const base = all.filter((s) => matches(s, state.f));
+  state.base = base;
+  scale = breaks(base.filter(usable).map((s) => s.ppm2));
+  const { ppmMin: lo, ppmMax: hi } = state.f;
+  filtered = lo == null && hi == null ? base : base.filter((s) => s.ppm2 !== null && (lo == null || s.ppm2 >= lo) && (hi == null || s.ppm2 < hi));
+  drawSales(); paintNational(); render();
+}
+/* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
+const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const once = (fn) => { let p; return () => (p ??= fn()); };
+const repaint = () => { paintNational(); if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render(); };
+export const national = once(async () => {
+  const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
+  stats = st;
+  if (st) { YEARS = st.years; controls.grid(); }
+  if (dg) deps = Object.fromEntries(dg.features.map((f) => { let b = [180, 90, -180, -90]; const walk = (c) => (typeof c[0] === 'number' ? (b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]) : c.forEach(walk)); walk(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[b[0], b[1]], [b[2], b[3]]] }]; }));
+  repaint();
+});
+export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; repaint(); });
+export let indicDone = false;
+export const indicators = once(async () => {
+  // Le rendement locatif croise les loyers et les prix par commune : il faut les deux.
+  const [raw] = await Promise.all([getJson('data/communes.json'), towns()]);
+  if (raw) indic = new Indicators(raw, stats);
+  indicDone = true;
+  if (!raw && state.theme !== 'prix') status('Les indicateurs communaux ne répondent pas. Rechargez la page.');
+  repaint();
+});

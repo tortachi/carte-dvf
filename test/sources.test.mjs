@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { incomes, latestFile, latestIrve } from '../scripts/editions.mjs';
+import { floodLevels } from '../js/context.js';
+
+test('INSEE : la dernière édition est choisie, selon la date et non l’ordre de la page', () => {
+  const html = ['dossier_complet_31_12_2025.zip', 'dossier_complet_15_01_2026.zip', 'autre.zip'].map((f) => `<a href="/fr/statistiques/fichier/5359146/${f}">`).join('');
+  const re = /^dossier_complet_(\d\d)_(\d\d)_(\d{4})\.zip$/, rank = (m) => m[3] + m[2] + m[1];
+  assert.match(latestFile(html, 5359146, re, rank), /15_01_2026\.zip$/);
+  assert.throws(() => latestFile('<p>maintenance</p>', 5359146, re, rank));
+});
+test('bornes de recharge : couche la plus récente', () => {
+  const xml = '<Name>irve_geojson_30-09-2026_wfs:irve</Name><Name>irve_geojson_02-01-2027_wfs:irve</Name>';
+  assert.equal(latestIrve(xml), 'irve_geojson_02-01-2027_wfs:irve');
+});
+test('revenus : communes seulement, valeurs secrètes ignorées', () => {
+  const r = (GEO, GEO_OBJECT, FILOSOFI_MEASURE, OBS_VALUE) => ({ GEO, GEO_OBJECT, FILOSOFI_MEASURE, OBS_VALUE, TIME_PERIOD: '2021' });
+  assert.deepEqual(incomes([r('33063', 'BV2022', 'MED_SL', '24770'), r('33063', 'COM', 'MED_SL', '24870'), r('33063', 'COM', 'PR_MD60', '17'), r('14226', 'COM', 'MED_SL', '')]),
+    { year: 2021, rev: { 33063: 24870 }, pauv: { 33063: 17 } });
+});
+test('inondation : hauteur la plus basse par station', () => {
+  const z = (lbstationhydro, hauteurstation) => ({ lbstationhydro, hauteurstation });
+  assert.deepEqual(floodLevels([z('Agen', 9000), z('Agen', 8000), z('Paris', 7300), z('Agen', 0)]), [['Agen', 8], ['Paris', 7.3]]);
+  assert.deepEqual(floodLevels([]), []);
+});
+test('chaque module de la carte est préchargé', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const f of readdirSync(new URL('../js/', import.meta.url))) if (!['app.js', 'worker.js', 'listes.js'].includes(f)) assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);
+});
+test('chaque nom importé entre modules est bien exporté', () => {
+  const dir = new URL('../js/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8');
+  const exported = (src) => [...src.matchAll(/^export (?:async )?(?:function|class) ([$\w]+)/gm)].map((m) => m[1])
+    .concat([...src.matchAll(/^export (?:const|let) (.*)$/gm)].flatMap((m) => [...m[1].matchAll(/(?:^|, )([$\w]+)(?= =|,|;)/g)].map((x) => x[1])));
+  for (const f of readdirSync(dir)) for (const [, names, mod] of read(f).matchAll(/^import \{([^}]*)\} from '\.\/([^']+)'/gm)) {
+    const have = exported(read(mod));
+    for (const n of names.split(',').map((x) => x.trim())) assert.ok(have.includes(n), `${f} : ${n} absent de ${mod}`);
+  }
+});

@@ -19,19 +19,25 @@ npm test
 | Fichier | Rôle |
 |---|---|
 | `js/core.js` | Calculs purs, testés : ventes, médianes, estimation |
-| `js/app.js` | Carte, panneau, filtres, navigation |
+| `js/app.js` | Démarrage |
+| `js/etat.js` | État partagé, adresse de la page, mémoire locale |
+| `js/donnees.js` | Chargement des ventes et des données nationales |
+| `js/carte.js`, `js/couches.js` | Dessin et gestes ; couches publiques et leur menu |
+| `js/panneau.js` | Marché, ventes, commune, fiche de parcelle |
+| `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
 | `js/context.js` | Couches publiques et environnement d'une parcelle |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
-| `scripts/` | Préparation des données ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) |
+| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) |
 
 ## Vitesse d'affichage
 
 - `data/index/` dit quelles communes ont des ventes dans chaque carreau de 0,2° : les ventes se chargent sans attendre la carte.
-- `data/ventes/` range les ventes en colonnes et partage les adresses entre ventes d'un même lieu. Un changement de format impose de changer `v` dans `packSales`, `unpackSales` et l'adresse demandée par `load` (`js/app.js`).
-- Les fichiers nationaux ne sont demandés que par l'écran qui s'en sert (`national`, `towns`, `indicators` dans `js/app.js`).
+- `data/ventes/` range les ventes en colonnes et partage les adresses entre ventes d'un même lieu. Un changement de format impose de changer `v` dans `packSales`, `unpackSales` et l'adresse demandée par `load` (`js/donnees.js`).
+- Les fichiers nationaux ne sont demandés que par l'écran qui s'en sert (`national`, `towns`, `indicators` dans `js/donnees.js`).
+- Une variable partagée ne se modifie que dans le module qui la déclare ; les autres l'importent.
 - Un nouveau module doit être ajouté aux `modulepreload` de `index.html`.
 
 ## Règles

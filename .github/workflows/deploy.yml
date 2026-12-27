@@ -55,8 +55,10 @@ jobs:
           path: |
             data/communes.json
             data/qpv.json
+            data/qpv
+            data/irve.json
             data/equip
-          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'js/equip.js') }}
+          key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'scripts/editions.mjs', 'js/equip.js') }}
           restore-keys: publics-
       - name: Réunir les données publiques
         if: steps.publics.outputs.cache-hit != 'true'
@@ -73,6 +75,8 @@ jobs:
           path: |
             data/communes.json
             data/qpv.json
+            data/qpv
+            data/irve.json
             data/equip
           key: ${{ steps.publics.outputs.cache-primary-key }}
       - name: Écrire les pages par commune
@@ -84,8 +88,9 @@ jobs:
           au_moins 30000 data/ventes
           au_moins 1500 data/index
           au_moins 1500 data/equip
+          au_moins 300 data/qpv
           au_moins 18000 prix
-          for f in data/stats.json data/stats-com.json data/communes.json data/qpv.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
+          for f in data/stats.json data/stats-com.json data/communes.json data/qpv.json data/irve.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
       - name: Assembler le site
         run: |
           mkdir _site
