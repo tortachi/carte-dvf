@@ -12,6 +12,7 @@ npm run data:communes       # indicateurs par commune, environ 200 Mo à téléc
 npm run data:equipements    # commerces et services, environ 140 Mo à télécharger
 npm start                   # http://localhost:8000
 npm test
+npm run essai               # ouvre chaque écran dans Chrome, après npm run pages
 ```
 
 ## Organisation
@@ -32,7 +33,7 @@ npm test
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `js/pret.js`, `js/achat.js` | Page « Préparer un achat » : calculs testés, puis affichage |
-| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site |
+| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site ; `essai.mjs` ouvre le site dans Chrome ; `veille.mjs` contrôle les services lus en direct |
 
 ## Vitesse d'affichage
 
@@ -61,3 +62,21 @@ Chaque évolution passe par une PR. Sa section « Nouveauté », écrite pour le
 - **Par commune** : une fonction dans `SOURCES` (`scripts/build-communes.mjs`), puis une entrée dans `THEMES` (`js/indicators.js`).
 - **Couche de carte** : une entrée dans `LAYERS` (`js/context.js`).
 - Dans les deux cas, compléter `docs/donnees.md`.
+
+## Entretien
+
+Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloche, un signalement « Entretien : à vérifier » s'ouvre, puis se ferme quand tout va bien. Une publication qui échoue laisse l'ancien site en ligne.
+
+| Message | Que faire |
+|---|---|
+| Source « … » indisponible | Rien la première fois : l'ancienne donnée est gardée. Si cela dure, corriger la source dans `scripts/build-communes.mjs` |
+| Communes au lieu de… | Fichier tronqué ou vraie baisse : ouvrir le fichier du producteur avant de changer le seuil `shrunk` (`scripts/editions.mjs`) |
+| Colonnes absentes, années manquantes | Le fichier DVF a changé : comparer avec `COLUMNS` (`js/core.js`), ou attendre la fin de sa mise en ligne |
+| Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et corriger `js/context.js` |
+| Un écran ne s'affiche pas | Reproduire avec `npm run essai` |
+
+- **Relancer** : onglet Actions, « Publier le site », « Run workflow ».
+- **Revenir en arrière** : bouton « Revert » de la PR fautive, puis fusionner la PR créée.
+- **Après 60 jours sans activité**, GitHub suspend la mise à jour automatique : onglet Actions, « Publier le site », « Enable workflow ».
+- **MapLibre** : les fichiers de `vendor/` viennent de `dist/` du paquet npm `maplibre-gl`. Les remplacer ensemble, puis `npm run essai`.
+- **Actions GitHub** : Dependabot propose les mises à jour chaque mois.

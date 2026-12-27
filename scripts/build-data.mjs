@@ -9,6 +9,7 @@ import { createGunzip, gzipSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { gaps } from './editions.mjs';
 import { SaleBuilder, usable, median, packSales, addToIndex } from '../js/core.js';
 
 const BASE = 'https://files.data.gouv.fr/geo-dvf/latest/csv';
@@ -16,7 +17,7 @@ const OUT = fileURLToPath(new URL('../data/', import.meta.url));
 const year = new Date().getFullYear();
 const ALL = [...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, '0')).filter((d) => !['20', '57', '67', '68'].includes(d)), '2A', '2B', '971', '972', '973', '974'];
 const DEPS = process.argv.length > 2 ? process.argv.slice(2) : ALL;
-const com = {}, dep = {}, index = {}, years = new Set();
+const com = {}, dep = {}, index = {}, years = new Set(), seen = {};
 let total = 0, bytes = 0, files = 0;
 
 async function sales(y, d) {
@@ -43,7 +44,7 @@ async function run(d) {
   const all = { m: [], a: [] }, per = {}, lists = {};
   for (let y = year - 6; y <= year; y++) {
     const list = await sales(y, d);
-    if (list.length) years.add(y);
+    if (list.length) { years.add(y); (seen[d] ??= []).push(y); }
     total += list.length;
     addToIndex(index, list);
     for (const s of list) {
@@ -70,6 +71,8 @@ await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) a
 // Garde-fou : ne jamais publier une source incomplète.
 const missing = DEPS.filter((d) => !dep[d]);
 if (missing.length) throw new Error(`Aucune vente pour : ${missing.join(', ')}`);
+const holes = gaps(seen);
+if (holes.length) throw new Error(`Années manquantes : ${holes.slice(0, 20).join(', ')}`);
 const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 await writeFile(`${OUT}stats.json`, JSON.stringify({ years: [...years].sort(), dep: sorted(dep) }));
 await writeFile(`${OUT}stats-com.json`, JSON.stringify(sorted(com)));

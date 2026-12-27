@@ -1,0 +1,10 @@
+# Propose chaque mois une PR quand les actions de publication ont une nouvelle version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

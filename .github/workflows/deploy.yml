@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '23 4 14 * *' # chaque mois, après les parutions DVF du début d'avril et d'octobre
+    - cron: '23 4 14,24 * *' # après les parutions DVF du début d'avril et d'octobre ; le second passage rattrape une panne du premier
   workflow_dispatch:
 
 permissions:
@@ -24,9 +24,11 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}
+    outputs:
+      alertes: ${{ steps.recolte.outputs.alertes }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm test
@@ -37,7 +39,7 @@ jobs:
           v=$(curl -sfIL --retry 4 "https://files.data.gouv.fr/geo-dvf/latest/csv/$(($(date +%Y) - 2))/departements/33.csv.gz" | grep -i '^last-modified' | tail -1 | md5sum | cut -c1-12)
           echo "v=$v-$(date +%Y)" >> "$GITHUB_OUTPUT"
           echo "mois=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: cache
         with:
           path: |
@@ -50,7 +52,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: npm run data
       # Fichiers annuels lourds de l'INSEE : refaits une fois par mois, ou si les scripts changent.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: publics
         with:
           path: |
@@ -63,14 +65,19 @@ jobs:
           restore-keys: publics-
       - name: Réunir les données publiques
         if: steps.publics.outputs.cache-hit != 'true'
+        id: recolte
         run: |
-          npm run data:communes &
+          npm run data:communes > communes.log 2>&1 &
           a=$!
-          npm run data:equipements && ok=1 || echo "::warning::Commerces et services non actualisés"
-          wait $a
-          [ -z "$ok" ] || echo "complet=1" >> "$GITHUB_ENV"
+          npm run data:equipements || echo "::warning::Commerces et services non actualisés" | tee equip.log
+          wait $a || ko=1
+          cat communes.log
+          [ -z "$ko" ] || exit 1
+          alertes=$(cat communes.log equip.log 2>/dev/null | grep '^::warning::' | sed 's/^::warning:://' || true)
+          [ -n "$alertes" ] || echo "complet=1" >> "$GITHUB_ENV"
+          { echo 'alertes<<FIN_ALERTES'; echo "$alertes"; echo FIN_ALERTES; } >> "$GITHUB_OUTPUT"
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: env.complet == '1'
         with:
           path: |
@@ -103,12 +110,16 @@ jobs:
           mkdir _site
           cp -r index.html manifest.webmanifest icons sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix nouveautes mentions acheter 404.html _site/
           node scripts/version.mjs _site "${GITHUB_SHA::8}"
+          mo=$(du -sm _site | cut -f1); echo "Site : $mo Mo"
+          [ "$mo" -lt 900 ] || echo "::warning::Le site pèse $mo Mo ; GitHub Pages s'arrête à 1 000"
+      - name: Ouvrir le site dans un navigateur
+        run: node scripts/essai.mjs _site
       # Un nom par tentative : relancer une publication échouée ne crée pas de doublon.
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
           name: github-pages-${{ github.run_attempt }}
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deploy
         continue-on-error: true
         with:
@@ -118,7 +129,7 @@ jobs:
       - name: Patienter avant un second essai
         if: steps.deploy.outcome == 'failure'
         run: sleep 60
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deploy2
         if: steps.deploy.outcome == 'failure'
         with:
@@ -129,3 +140,39 @@ jobs:
           for p in "" js/app.js manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json nouveautes/ mentions/ sitemap.xml; do
             curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}$p"
           done
+
+  # Après chaque passage automatique : un signalement s'ouvre si quelque chose cloche, et se ferme quand tout va bien.
+  veille:
+    needs: deploy
+    if: always() && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Contrôler les services et tenir le signalement à jour
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERTES: ${{ needs.deploy.outputs.alertes }}
+          PUBLICATION: ${{ needs.deploy.result }}
+          PAGE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titre="Entretien : à vérifier"
+          node scripts/veille.mjs | tee veille.log || echo "::warning::La veille des services n'a pas abouti" >> veille.log
+          {
+            [ "$PUBLICATION" = success ] || echo "La publication automatique a échoué ; l'ancien site reste en ligne."
+            echo "$ALERTES"
+            grep '^::warning::' veille.log | sed 's/^::warning:://' || true
+          } | sed '/^$/d; s/^/- /' > liste.md
+          n=$(gh issue list --state open --search "in:title \"$titre\"" --json number,title --jq "[.[] | select(.title == \"$titre\")][0].number // empty")
+          if [ -s liste.md ]; then
+            { cat liste.md; printf '\nJournal : %s\nQue faire : partie « Entretien » de CONTRIBUTING.md. Ce signalement se ferme seul quand tout va bien.\n' "$PAGE"; } > corps.md
+            if [ -n "$n" ]; then gh issue edit "$n" --body-file corps.md; else gh issue create --title "$titre" --body-file corps.md; fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "Tout fonctionne de nouveau."
+          fi

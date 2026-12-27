@@ -1,6 +1,15 @@
 // Retrouve la dernière édition des fichiers dont l'adresse change chaque année.
 const page = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`); return r; };
 
+/** Années manquantes au milieu de la période, pour chaque département : { dép: [années présentes] }. */
+export function gaps(years) {
+  const all = Object.values(years).flat(), a = Math.min(...all), b = Math.max(...all), out = [];
+  for (const [d, list] of Object.entries(years)) for (let y = a; y <= b; y++) if (!list.includes(y)) out.push(`${y}/${d}`);
+  return out;
+}
+/** Un indicateur qui perd un tiers de ses communes d'une édition à l'autre est sans doute tronqué. */
+export const shrunk = (now, before) => before >= 100 && now < before * 0.67;
+
 /** Adresses des fichiers d'une page de l'INSEE qui répondent au motif, la plus récente d'abord. */
 export function latestFile(html, id, pattern, rank) {
   const found = [...new Set([...html.matchAll(/\/fr\/statistiques\/fichier\/(\d+)\/([\w.-]+\.zip)/g)].filter((m) => m[1] === String(id)).map((m) => m[2]))]
