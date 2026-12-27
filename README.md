@@ -42,4 +42,8 @@ Chaque envoi sur `main` publie le site, et une mise à jour automatique passe ch
 
 Données publiques : DGFiP, Etalab, IGN, INSEE, ADEME, Arcep, DREES, OFGL et [autres producteurs](docs/donnees.md). Carte : [MapLibre GL JS](https://maplibre.org) (BSD-3). Police : [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
 
+## Licence
+
+Le code est sous [licence MIT](LICENSE). Les données, la carte et la police gardent les licences de leurs auteurs ; la réutilisation des ventes DVF ne doit permettre ni d'identifier des personnes, ni l'indexation des ventes par les moteurs de recherche.
+
 Site indépendant, sans lien avec l'administration.
