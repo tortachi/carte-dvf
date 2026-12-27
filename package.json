@@ -10,6 +10,7 @@
     "data:communes": "node scripts/build-communes.mjs",
     "data:equipements": "node scripts/build-equipements.mjs",
     "data:immeubles": "node scripts/build-immeubles.mjs",
+    "data:autour": "node scripts/build-autour.mjs",
     "pages": "node scripts/build-pages.mjs",
     "infos": "node scripts/build-infos.mjs",
     "nouveautes": "node scripts/build-nouveautes.mjs",

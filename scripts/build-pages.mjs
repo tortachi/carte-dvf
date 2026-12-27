@@ -9,7 +9,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
-import { Indicators } from '../js/indicators.js';
+import { grouped, Indicators } from '../js/indicators.js';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
@@ -85,7 +85,7 @@ function communePage(c, { depName, depMed, near, indic, span }) {
 ${c.kinds.length ? `<h2>Prix selon le type de bien</h2>${table(['Type', 'Sur un an', span.slice(3).replace(' à ', ' à\u00a0'), 'Prix médian', 'Surface', 'Ventes'], c.kinds.map((k) => [k.label, cell(k.now, eurm2), cell(k.all, eurm2), cell(k.price && round(k.price), eur), cell(k.area, m2), n0(k.n)]), 'kinds')}${c.kinds.some((k) => k.label === 'Terrains') ? '<p class="note">Terrains de toute nature, à bâtir comme agricoles.</p>' : ''}` : ''}
 <h2>Évolution des prix</h2>${table(['Année', 'Prix médian au m²', 'Ventes'], c.years.map((y) => [y.y, y.med === null ? cell(null) : `<i class="bar" style="width:${Math.round((y.med / top) * 100)}px"></i>${eurm2(y.med)}`, y.n < MIN ? `moins de ${MIN}` : n0(y.n)]), 'years')}
 ${c.rooms.length > 1 ? `<h2>Prix selon le nombre de pièces</h2>${table(['Pièces', 'Prix médian', 'Au m²', 'Ventes'], c.rooms.map((r) => [r.r === 5 ? '5 et plus' : r.r, eur(round(r.price)), eurm2(r.med), n0(r.n)]))}<p class="note">Logements vendus ${span}.</p>` : ''}
-${rows.length ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${table(['Indicateur', 'Ici', 'France'], rows.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]))}<p class="note">La colonne France donne la commune où vit le Français médian.</p>` : ''}
+${rows.length ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${grouped(rows).map(([g, list]) => `<h3>${esc(g)}</h3>${table(['Indicateur', 'Ici', 'France'], list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]))}`).join('')}<p class="note">La colonne France donne la commune où vit le Français médian.</p>` : ''}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [path, shell({ title: `Prix au m² ${at(name)} (${c.zip || depName}) : maisons et appartements`, description: `${eurm2(main)} : prix médian des logements vendus ${at(name)}. Prix des maisons et des appartements, évolution, loyers, taxe foncière et communes voisines, d’après les ventes réelles.`, path, depth: 2, crumbs: [['Départements', 'prix/index.html'], [depName, `prix/${slug(depName)}/index.html`], [name, null]], body })];
 }

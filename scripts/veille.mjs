@@ -31,6 +31,7 @@ async function main() {
   const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/';
   const probes = { ...Object.fromEntries(s.images.map((i) => [`Légende ${i.split('/').pop()}`, GEO + i])),
     'Recherche d’adresse': `${GEO}geocodage/search?q=bordeaux&limit=1`, 'Diagnostics ADEME': 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
+    'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
     'Écoles': `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position` };
   await Promise.all([
     names('wmts', 'wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'ows:Identifier'), names('wms', 'wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities', 'Name'), names('wfs', 'wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', 'Name'),

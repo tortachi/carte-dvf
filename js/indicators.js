@@ -19,9 +19,16 @@ export const THEMES = {
   prop: { label: 'Ménages propriétaires', legend: 'Ménages propriétaires, %', f: pc, note: 'Part des ménages propriétaires de leur résidence principale.', src: 'INSEE, recensement' },
   hlm: { label: 'Logements sociaux', legend: 'Résidences principales en HLM, %', f: pc, note: 'Part des résidences principales louées à un organisme HLM. Ce n’est pas le taux légal de la loi SRU, calculé autrement.', src: 'INSEE, recensement' },
   constr: { label: 'Logements autorisés', legend: 'Logements autorisés par an pour 1 000 habitants', f: (x) => `${d1(x)} ‰ par an`, note: 'Permis de construire accordés, en moyenne sur trois ans. Tous ne sont pas construits.', src: 'Sitadel, ministère de la Transition écologique' },
+  conso: { label: 'Électricité par logement', legend: 'Électricité, kWh par logement et par an', f: (x) => `${n0(x)} kWh/an`, note: 'Consommation annuelle moyenne d’un logement. Élevée là où l’on se chauffe à l’électricité, où les logements sont grands ou l’hiver rude.', src: 'Ministère de la Transition écologique' },
+  mais: { label: 'Part de maisons', legend: 'Maisons, % des logements', f: pc, note: 'Part des maisons parmi tous les logements.', src: 'INSEE, recensement' },
+  anc: { label: 'Logements d’avant 1946', legend: 'Résidences principales d’avant 1946, %', f: pc, note: 'Part des résidences principales construites avant 1946.', src: 'INSEE, recensement' },
+  temp: { label: 'Température moyenne', legend: 'Température moyenne de l’année, °C', f: (x) => `${d1(x)} °C`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable en distance et en altitude.', src: 'Météo-France' },
+  chaud: { label: 'Jours à 30 °C et plus', legend: 'Jours à 30 °C et plus, par an', f: (x) => `${n0(x)} par an`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable.', src: 'Météo-France' },
+  pluie: { label: 'Pluie', legend: 'Pluie, mm par an', f: (x) => `${n0(x)} mm/an`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable.', src: 'Météo-France' },
   chom: { label: 'Chômage', legend: 'Chômage au recensement, %', f: pc, note: 'Part des actifs de 15 à 64 ans qui se déclarent au chômage. Plus élevé que le taux officiel, mesuré autrement.', src: 'INSEE, recensement' },
   evol: { label: 'Évolution de la population', legend: 'Évolution de la population par an, %', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, note: 'Rythme annuel moyen entre les deux derniers recensements comparables, à environ six ans d’écart.', src: 'INSEE, recensement' },
   med: { label: 'Accès à un médecin généraliste', legend: 'Consultations accessibles par habitant et par an', f: (x) => `${d1(x)} par an`, note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.', src: 'DREES' },
+  dent: { label: 'Dentistes pour 100 000 habitants', legend: 'Dentistes accessibles pour 100 000 habitants', f: n0, note: 'Dentistes à temps plein accessibles pour 100 000 habitants, selon l’offre et la demande alentour.', src: 'DREES' },
   fibre: { label: 'Accès à la fibre', legend: 'Locaux raccordables à la fibre, %', f: pc, note: 'Part des logements et locaux professionnels raccordables.', src: 'Arcep, Ma connexion internet' },
   dette: { label: 'Dette de la commune', legend: 'Dette, € par habitant', f: (x) => `${n0(x)} €/hab.`, note: 'Encours de dette de la commune par habitant, budgets annexes compris.', src: 'Observatoire des finances locales (OFGL)' },
   dens: { label: 'Densité de population', legend: 'Habitants par km²', f: (x) => `${n0(x)} hab./km²`, note: 'Population municipale rapportée à la surface.', src: 'INSEE' },
@@ -29,10 +36,28 @@ export const THEMES = {
 /** Classe de couleur d'une évolution [variation en %, nette ou non, ventes] : 0 et 1 baissent, 2 est neutre, 3 et 4 montent. */
 export const trendClass = ([v, net]) => (!net ? 2 : v <= -5 ? 0 : v < 0 ? 1 : v < 5 ? 3 : 4);
 export const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
-const PROFILE = ['tend', 'pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'hlm', 'sec', 'constr', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'eau', 'fibre', 'vac', 'pass'];
+// Portrait de commune : une rubrique, puis ses lignes.
+const PROFILE = {
+  'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
+  Habitants: ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom'],
+  'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
+  'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'fibre', 'eau', 'ets', 'crea'],
+  'Énergie et climat': ['conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
+  Sécurité: ['camb'],
+};
 const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
+  piec: { label: 'Pièces par logement, en moyenne', f: d1 },
+  neuf: { label: 'Logements de 2006 à 2019', f: pc },
+  gel: { label: 'Jours de gel', f: (x) => `${n0(x)} par an` },
+  gaz: { label: 'Logements raccordés au gaz', f: pc },
+  inf: { label: 'Infirmiers pour 100 000 habitants', f: n0 },
+  kine: { label: 'Kinésithérapeutes pour 100 000 habitants', f: n0 },
+  sf: { label: 'Sages-femmes pour 100 000 habitantes', f: n0 },
+  ets: { label: 'Établissements employeurs', f: n0, solo: true },
+  crea: { label: 'Entreprises créées dans l’année', f: n0, solo: true },
+  sejour: { label: 'Taxe de séjour d’une location non classée, sur le prix de la nuit', f: pc },
   eau: { label: 'Eau du robinet conforme', f: pc },
   teom: { label: 'Taxe d’ordures ménagères', f: pc },
   surtaxe: { label: 'Majoration résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
@@ -82,11 +107,13 @@ export class Indicators {
     return (this.fr[key] = quantile(l, 0.5));
   }
   profile(code) {
-    const rows = PROFILE.filter((k) => this.has(k)).map((k) => {
+    const rows = Object.entries(PROFILE).flatMap(([group, keys]) => keys.map((k) => [group, k])).filter(([, k]) => this.has(k)).map(([group, k]) => {
       const t = THEMES[k] || EXTRA[k], v = this.value(k, code);
-      return v === null ? null : { label: t.label, value: k === 'tend' ? trendText(v) : t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
+      return v === null ? null : { group, label: t.label, value: k === 'tend' ? trendText(v) : t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
     }).filter(Boolean);
     const abc = this.value('abc', code);
-    return { rows, abc: abc && (ABC[abc] || abc), radon: this.value('radon', code) };
+    return { rows, abc: abc && (ABC[abc] || abc), radon: this.value('radon', code), small: !!this.value('pvd', code) };
   }
 }
+/** Regroupe des lignes par rubrique, dans l'ordre : [[rubrique, lignes], …]. */
+export const grouped = (rows) => [...new Set(rows.map((r) => r.group))].map((g) => [g, rows.filter((r) => r.group === g)]);

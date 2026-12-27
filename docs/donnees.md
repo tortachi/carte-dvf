@@ -30,6 +30,13 @@ Préparés par `scripts/build-communes.mjs`.
 | Logements sociaux (part des résidences principales) | INSEE, recensement | dernière | automatique |
 | Logements autorisés | Ministère de la Transition écologique, Sitadel | trois dernières années complètes | automatique |
 | Eau du robinet conforme | Ministère de la Santé | année en cours à partir de juillet, sinon la précédente | automatique |
+| Maisons, époque et taille des logements, entreprises | INSEE, dossier complet | dernière | automatique |
+| Dentistes, infirmiers, kinésithérapeutes, sages-femmes | DREES | dernière | automatique |
+| Électricité par logement, raccordement au gaz | Ministère de la Transition écologique, somme des quartiers INSEE | dernière | automatique |
+| Température, chaleur, gel, pluie | Météo-France, dix dernières années complètes à la station la plus comparable en distance et en altitude (100 m comptent comme 10 km) | dernière | automatique |
+| Taxe de séjour d'une location non classée | Ministère de l'Économie, Delta | en cours | automatique |
+| Petites villes de demain | ANCT | dernière | automatique |
+| Appellations d'origine (`data/aoc.json`) | INAO | dernière | automatique |
 | Quartiers prioritaires | Caisse des Dépôts | 2024 | fixés par décret, à revoir au prochain zonage |
 
 « Automatique » : `scripts/editions.mjs` ou l'adresse du producteur mène toujours au dernier fichier. Si le producteur change de format, la publication l'affiche en avertissement.
@@ -47,6 +54,15 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - le [registre national des copropriétés](https://www.data.gouv.fr/datasets/registre-national-dimmatriculation-des-coproprietes) de l'Anah, actualisé chaque jour. Le nom d'un syndic bénévole ou d'une personne à son compte n'est jamais repris : seuls figurent les syndics professionnels qui gèrent au moins dix copropriétés ;
 - les [sites mobiles](https://www.data.gouv.fr/datasets/mon-reseau-mobile) de l'Arcep, chaque trimestre.
 
+## Autour d'un logement
+
+`scripts/build-autour.mjs` lit chaque mois :
+
+- les [accidents de la route](https://www.data.gouv.fr/datasets/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2025) avec blessé des cinq dernières années (ministère de l'Intérieur). Seules l'année et la gravité sont reprises ;
+- les [aménagements cyclables](https://www.data.gouv.fr/datasets/amenagements-cyclables-france-metropolitaine) de métropole (Geovelo, d'après OpenStreetMap). Seules les pistes, bandes, voies vertes et couloirs de bus sont repris ;
+- les [maisons France services](https://www.data.gouv.fr/datasets/liste-des-structures-labellisees-france-services) (ANCT), les [déchèteries](https://data.ademe.fr/datasets/sinoe-(r)-annuaire-des-decheteries-dma) (ADEME) et les [friches](https://www.data.gouv.fr/datasets/sites-references-dans-cartofriches) (Cerema), sans le nom de leur propriétaire ;
+- les [zones à faibles émissions](https://www.data.gouv.fr/datasets/base-nationale-consolidee-des-zones-a-faibles-emissions) déclarées par les villes. Celle du Grand Paris n'y figure pas.
+
 ## En direct dans le navigateur
 
 | Donnée | Producteur |
@@ -55,6 +71,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 | Plan d'urbanisme, règlements, servitudes | Géoportail de l'urbanisme |
 | Diagnostics énergétiques à l'adresse | ADEME |
 | Écoles, indice de position sociale, carte scolaire des collèges, résultats au brevet et au bac | Éducation nationale |
+| Zone accessible en 15 minutes, altitude et pente, parkings, champs, vignobles d'appellation, sols artificialisés, cartes anciennes | IGN, INAO |
 | Année, logements, étages et murs du bâtiment | IGN, BD TOPO, d'après les fichiers fonciers de la DGFiP |
 | Réseaux de chaleur, trafic routier, fréquentation des gares | Cerema, SNCF, ministère de la Transition écologique, par la Géoplateforme |
 | Carreaux de 200 m (revenus, propriétaires, logements sociaux) | INSEE |

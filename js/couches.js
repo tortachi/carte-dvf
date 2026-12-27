@@ -32,7 +32,7 @@ function toggleLayer(id) {
   if (on) state.layers.add(id); else state.layers.delete(id);
   if (map.getLayer('sales')) map.setPaintProperty('sales', 'circle-opacity', state.layers.has('dpe') ? 0.3 : 0.92);
   if (map.getLayer('target')) {
-    if (l.live) { for (const s of ['', '-txt']) map.setLayoutProperty(`live-${id}${s}`, 'visibility', on ? 'visible' : 'none'); loadLive(); }
+    if (l.live) { for (const s of l.line ? [''] : ['', '-txt']) map.setLayoutProperty(`live-${id}${s}`, 'visibility', on ? 'visible' : 'none'); loadLive(); }
     else if (on) addRasters('pci-fill');
     else if (map.getLayer('ov-' + id)) { map.removeLayer('ov-' + id); map.removeSource('ov-' + id); }
   }
@@ -52,6 +52,7 @@ export function liveAt(pt) {
   const layers = LIVE.filter((l) => state.layers.has(l.id)).map((l) => 'live-' + l.id);
   return layers.length ? map.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers })[0] : null;
 }
+const open = new Set(['Logement et énergie']); // rubriques dépliées
 const legendKey = (l) => (l.image ? h('img', { src: l.image, alt: `Légende : ${l.label}`, loading: 'lazy', width: 240 }) : h('ul', { class: 'key' }, l.key.map(([c, t]) => h('li', {}, h('i', { style: `background:${c}` }), t))));
 export function layersPanel() {
   const box = $('layers'), z = map.getZoom(), focused = document.activeElement?.id;
@@ -60,11 +61,11 @@ export function layersPanel() {
   const toggle = (id, label, on, fn, extra) => h('div', { class: 'opt' }, h('label', {}, h('input', { type: 'checkbox', id, checked: on, onchange: fn }), label), extra);
   box.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Couches de la carte'), h('span', {}, state.layers.size > 0 && h('button', { class: 'link', onclick: () => [...state.layers].forEach(toggleLayer) }, 'Tout retirer'), h('button', { class: 'link', onclick: closeLayers }, 'Fermer'))),
     h('fieldset', {}, h('legend', {}, 'Fond'), toggle('bg-sat', 'Vue aérienne', state.sat, toggleSat), toggle('bg-dark', 'Mode sombre', dark(), toggleTheme)),
-    ...Object.entries(groups).map(([g, list]) => h('fieldset', {}, h('legend', {}, g), list.map((l) => {
+    ...Object.entries(groups).map(([g, list]) => h('details', { open: open.has(g) || list.some((l) => state.layers.has(l.id)), ontoggle: (e) => { if (e.target.open) open.add(g); else open.delete(g); } }, h('summary', {}, g, h('small', {}, ` ${list.length}`)), h('fieldset', { 'aria-label': g }, list.map((l) => {
       const on = state.layers.has(l.id);
       return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l), l.hint && h('p', { class: 'note' }, l.hint)));
-    }))),
-    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, transport.data.gouv.fr.'));
+    })))),
+    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, ANCT, INAO, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr.'));
   box.scrollTop = top;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
