@@ -121,7 +121,7 @@ td button:hover { text-decoration-color: currentColor; }
 .ends { display: flex; justify-content: space-between; font-weight: 600; }
 
 footer { padding: 14px 20px 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
-footer p { margin: 0; }
+footer p { margin: 0 0 8px; }
 
 #tools { position: fixed; top: 12px; left: 412px; z-index: 2; display: flex; background: var(--paper); border-radius: 6px; box-shadow: var(--shadow); }
 #tools button { background: none; border: 0; padding: 9px 13px; }

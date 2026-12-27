@@ -3,6 +3,7 @@ import { KINDS, KIND_LABEL, matches, usable, median, breaks, classOf, mergeSales
 import { $, h, n0, eur, eurm2, m2, pct, day, plural, tip, untip, priceScale, trendCharts } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { Indicators, THEMES } from './indicators.js';
+import { PAGE_MIN, depOf, pagePath } from './pages.js';
 import { LAYERS, livePoints, parcelContext, parcelPoint } from './context.js';
 
 const GEOCODE = 'https://data.geopf.fr/geocodage/search';
@@ -33,6 +34,7 @@ function readHash() {
   if (KINDS[p.get('type')]) state.f.type = p.get('type');
   for (const k of NUM_KEYS) { const v = p.get(k); if (v && Number.isFinite(+v)) state.f[k] = +v; }
   if (/^[\dAB]{5}[\dA-Z]{9}$/.test(p.get('p') || '')) state.parcel = p.get('p');
+  if (p.get('o') === 'estimer') state.tab = 'estimer';
   if (THEMES[p.get('t')]) state.theme = p.get('t');
   for (const id of (p.get('l') || '').split('.')) if (LAYERS.some((l) => l.id === id)) state.layers.add(id);
   return c.length === 3 && c.every(Number.isFinite) && Math.abs(c[0]) <= 85 && Math.abs(c[1]) <= 180 ? { center: [c[1], c[0]], zoom: c[2] } : null;
@@ -617,8 +619,9 @@ function communeView() {
   const p = state.place;
   indicators(); towns();
   if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !indicDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
-  const { rows, abc, radon } = indic.profile(p.code);
+  const { rows, abc, radon } = indic.profile(p.code), dep = deps?.[depOf(p.code)]?.name;
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
+    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, 'Prix et évolution, page à partager')),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
       h('tbody', {}, rows.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france))))),
     radon && h('p', {}, h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `), 'Gaz naturel du sous-sol, classement officiel par commune.'),

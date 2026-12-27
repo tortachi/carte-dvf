@@ -1,0 +1,128 @@
+// Fabrique une page par commune, par département, un sommaire et le plan du site :
+//   prix/index.html, prix/{département}/index.html, prix/{département}/{commune}-{code}.html, sitemap.xml
+// Usage : node scripts/build-pages.mjs [33 75 …]   (après build-data et build-communes)
+//
+// Ces pages sont lues par les moteurs de recherche. L'article R112 A-3 du livre des procédures
+// fiscales interdit d'y rendre les ventes identifiables ou indexables : on n'y écrit jamais de vente,
+// d'adresse ni de parcelle, et aucun chiffre de prix fondé sur moins de MIN ventes.
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { unpackSales, usable, median, yearOnYear, distance, tileOf } from '../js/core.js';
+import { Indicators } from '../js/indicators.js';
+import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
+import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
+
+export const MIN = 10;
+const SITE = 'https://tortachi.github.io/carte-dvf/';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** « à Bordeaux », « au Havre », « aux Sables-d'Olonne ». */
+export const at = (name) => (/^Le /.test(name) ? `au ${name.slice(3)}` : /^Les /.test(name) ? `aux ${name.slice(4)}` : `à ${name}`);
+const nice = (name) => name.replace(/ Arrondissement$/, ' arrondissement');
+const med = (list, f) => (list.length >= MIN ? median(list.map(f)) : null);
+const cell = (v, f) => (v === null ? '<span class="none">trop peu de ventes</span>' : f(v));
+const since = (d) => new Date(`${d}T12:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const round = (x) => Math.round(x / 1000) * 1000;
+
+/** Statistiques publiables d'une commune ; null si elle a trop peu de ventes. */
+export function summarize(code, sales) {
+  const own = sales.filter((s) => s.com === code), ok = own.filter((s) => usable(s) && (s.kind === 'maison' || s.kind === 'appartement'));
+  if (ok.length < PAGE_MIN) return null;
+  const last = own.reduce((m, s) => (s.date > m ? s.date : m), ''), from = `${+last.slice(0, 4) - 1}${last.slice(4)}`;
+  const recent = ok.filter((s) => s.date > from), place = ok.filter((s) => s.lon !== null), zips = [...new Set(ok.map((s) => s.zip).filter(Boolean))];
+  const kinds = [['Maisons', 'maison'], ['Appartements', 'appartement'], ['Terrains', 'terrain']].map(([label, k]) => {
+    const l = own.filter((s) => usable(s) && s.kind === k);
+    return { label, n: l.length, now: med(l.filter((s) => s.date > from), (s) => s.ppm2), all: med(l, (s) => s.ppm2), price: med(l, (s) => s.price), area: med(l, (s) => s.area) };
+  }).filter((r) => r.n >= MIN);
+  const years = [...new Set(ok.map((s) => s.date.slice(0, 4)))].sort().map((y) => { const l = ok.filter((s) => s.date.startsWith(y)); return { y, n: l.length, med: med(l, (s) => s.ppm2) }; });
+  const rooms = [1, 2, 3, 4, 5].map((r) => { const l = ok.filter((s) => (r === 5 ? s.rooms >= 5 : s.rooms === r)); return { r, n: l.length, price: med(l, (s) => s.price), med: med(l, (s) => s.ppm2) }; }).filter((x) => x.n >= MIN);
+  return {
+    code, name: ok[0].city, zip: zips.length === 1 ? zips[0] : null, n: ok.length, all: median(ok.map((s) => s.ppm2)), recent: med(recent, (s) => s.ppm2), nRecent: recent.length, last, yoy: yearOnYear(ok), kinds, years, rooms,
+    lon: place.length ? median(place.map((s) => s.lon)) : null, lat: place.length ? median(place.map((s) => s.lat)) : null,
+  };
+}
+
+function shell({ title, description, path, crumbs, body, depth }) {
+  const up = '../'.repeat(depth), url = SITE + path.replace(/index\.html$/, '');
+  const trail = [['Carte', ''], ...crumbs];
+  const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: trail.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + (p ?? path).replace(/index\.html$/, '') })) };
+  return `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}apercu.jpg">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="${up}pages.css">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+</head><body>
+<header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail.slice(1).map(([name, p]) => (p === null ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${up}${p.replace(/index\.html$/, '')}">${esc(name)}</a>`)).join('')}</nav></header>
+<main>${body}</main>
+<footer><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+</body></html>
+`;
+}
+const table = (head, rows, cls = '') => `<div class="scroll"><table${cls && ` class="${cls}"`}><thead><tr>${head.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+function communePage(c, { depName, depMed, near, indic, span }) {
+  const name = nice(c.name), main = c.recent ?? c.all, path = pagePath(c.code, c.name, depName);
+  const top = Math.max(...c.years.map((y) => y.med || 0));
+  const map = c.lon === null ? '../../' : `../../#c=${c.lat.toFixed(4)},${c.lon.toFixed(4)},13.5`;
+  const { rows, abc } = indic ? indic.profile(c.code) : { rows: [] };
+  const lead = c.recent !== null ? `Prix médian des logements vendus sur un an, jusqu’en ${since(c.last)}, d’après ${plural(c.nRecent, 'vente')}.` : `Prix médian des logements vendus ${span}, d’après ${plural(c.n, 'vente')}.`;
+  const facts = [
+    c.yoy && (Math.abs(c.yoy.change) < 0.005 ? 'Prix stable sur un an.' : `${pct(c.yoy.change)} en un an.`),
+    depMed && c.name !== depName && `Sur toute la période, ${span} : ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`,
+  ].filter(Boolean);
+  const body = `<h1>Prix au m² ${esc(at(name))}${c.zip ? ` <span>${c.zip}</span>` : ''}</h1>
+<p class="hero">${n0(main)}<small> €/m²</small></p>
+<p>${lead}${facts.length ? ` ${facts.join(' ')}` : ''}</p>
+<p class="actions"><a class="btn main" href="${map}">Voir les ventes sur la carte</a>${c.lon === null ? '' : `<a class="btn" href="${map}&amp;o=estimer">Estimer un bien</a>`}</p>
+${c.kinds.length ? `<h2>Maisons, appartements et terrains</h2>${table(['Type', 'Sur un an', `De ${span.slice(3)}`, 'Prix médian', 'Surface', 'Ventes'], c.kinds.map((k) => [k.label, cell(k.now, eurm2), cell(k.all, eurm2), cell(k.price && round(k.price), eur), cell(k.area, m2), n0(k.n)]), 'kinds')}` : ''}
+<h2>Évolution des prix</h2>${table(['Année', 'Prix médian au m²', 'Ventes'], c.years.map((y) => [y.y, y.med === null ? cell(null) : `<i class="bar" style="width:${Math.round((y.med / top) * 100)}px"></i>${eurm2(y.med)}`, y.n < MIN ? `moins de ${MIN}` : n0(y.n)]), 'years')}
+${c.rooms.length > 1 ? `<h2>Prix selon le nombre de pièces</h2>${table(['Pièces', 'Prix médian', 'Au m²', 'Ventes'], c.rooms.map((r) => [r.r === 5 ? '5 et plus' : r.r, eur(round(r.price)), eurm2(r.med), n0(r.n)]))}<p class="note">Logements vendus ${span}.</p>` : ''}
+${rows.length ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${table(['Indicateur', 'Ici', 'France'], rows.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]))}<p class="note">La colonne France donne la commune où vit le Français médian.</p>` : ''}
+${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
+  return [path, shell({ title: `Prix au m² ${at(name)} (${c.zip || depName}) : maisons et appartements`, description: `${eurm2(main)} : prix médian des logements vendus ${at(name)}. Prix des maisons et des appartements, évolution, loyers, taxe foncière et communes voisines, d’après les ventes réelles.`, path, depth: 2, crumbs: [['Départements', 'prix/index.html'], [depName, `prix/${slug(depName)}/index.html`], [name, null]], body })];
+}
+
+async function main() {
+  const root = fileURLToPath(new URL('../', import.meta.url)), json = async (f) => JSON.parse(await readFile(`${root}data/${f}`, 'utf8'));
+  const [stats, coms, geo] = await Promise.all([json('stats.json'), json('stats-com.json'), json('departements.json')]);
+  const raw = await json('communes.json').catch(() => null), indic = raw && new Indicators(raw, { ...stats, com: coms });
+  const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
+  const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
+  const deps = (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep)), list = [];
+  for (const d of deps) for (const f of await readdir(`${root}data/ventes/${d}`)) {
+    const code = f.slice(0, 5);
+    if (!(coms[code]?.[3] >= PAGE_MIN)) continue;
+    const c = summarize(code, unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`)))));
+    if (c) list.push(Object.assign(c, { depName: names[d], dep: d }));
+  }
+  const tiles = new Map();
+  for (const c of list) if (c.lon !== null) { const k = tileOf(c.lon, c.lat); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(c); }
+  const near = (c) => {
+    if (c.lon === null) return [];
+    const [x, y] = tileOf(c.lon, c.lat).split('_').map(Number), out = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of tiles.get(`${x + i}_${y + j}`) || []) if (o !== c) out.push([distance(c.lon, c.lat, o.lon, o.lat), o]);
+    return out.sort((a, b) => a[0] - b[0]).slice(0, 10).map(([, o]) => o);
+  };
+  await rm(`${root}prix`, { recursive: true, force: true });
+  const urls = [''], put = async (path, html) => { await writeFile(root + path, html); urls.push(path.replace(/index\.html$/, '')); };
+  await mkdir(`${root}prix`, { recursive: true });
+  const priced = deps.filter((d) => list.some((c) => c.dep === d)).sort((a, b) => names[a].localeCompare(names[b], 'fr'));
+  await put('prix/index.html', shell({ title: 'Prix au m² par département et par commune | Au m²', description: `Prix de vente médian au m² dans chaque département et ${n0(list.length)} communes, d’après les ventes réelles publiées par l’administration.`, path: 'prix/index.html', depth: 1, crumbs: [['Départements', null]],
+    body: `<h1>Prix au m² par département</h1><p>Choisissez un département pour trouver votre commune. Prix médians des logements vendus ${span}.</p>${table(['Département', 'Prix médian', 'Ventes'], priced.map((d) => [`<a href="${slug(names[d])}/">${esc(names[d])}</a> <small>${d}</small>`, eurm2(stats.dep[d][0]), n0(stats.dep[d][3])]))}<p class="note">Le Bas-Rhin, le Haut-Rhin, la Moselle et Mayotte sont absents de la source.</p>` }));
+  let bytes = 0;
+  for (const d of priced) {
+    const dir = `prix/${slug(names[d])}/`, own = list.filter((c) => c.dep === d).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+    await mkdir(root + dir, { recursive: true });
+    await put(`${dir}index.html`, shell({ title: `Prix au m² par commune : ${names[d]} (${d})`, description: `${names[d]} : ${eurm2(stats.dep[d][0])} de prix médian. Prix de vente au m² dans ${plural(own.length, 'commune')}, d’après les ventes réelles.`, path: `${dir}index.html`, depth: 2, crumbs: [['Départements', 'prix/index.html'], [names[d], null]],
+      body: `<h1>Prix au m² par commune <span>${esc(names[d])}</span></h1><p>Prix médian du département : ${eurm2(stats.dep[d][0])}, d’après ${plural(stats.dep[d][3], 'vente')} de logements ${span}.</p>${table(['Commune', 'Prix médian', 'Ventes'], own.map((c) => [`<a href="${pagePath(c.code, c.name, names[d]).split('/').pop()}">${esc(nice(c.name))}</a>`, eurm2(c.all), n0(c.n)]))}<p class="note">Seules figurent les communes d’au moins ${PAGE_MIN} ventes. Les autres sont sur la <a href="../../">carte</a>.</p>` }));
+    for (const c of own) { const [path, html] = communePage(c, { depName: names[d], depMed: stats.dep[d][0], near: near(c), indic, span }); bytes += Buffer.byteLength(html); await put(path, html); }
+  }
+  await writeFile(`${root}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+  if (urls.length > 50000) throw new Error('Plan du site : plus de 50 000 adresses, à découper');
+  console.log(`${list.length} communes, ${priced.length} départements, ${(bytes / 1e6).toFixed(0)} Mo`);
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

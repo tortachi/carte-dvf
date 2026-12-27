@@ -8,6 +8,7 @@
     "data": "node scripts/build-data.mjs",
     "data:communes": "node scripts/build-communes.mjs",
     "data:equipements": "node scripts/build-equipements.mjs",
+    "pages": "node scripts/build-pages.mjs",
     "start": "python3 -m http.server 8000"
   }
 }

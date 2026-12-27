@@ -28,3 +28,9 @@ L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une in
 - **Rendement locatif brut** : loyer annuel des appartements, charges comprises, rapporté au prix médian. Il ignore charges, travaux, impôts et vacance.
 - **Passoires énergétiques** : part des F et G parmi les diagnostics réalisés depuis juillet 2021, et non dans tout le parc.
 - **Paris, Lyon, Marseille** : un arrondissement reprend la valeur de la ville quand la sienne n'est pas publiée.
+
+## Pages par commune
+
+Une commune a sa page à partir de 20 ventes de logements. Le prix en tête porte sur les douze derniers mois publiés, ou sur toute la période s'il y a moins de dix ventes sur un an.
+
+Ces pages sont lues par les moteurs de recherche. Les conditions de réutilisation de DVF (article R112 A-3 du livre des procédures fiscales) interdisent d'y rendre les ventes indexables ou les personnes identifiables : les pages ne contiennent que des statistiques, chacune fondée sur au moins dix ventes, sans adresse ni parcelle.

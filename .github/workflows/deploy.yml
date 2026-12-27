@@ -74,10 +74,12 @@ jobs:
             data/qpv.json
             data/equip
           key: ${{ steps.publics.outputs.cache-primary-key }}
+      - name: Écrire les pages par commune
+        run: npm run pages
       - name: Assembler le site
         run: |
           mkdir _site
-          cp -r index.html apercu.jpg style.css js vendor fonts data _site/
+          cp -r index.html sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix _site/
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
         id: deploy

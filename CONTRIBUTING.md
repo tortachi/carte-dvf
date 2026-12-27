@@ -24,7 +24,8 @@ npm test
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
-| `scripts/` | Préparation des données |
+| `js/pages.js` | Adresses des pages par commune |
+| `scripts/` | Préparation des données ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) |
 
 ## Vitesse d'affichage
 
@@ -38,6 +39,7 @@ npm test
 - Pas d'outil de compilation ni de dépendance : le navigateur lit les fichiers tels quels.
 - Seulement des données de producteurs publics, avec leur source et leur année affichées.
 - Aucun texte externe inséré comme HTML, aucun traceur.
+- Les pages par commune sont indexables : jamais de vente, d'adresse ni de parcelle, et au moins dix ventes derrière chaque prix.
 - `npm test` doit passer.
 
 ## Ajouter une donnée

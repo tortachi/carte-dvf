@@ -12,6 +12,7 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 
 - **Les ventes réelles** : prix médian, tendance et historique de chaque parcelle, pour la zone affichée ou dessinée.
 - **Une estimation** à partir des ventes voisines, avec sa fourchette et les ventes utilisées.
+- **Une page par commune** : [prix, évolution, loyers et voisinage](https://tortachi.github.io/carte-dvf/prix/) pour plus de 20 000 communes.
 - **17 cartes par commune** : prix, loyers, rendement, taxe foncière, niveau de vie, résidences secondaires, médecins, fibre, dette…
 - **25 couches** : diagnostics énergétiques, plan d'urbanisme, commerces, écoles, transports, bruit, sismicité, espaces naturels…
 - **Une fiche par parcelle** : règlement d'urbanisme, servitudes, diagnostics voisins, commerces et écoles les plus proches.
