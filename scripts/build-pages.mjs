@@ -8,7 +8,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { unpackSales, usable, median, yearOnYear, distance, tileOf } from '../js/core.js';
+import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
 import { Indicators } from '../js/indicators.js';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
@@ -38,7 +38,7 @@ export function summarize(code, sales) {
   const years = [...new Set(ok.map((s) => s.date.slice(0, 4)))].sort().map((y) => { const l = ok.filter((s) => s.date.startsWith(y)); return { y, n: l.length, med: med(l, (s) => s.ppm2) }; });
   const rooms = [1, 2, 3, 4, 5].map((r) => { const l = ok.filter((s) => (r === 5 ? s.rooms >= 5 : s.rooms === r)); return { r, n: l.length, price: med(l, (s) => s.price), med: med(l, (s) => s.ppm2) }; }).filter((x) => x.n >= MIN);
   return {
-    code, name: ok[0].city, zip: zips.length === 1 ? zips[0] : null, n: ok.length, all: median(ok.map((s) => s.ppm2)), recent: med(recent, (s) => s.ppm2), nRecent: recent.length, last, yoy: yearOnYear(ok), kinds, years, rooms,
+    code, name: ok[0].city, zip: zips.length === 1 ? zips[0] : null, n: ok.length, all: median(ok.map((s) => s.ppm2)), recent: med(recent, (s) => s.ppm2), nRecent: recent.length, last, kinds, years, rooms,
     lon: place.length ? median(place.map((s) => s.lon)) : null, lat: place.length ? median(place.map((s) => s.lat)) : null,
   };
 }
@@ -72,7 +72,7 @@ function communePage(c, { depName, depMed, near, indic, span }) {
   const { rows, abc } = indic ? indic.profile(c.code) : { rows: [] };
   const lead = c.recent !== null ? `Prix médian des logements vendus sur un an, jusqu’en ${since(c.last)}, d’après ${plural(c.nRecent, 'vente')}.` : `Prix médian des logements vendus ${span}, d’après ${plural(c.n, 'vente')}.`;
   const facts = [
-    c.yoy && (Math.abs(c.yoy.change) < 0.005 ? 'Prix stable sur un an.' : `${pct(c.yoy.change)} en un an.`),
+    c.evo?.net && `${pct(c.evo.change)} en deux ans.`,
     depMed && c.name !== depName && `Sur toute la période, ${span}\u00a0: ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`,
   ].filter(Boolean);
   const body = `<h1>Prix au m² ${esc(at(name))}${c.zip ? ` <span>${c.zip}</span>` : ''}</h1>
@@ -102,12 +102,25 @@ async function main() {
   const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
   const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
   const deps = (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep)), list = [];
-  for (const d of deps) for (const f of await readdir(`${root}data/ventes/${d}`)) {
-    const code = f.slice(0, 5);
-    if (!(coms[code]?.[3] >= PAGE_MIN)) continue;
-    const c = summarize(code, unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`)))));
-    if (c) list.push(Object.assign(c, { depName: names[d], dep: d }));
+  const evo = { dep: {}, com: {} }, brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
+  for (const d of deps) {
+    const homes = [], pages = [];
+    for (const f of await readdir(`${root}data/ventes/${d}`)) {
+      const code = f.slice(0, 5);
+      if (!coms[code]) continue;
+      const sales = unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`))));
+      const own = sales.filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement')).map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
+      for (const s of own) homes.push(s);
+      const c = summarize(code, sales);
+      if (c) pages.push([Object.assign(c, { depName: names[d], dep: d }), own]);
+    }
+    // Même période pour tout le département, même si une commune n'a pas eu de vente ces derniers mois.
+    const end = lastMonth(homes), all = evolution(homes, end);
+    if (all) evo.dep[d] = brief(all);
+    for (const [c, own] of pages) { c.evo = evolution(own, end); if (c.evo) evo.com[c.code] = brief(c.evo); list.push(c); }
   }
+  await writeFile(`${root}data/evolution.json`, JSON.stringify(evo));
+  if (indic) indic.stats.evo = evo;
   const tiles = new Map();
   for (const c of list) if (c.lon !== null) { const k = tileOf(c.lon, c.lat); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(c); }
   const near = (c) => {

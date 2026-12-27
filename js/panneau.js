@@ -1,12 +1,12 @@
 // Panneau : marché, ventes, commune, fiche de parcelle.
-import { classOf, inPolygon, KIND_LABEL, KINDS, median, niceRound, toCsv, usable, yearOnYear } from './core.js';
+import { inPolygon, KIND_LABEL, KINDS, evolution, median, niceRound, toCsv, usable } from './core.js';
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { THEMES } from './indicators.js';
 import { depOf, PAGE_MIN, pagePath } from './pages.js';
 import { parcelContext, parcelPoint } from './context.js';
 import { isLocal, isSaved, locate, map, natMetric, NUM_KEYS, state, store, writeHash } from './etat.js';
 import { all, communes, deps, filtered, indic, indicators, indicDone, scale, stats, status, themed, towns, waiting, YEARS } from './donnees.js';
-import { areaValue, drawSales, drawTarget, hidden, highlight, natScale, paintNational, selectParcel, syncTools } from './carte.js';
+import { areaClass, areaValue, family, drawSales, drawTarget, hidden, highlight, natScale, paintNational, selectParcel, syncTools } from './carte.js';
 import { estimateFrom, estimateView } from './estimation.js';
 import { changed, controls } from './commandes.js';
 
@@ -79,9 +79,9 @@ function marketView() {
   if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : 'Aucune vente ici'), !waiting() && h('p', { class: 'sub' }, 'Déplacez la carte, élargissez les filtres ou choisissez un autre type de bien.'), !waiting() && NUM_KEYS.some((k) => state.f[k] != null) && h('p', {}, h('button', { class: 'btn', onclick: () => $('freset').onclick() }, 'Effacer les filtres')));
   const out = [h('h2', {}, placeName()), h('p', { class: 'sub' }, `${kind.label} ${where()}`)];
   if (ok.length) {
-    const med = median(ok.map((s) => s.ppm2)), yoy = yearOnYear(ok);
+    const med = median(ok.map((s) => s.ppm2)), evo = !state.f.from && !state.f.to && evolution(ok);
     out.push(h('p', { class: 'hero' }, n0(med), h('small', {}, ' €/m²')),
-      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, yoy && !state.f.to ? `, ${pct(yoy.change)} sur les 12 derniers mois publiés.` : '.'),
+      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, evo?.net ? `, ${pct(evo.change)} en deux ans.` : '.'),
       h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))], ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
     if (state.f.type === 'terrain') out.push(h('p', { class: 'note' }, 'Terrains de toute nature, à bâtir comme agricoles : le prix au m² varie énormément de l’un à l’autre.'));
   } else out.push(h('p', { class: 'sub' }, `${plural(list.length, 'vente')}, sans prix au m² exploitable.`));
@@ -185,19 +185,19 @@ function communeView() {
     h('p', { class: 'note' }, 'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.'),
     h('details', {}, h('summary', {}, 'Comprendre ces chiffres'), h('ul', { class: 'defs' }, Object.values(THEMES).filter((t) => t.note).map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)))));
 }
-function setThemeKey(k) { state.theme = k; if (k !== 'prix') indicators(); paintNational(); render(); writeHash(); }
+function setThemeKey(k) { state.theme = k; paintNational(); render(); writeHash(); }
 function nationalView() {
   const m = natMetric(), label = KINDS[['logement', 'maison', 'appartement'][m]].label.toLowerCase(), th = themed() && THEMES[state.theme];
   const out = [h('h2', {}, 'Combien se vendent vraiment les biens, rue par rue'), h('p', { class: 'sub' }, 'Cherchez une adresse, ou zoomez jusqu’aux parcelles pour lire chaque vente publiée par l’administration fiscale.'),
     h('p', { class: 'actions' }, h('button', { class: 'btn main', onclick: () => { openSheet(false); locate.trigger(); } }, 'Voir autour de moi'), h('button', { class: 'btn', onclick: () => { state.tab = 'estimer'; drawTarget(); render(true); openSheet(true); } }, 'Estimer un bien'), h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat')), savedView()];
   if (stats) {
-    out.push(h('label', { class: 'theme' }, 'Colorer la carte selon', h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } }, Object.entries(THEMES).filter(([k]) => k === 'prix' || !indic || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
+    out.push(h('label', { class: 'theme' }, 'Colorer la carte selon', h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } }, Object.entries(THEMES).filter(([k]) => k === 'prix' || k === 'tend' || !indic || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
     if (th) out.push(h('p', { class: 'note' }, `${th.note} Source : ${th.src}.`));
     else if (!['logement', 'maison', 'appartement'].includes(state.f.type)) out.push(h('p', { class: 'flag' }, `À cette échelle, la carte montre les logements. Zoomez pour voir : ${KINDS[state.f.type].label.toLowerCase()}.`));
-    const rows = Object.keys(th ? indic.departments(state.theme) : stats.dep).map((c) => [c, areaValue('dep', c)]).filter(([c, v]) => v !== null && deps?.[c]).sort((a, b) => b[1] - a[1]);
-    out.push(h('h3', {}, th ? `${th.label} par département` : `Prix médian des ${label} par département`), h('table', {}, h('thead', {}, h('tr', {}, ['Département', th ? 'Moyenne' : '€/m²', ...(th ? [] : ['Ventes'])].map((x) => h('th', {}, x)))),
-      h('tbody', {}, rows.map(([c, v]) => h('tr', {}, h('td', {}, h('i', { class: 'swatch', style: `background:var(--${th ? 'b' : 'r'}${classOf(v, natScale.dep)})` }), h('button', { onclick: () => goDep(c) }, deps[c].name)), h('td', {}, th ? th.f(v) : n0(v)), th ? null : h('td', {}, n0(stats.dep[c][m + 3])))))),
-      h('p', { class: 'note' }, th ? 'Moyenne des communes, pondérée par leur population.' : `Ventes de ${stats.years[0]} à ${stats.years.at(-1)}.`));
+    const rows = Object.keys(family() === 'b' ? indic.departments(state.theme) : stats.dep).map((c) => [c, areaValue('dep', c)]).filter(([c, v]) => v !== null && deps?.[c]).sort((a, b) => b[1] - a[1]);
+    out.push(h('h3', {}, th ? `${th.label} par département` : `Prix médian des ${label} par département`), h('table', {}, h('thead', {}, h('tr', {}, ['Département', family() === 'e' ? 'Variation' : th ? 'Moyenne' : '€/m²', ...(th ? [] : ['Ventes'])].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rows.map(([c, v]) => h('tr', {}, h('td', {}, h('i', { class: 'swatch', style: `background:var(--${family()}${areaClass('dep', c, v)})` }), h('button', { onclick: () => goDep(c) }, deps[c].name)), h('td', {}, th ? th.f(v) : n0(v)), th ? null : h('td', {}, n0(stats.dep[c][m + 3])))))),
+      family() === 'e' ? null : h('p', { class: 'note' }, th ? 'Moyenne des communes, pondérée par leur population.' : `Ventes de ${stats.years[0]} à ${stats.years.at(-1)}.`));
   }
   out.push(h('h3', {}, 'Outre-mer'), h('p', { class: 'links' }, ['971', '972', '973', '974'].map((c) => h('button', { class: 'link', onclick: () => goDep(c) }, { 971: 'Guadeloupe', 972: 'Martinique', 973: 'Guyane', 974: 'La Réunion' }[c]))));
   return out;
@@ -226,9 +226,9 @@ function legend() {
   const el = $('legend'), local = isLocal(), b = local ? scale : natScale[map.getZoom() < 8 ? 'dep' : 'com'];
   el.hidden = !b;
   if (!b) return;
-  const th = !local && themed() && THEMES[state.theme], fam = th ? 'b' : 'r';
+  const th = !local && themed() && THEMES[state.theme], fam = local ? 'r' : family();
   const label = local ? KINDS[state.f.type].label : KINDS[['logement', 'maison', 'appartement'][natMetric()]].label;
   el.replaceChildren(h('div', {}, th ? th.legend : `${label}, €/m²${local ? '' : map.getZoom() < 8 ? ' par département' : ' par commune'}`),
-    h('div', { class: 'scale' }, [0, 1, 2, 3, 4].map((i) => h('i', { style: `background:var(--${fam}${i})` })), [0, ...b].map((x) => h('span', {}, x >= 100 ? n0(x) : String(x).replace('.', ',')))),
+    h('div', { class: 'scale' }, [0, 1, 2, 3, 4].map((i) => h('i', { style: `background:var(--${fam}${i})` })), fam === 'e' ? ['< −5 %', 'baisse', 'neutre', 'hausse', '> +5 %'].map((x) => h('b', {}, x)) : [0, ...b].map((x) => h('span', {}, x >= 100 ? n0(x) : String(x).replace('.', ',')))),
     local ? h('div', { class: 'grey' }, h('i', {}), 'Prix atypique ou vente groupée') : '');
 }

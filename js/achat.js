@@ -33,7 +33,7 @@ function writeHash() {
 const once = (fn) => { let p; return () => (p ??= fn().catch((e) => { p = null; throw e; })); };
 const json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`); return r.json(); };
 const list = once(async () => { const d = await json('communes.json'); d.by = new Map(d.communes.map((c) => [c[1], c])); return d; });
-const indicators = once(async () => { const [raw, stats, com] = await Promise.all(['communes', 'stats', 'stats-com'].map((f) => json(`../data/${f}.json`))); return new Indicators(raw, { ...stats, com }); });
+const indicators = once(async () => { const [raw, stats, com, evo] = await Promise.all(['communes', 'stats', 'stats-com', 'evolution'].map((f) => json(`../data/${f}.json`).catch((e) => { if (f !== 'evolution') throw e; }))); return new Indicators(raw, { ...stats, com, evo }); });
 const nice = (c) => c[0].replace(/ Arrondissement$/, ' arrondissement');
 const link = (d, c) => h('a', { href: `../${pagePath(c[1], c[0], d.deps[c[2]])}` }, nice(c));
 const failed = (retry) => h('p', { role: 'alert' }, 'Les données des communes ne répondent pas. ', h('button', { type: 'button', class: 'link', onclick: retry }, 'Réessayer'));

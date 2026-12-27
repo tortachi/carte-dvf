@@ -11,7 +11,7 @@ const THIS_YEAR = new Date().getFullYear();
 export let YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - 5 + i);
 export const communes = new Map(); // code → { name, sales, status }
 export let stats = null, all = [], filtered = [], scale = null, indic = null, deps = null;
-export const themed = () => state.theme !== 'prix' && indic?.has(state.theme);
+export const themed = () => (state.theme === 'tend' ? !!stats?.evo : state.theme !== 'prix' && indic?.has(state.theme));
 
 /* ---------- Données ---------- */
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -114,10 +114,16 @@ export const national = once(async () => {
   repaint();
 });
 export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; repaint(); });
+export const trends = once(async () => {
+  const [evo] = await Promise.all([getJson('data/evolution.json'), national()]);
+  if (stats && evo) stats.evo = evo;
+  else if (state.theme === 'tend') status('L’évolution des prix ne répond pas. Rechargez la page.');
+  repaint();
+});
 export let indicDone = false;
 export const indicators = once(async () => {
   // Le rendement locatif croise les loyers et les prix par commune : il faut les deux.
-  const [raw] = await Promise.all([getJson('data/communes.json'), towns()]);
+  const [raw] = await Promise.all([getJson('data/communes.json'), towns(), trends()]);
   if (raw) indic = new Indicators(raw, stats);
   indicDone = true;
   if (!raw && state.theme !== 'prix') status('Les indicateurs communaux ne répondent pas. Rechargez la page.');

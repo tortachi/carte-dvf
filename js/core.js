@@ -284,16 +284,30 @@ export function trend(sales) {
   return { unit: semester ? 'semestre' : 'trimestre', points };
 }
 
-/** Douze derniers mois disponibles contre les douze précédents. */
-export function yearOnYear(sales) {
-  if (!sales.length) return null;
-  const last = sales.reduce((m, s) => (s.date > m ? s.date : m), '');
-  const back = (n) => `${+last.slice(0, 4) - n}${last.slice(4)}`;
-  const a = sales.filter((s) => s.date > back(1)).map((s) => s.ppm2);
-  const b = sales.filter((s) => s.date > back(2) && s.date <= back(1)).map((s) => s.ppm2);
-  if (a.length < 10 || b.length < 10) return null;
-  return { change: median(a) / median(b) - 1, now: a.length, before: b.length };
+/**
+ * Prix des deux dernières années publiées comparés aux deux précédentes, à type de bien égal :
+ * chaque type est comparé à lui-même, puis pondéré par ses ventes. « net » dit si l'écart dépasse
+ * ce que le hasard des ventes explique (seuil de 95 %). Null si les ventes sont trop rares pour conclure.
+ */
+export const MAX_ERROR = 0.05;
+export function evolution(sales, end = lastMonth(sales)) {
+  if (!end) return null;
+  const back = (n) => `${+end.slice(0, 4) - n}${end.slice(4)}`, [mid, start] = [back(2), back(4)], kinds = {};
+  for (const s of sales) if (s.date > start && s.date <= end) (kinds[s.kind] ??= [[], []])[s.date > mid ? 0 : 1].push(Math.log(s.ppm2));
+  let weight = 0, sum = 0, error = 0, now = 0, before = 0;
+  for (const pair of Object.values(kinds)) {
+    if (pair.some((l) => l.length < 10)) continue;
+    const [a, b] = pair.map((l) => { l.sort((x, y) => x - y); return { n: l.length, med: quantile(l, 0.5), spread: (quantile(l, 0.75) - quantile(l, 0.25)) / 1.349 }; });
+    const w = a.n + b.n;
+    // Erreur type d'une médiane : 1,2533 fois celle d'une moyenne.
+    weight += w; sum += w * (a.med - b.med); error += w * w * 1.5708 * (a.spread ** 2 / a.n + b.spread ** 2 / b.n);
+    now += a.n; before += b.n;
+  }
+  const change = sum / weight, se = Math.sqrt(error) / weight;
+  return weight && se <= MAX_ERROR ? { change: Math.exp(change) - 1, net: Math.abs(change) > 1.96 * se, now, before } : null;
 }
+/** Fin du dernier mois de ventes, pour comparer des périodes entières (« 31 » suffit en ordre alphabétique). */
+export const lastMonth = (sales) => { const d = sales.reduce((m, s) => (s.date > m ? s.date : m), ''); return d && `${d.slice(0, 7)}-31`; };
 
 export function distance(lon1, lat1, lon2, lat2) {
   const r = Math.PI / 180, x = (lon2 - lon1) * r * Math.cos(((lat1 + lat2) / 2) * r), y = (lat2 - lat1) * r;
