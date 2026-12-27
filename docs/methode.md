@@ -15,6 +15,16 @@ Ces ventes restent visibles, en gris.
 
 Pour une vente sur plan, la source ne donne souvent ni le type ni la surface du bien : elle est rangée dans « Autres », sans prix au m². Les terrains réunissent toutes les natures, à bâtir comme agricoles.
 
+## Évolution des prix
+
+L'évolution compare les ventes des deux dernières années publiées à celles des deux années précédentes. Une comparaison sur un an serait trompeuse : même parmi les communes assez fournies, neuf variations sur dix y tiennent dans la marge du hasard.
+
+- **À type de bien égal** : les maisons sont comparées aux maisons, les appartements aux appartements, puis les écarts sont pondérés par les ventes.
+- **Neutre** : l'écart entre les deux médianes ne dépasse pas ce que le hasard explique (seuil de 95 %).
+- **Sans couleur** : moins de dix ventes par période, ou une marge trop grande (erreur type supérieure à 5 %). Environ 2 500 communes ont une évolution, où vivent 63 % des habitants.
+
+Le calcul ne corrige pas les autres différences entre les biens vendus : état, quartier, surface.
+
 ## Estimation
 
 L'estimation retient des ventes comparables proches, puis donne une médiane et une fourchette.

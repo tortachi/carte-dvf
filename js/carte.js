@@ -2,10 +2,10 @@
 import { breaks, classOf, KIND_LABEL, median, usable } from './core.js';
 import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
-import { THEMES } from './indicators.js';
+import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
 import { css, dark, EMPTY, isLocal, LOCAL_ZOOM, map, natMetric, ramp, state, writeHash } from './etat.js';
-import { filtered, indic, indicators, national, scale, stats, status, themed, towns } from './donnees.js';
+import { filtered, indic, indicators, national, scale, stats, status, themed, towns, trends } from './donnees.js';
 import { addRasters, closeLayers, liveAt, loadLive, shadePrices } from './couches.js';
 import { openSheet, render } from './panneau.js';
 import { runEstimate } from './estimation.js';
@@ -41,10 +41,11 @@ export function paintParcels() {
 
 let natDone = {};
 export function paintNational() {
-  if (!isLocal()) { national(); if (map.getZoom() > 6.5) towns(); if (state.theme !== 'prix') indicators(); }
+  if (!isLocal()) { national(); if (map.getZoom() > 6.5) towns(); if (state.theme === 'tend') trends(); else if (state.theme !== 'prix') indicators(); }
   if (!stats) return;
-  const m = natMetric(), enough = (v) => v && v[m] && v[m + 3] >= 5, theme = themed() && state.theme, colors = ramp(theme ? 'b' : 'r');
-  if (theme) natScale = { ...indic.scale(theme) };
+  const m = natMetric(), enough = (v) => v && v[m] && v[m + 3] >= 5, theme = themed() && state.theme, colors = ramp(family());
+  if (theme === 'tend') natScale = { dep: true, com: true };
+  else if (theme) natScale = { ...indic.scale(theme) };
   else if (natScale.stamp !== `${m}${!!stats.com}`) {
     natScale = { stamp: `${m}${!!stats.com}` };
     natScale.dep = breaks(Object.values(stats.dep).filter(enough).map((v) => v[m]));
@@ -52,27 +53,31 @@ export function paintNational() {
     natScale.com = stats.com && breaks(Object.values(stats.com).filter(enough).flatMap((v) => new Array(Math.ceil(v[m + 3] / 50)).fill(v[m])));
   }
   if (!map.getSource('dep')) return;
-  const deps = theme && indic.departments(theme);
+  const deps = theme && theme !== 'tend' && indic.departments(theme);
   const z = map.getZoom(), stamp = [state.theme, !!theme, m, !!stats.com].join();
   for (const [key, src, sourceLayers] of [['dep', 'dep', [undefined]], ['com', 'adm', ['commune', 'arrondissement_municipal']]]) {
     // Des milliers de communes : on ne les colorie qu'à l'échelle utile, et une fois par thème.
     if (natDone[key] === stamp || (key === 'dep' ? z > 8.5 : z < 7.5 || z > LOCAL_ZOOM + 0.2)) continue;
     natDone[key] = stamp;
-    const ids = new Set([...Object.keys(stats[key] || {}), ...(key === 'com' && indic ? Object.keys(indic.com) : key === 'dep' && deps ? Object.keys(deps) : [])]);
+    const ids = new Set([...Object.keys(stats[key] || {}), ...Object.keys((theme === 'tend' && stats.evo[key]) || {}), ...(key === 'com' && indic ? Object.keys(indic.com) : key === 'dep' && deps ? Object.keys(deps) : [])]);
     for (const id of ids) {
       const v = areaValue(key, id);
-      const color = v === null ? null : colors[classOf(v, natScale[key])];
+      const color = v === null ? null : colors[areaClass(key, id, v)];
       for (const sourceLayer of sourceLayers) map.setFeatureState({ source: src, sourceLayer, id }, { color });
     }
   }
 }
+/** Rampe de couleurs du thème : divergente pour l'évolution, carmin pour les prix, vert pour le reste. */
+export const family = () => (!themed() ? 'r' : state.theme === 'tend' ? 'e' : 'b');
+export const areaClass = (key, id, v) => (family() === 'e' ? trendClass(stats.evo[key][id]) : classOf(v, natScale[key]));
 /** Valeur affichée pour un département (« dep ») ou une commune (« com »), selon le thème. */
 export function areaValue(key, id) {
+  if (family() === 'e') return stats.evo[key][id]?.[0] ?? null;
   if (themed()) return key === 'dep' ? indic.departments(state.theme)[id] ?? null : indic.value(state.theme, id);
   const v = stats?.[key]?.[id], m = natMetric();
   return v && v[m] && v[m + 3] >= 5 ? v[m] : null;
 }
-const showValue = (v) => (themed() ? THEMES[state.theme].f(v) : `${eurm2(v)} (médiane)`);
+const showValue = (v, key, id) => (family() === 'e' ? (stats.evo[key][id][1] ? `${THEMES.tend.f(v)} sur deux ans` : 'Pas d’écart net sur deux ans') : themed() ? THEMES[state.theme].f(v) : `${eurm2(v)} (médiane)`);
 
 // Première étiquette placée après toutes les surfaces et lignes du fond.
 function aboveGround(layers) { return layers[layers.findLastIndex((l) => l.type === 'fill' || l.type === 'line') + 1]?.id; }
@@ -170,8 +175,8 @@ export function onMove(e) {
     const f = areaAt(e.point);
     map.getCanvas().style.cursor = f ? 'pointer' : '';
     if (!f) return untip();
-    const key = map.getZoom() < 8 ? 'dep' : 'com', id = f.properties.code_insee, v = areaValue(key, id), n = !themed() && v !== null && stats[key][id][natMetric() + 3];
-    tip(x, y, f.properties.nom_officiel, v !== null ? `${showValue(v)}${themed() && key === 'dep' ? ' en moyenne' : ''}` : stats ? 'Donnée non publiée' : '', n ? plural(n, 'vente') : '');
+    const key = map.getZoom() < 8 ? 'dep' : 'com', id = f.properties.code_insee, v = areaValue(key, id), trend = family() === 'e', n = v !== null && (trend ? stats.evo[key][id][2] : !themed() && stats[key][id][natMetric() + 3]);
+    tip(x, y, f.properties.nom_officiel, v !== null ? `${showValue(v, key, id)}${themed() && !trend && key === 'dep' ? ' en moyenne' : ''}` : stats ? (trend ? 'Trop peu de ventes pour conclure' : 'Donnée non publiée') : '', n ? plural(n, 'vente') : '');
   }
 }
 export function onClick(e) {

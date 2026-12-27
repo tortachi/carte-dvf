@@ -6,6 +6,7 @@ const d1 = (x) => x.toFixed(1).replace('.', ',').replace(/,0$/, '');
 const pc = (x) => `${d1(x)} %`;
 export const THEMES = {
   prix: { label: 'Prix de vente au m²' },
+  tend: { label: 'Évolution des prix sur deux ans', legend: 'Prix sur deux ans', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, solo: true, note: 'Prix au m² des deux dernières années publiées, comparés à ceux des deux années précédentes, à type de bien égal. Neutre : l’écart est trop faible pour écarter le hasard. Sans couleur : trop peu de ventes pour conclure.', src: 'calcul d’après DVF' },
   rendement: { label: 'Rendement locatif brut', legend: 'Rendement brut, %', f: pc, note: 'Loyer annuel des appartements (charges comprises) rapporté au prix de vente médian, avant charges, travaux, impôts et vacance. Souvent élevé là où les logements vendus sont anciens.', src: 'Ministère du Logement et DVF' },
   loyA: { label: 'Loyer des appartements', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
   loyM: { label: 'Loyer des maisons', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
@@ -23,7 +24,10 @@ export const THEMES = {
   dette: { label: 'Dette de la commune', legend: 'Dette, € par habitant', f: (x) => `${n0(x)} €/hab.`, note: 'Encours de dette de la commune par habitant, budgets annexes compris.', src: 'Observatoire des finances locales (OFGL)' },
   dens: { label: 'Densité de population', legend: 'Habitants par km²', f: (x) => `${n0(x)} hab./km²`, note: 'Population municipale rapportée à la surface.', src: 'INSEE' },
 };
-const PROFILE = ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'fibre', 'vac', 'pass'];
+/** Classe de couleur d'une évolution [variation en %, nette ou non, ventes] : 0 et 1 baissent, 2 est neutre, 3 et 4 montent. */
+export const trendClass = ([v, net]) => (!net ? 2 : v <= -5 ? 0 : v < 0 ? 1 : v < 5 ? 3 : 4);
+export const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
+const PROFILE = ['tend', 'pop', 'evol', 'dens', 'rev', 'pauv', 'chom', 'prop', 'sec', 'loyA', 'loyM', 'rendement', 'tfb', 'teom', 'surtaxe', 'dette', 'camb', 'med', 'fibre', 'vac', 'pass'];
 const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
@@ -40,13 +44,14 @@ export class Indicators {
     this.dep = {}; this.scales = {}; this.fr = {};
   }
   value(key, code) {
+    if (key === 'tend') return this.stats?.evo?.com[code] ?? null;
     if (key === 'rendement') {
       const s = this.stats?.com[code], l = this.value('loyA', code);
       return l && s && s[5] >= 30 ? (l * 12 * 100) / s[2] : null;
     }
     return this.com[code]?.[this.ix[key]] ?? null;
   }
-  has(key) { return key === 'rendement' ? 'loyA' in this.ix : key in this.ix; }
+  has(key) { return key === 'tend' ? !!this.stats?.evo : key === 'rendement' ? 'loyA' in this.ix : key in this.ix; }
   #weighted(key) {
     const out = [];
     for (const code of Object.keys(this.com)) { const v = this.value(key, code); if (v !== null) out.push([v, this.value('pop', code) || 1, code]); }
@@ -76,7 +81,7 @@ export class Indicators {
   profile(code) {
     const rows = PROFILE.filter((k) => this.has(k)).map((k) => {
       const t = THEMES[k] || EXTRA[k], v = this.value(k, code);
-      return v === null ? null : { label: t.label, value: t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
+      return v === null ? null : { label: t.label, value: k === 'tend' ? trendText(v) : t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
     }).filter(Boolean);
     const abc = this.value('abc', code);
     return { rows, abc: abc && (ABC[abc] || abc), radon: this.value('radon', code) };
