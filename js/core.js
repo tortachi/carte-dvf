@@ -16,8 +16,8 @@ export const KIND_LABEL = {
 const BOUNDS = { maison: [100, 50000], appartement: [100, 50000], local: [20, 50000], terrain: [0.1, 10000] };
 
 /** Découpe une ligne CSV en respectant les guillemets. */
-export function splitCsv(line) {
-  if (!line.includes('"')) return line.split(',');
+export function splitCsv(line, sep = ',') {
+  if (!line.includes('"')) return line.split(sep);
   const out = [];
   let cur = '', quoted = false;
   for (let i = 0; i < line.length; i++) {
@@ -27,7 +27,7 @@ export function splitCsv(line) {
       else if (c === '"') quoted = false;
       else cur += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') { out.push(cur); cur = ''; }
+    else if (c === sep) { out.push(cur); cur = ''; }
     else cur += c;
   }
   out.push(cur);

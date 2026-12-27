@@ -2,15 +2,11 @@
 //   data/copro/{x}_{y}.json    carreaux de 0,05° : [[longitude, latitude, adresse, logements, lots, période, année du règlement, syndic, [parcelles]], …]
 //   data/mobile/{x}_{y}.json   carreaux de 0,2° : [[opérateur, longitude, latitude, 4 ou 5], …]
 // Usage : node scripts/build-immeubles.mjs [copro|mobile]
-import { createReadStream } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { splitCsv, tileOf } from '../js/core.js';
 import { parcelRef } from '../js/immeuble.js';
-import { download, LIMIT, page, saveTiles, tilesOnline, within } from './editions.mjs';
+import { add, download, harvest, page, rows } from './editions.mjs';
 
 const RNIC = 'https://www.data.gouv.fr/api/1/datasets/r/3ea8e2c3-0038-464a-b17e-cd5c91f65ce2'; // mise à jour quotidienne
 const SITES = 'https://data.arcep.fr/mobile/sites/last/';
@@ -28,16 +24,6 @@ export function coownership(r) {
   const manager = r.type_syndic === 'professionnel' ? (person(r.raison_sociale_representant_legal) ? 'professionnel' : r.raison_sociale_representant_legal.trim().slice(0, 60) || 'professionnel') : r.type_syndic ? 'bénévole' : '';
   return [+lon.toFixed(5), +lat.toFixed(5), (r.numero_voie_adresse || r.adresse_reference || '').slice(0, 80), homes, parseInt(r.nombre_total_lots, 10) || 0, period(r.periode_construction), parseInt(r.date_reglement_copropriete, 10) || 0, manager, refs];
 }
-const add = (tiles, key, row) => { const l = tiles.get(key); if (l) l.push(row); else tiles.set(key, [row]); };
-async function rows(file, cells, need, each) {
-  let h = null;
-  for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
-    const c = cells(line.replace(/^\uFEFF/, ''));
-    if (!h) { h = c; for (const k of need) if (!h.includes(k)) throw new Error(`colonne ${k} absente`); continue; }
-    if (c.length === h.length) each(Object.fromEntries(h.map((k, i) => [k, c[i]])));
-  }
-}
-
 const SOURCES = {
   async copro(dir) {
     const file = process.env.RNIC_CSV || join(dir, 'rnic.csv'), tiles = new Map(), clients = new Map(); let n = 0;
@@ -66,12 +52,4 @@ const SOURCES = {
   },
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dir = await mkdtemp(join(tmpdir(), 'imm-'));
-  try {
-    for (const k of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SOURCES)) {
-      try { const tiles = await within(LIMIT / 2, () => SOURCES[k](dir)); await saveTiles(out(k), tiles); console.log(`${k} : ${tiles.size} carreaux, ${[...tiles.values()].reduce((a, l) => a + l.length, 0)} lignes`); }
-      catch (e) { console.warn(`::warning::Source « ${k} » indisponible : ${e.message}`); await tilesOnline(k, out(k)); }
-    }
-  } finally { await rm(dir, { recursive: true, force: true }); }
-}
+if (process.argv[1] === fileURLToPath(import.meta.url)) await harvest(SOURCES, process.argv.slice(2), out);

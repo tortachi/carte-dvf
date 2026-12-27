@@ -94,6 +94,7 @@ function addLayers() {
   map.addSource('sales', { type: 'geojson', data: EMPTY });
   map.addSource('zone', { type: 'geojson', data: EMPTY });
   map.addSource('target', { type: 'geojson', data: EMPTY });
+  map.addSource('trajet', { type: 'geojson', data: trip || EMPTY });
 
   map.addLayer({ id: 'ortho', type: 'raster', source: 'ortho', layout: { visibility: state.sat ? 'visible' : 'none' } }, firstLabel);
   map.addLayer({ id: 'dep-fill', type: 'fill', source: 'dep', maxzoom: 8, paint: { 'fill-color': stateColor } }, firstLabel);
@@ -111,12 +112,15 @@ function addLayers() {
     'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 15, 1.2],
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, ['min', 7, ['+', 1.8, ['*', 0.5, ['ln', ['get', 'n']]]]], 15, ['min', 16, ['+', 4.5, ['*', 2, ['ln', ['get', 'n']]]]], 18, ['min', 24, ['+', 8, ['*', 3, ['ln', ['get', 'n']]]]]],
     'circle-opacity': state.layers.has('dpe') ? 0.3 : 0.92 } });
+  map.addLayer({ id: 'trajet-fill', type: 'fill', source: 'trajet', paint: { 'fill-color': focus, 'fill-opacity': 0.1 } }, 'sales');
+  map.addLayer({ id: 'trajet-line', type: 'line', source: 'trajet', paint: { 'line-color': focus, 'line-width': 2.5, 'line-dasharray': [2, 1.5] } }, 'sales');
   map.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': focus, 'fill-opacity': 0.08 } });
   map.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': focus, 'line-width': 2.5 } });
   map.addLayer({ id: 'zone-pt', type: 'circle', source: 'zone', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': paper, 'circle-stroke-color': focus, 'circle-stroke-width': 2.5, 'circle-radius': 5 } });
   for (const l of LAYERS.filter((x) => x.live)) {
     const vis = state.layers.has(l.id) ? 'visible' : 'none';
     map.addSource('live-' + l.id, { type: 'geojson', data: EMPTY });
+    if (l.line) { map.addLayer({ id: 'live-' + l.id, type: 'line', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis, 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['to-color', ['get', 'color']], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 4] } }, 'sales'); continue; }
     map.addLayer({ id: 'live-' + l.id, type: 'circle', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis }, paint: { 'circle-color': ['to-color', ['get', 'color']], 'circle-radius': 9.5, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
     map.addLayer({ id: `live-${l.id}-txt`, type: 'symbol', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis, 'text-field': ['get', 'text'], 'text-font': ['Source Sans Pro Bold'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['to-color', ['get', 'ink']] } });
   }
@@ -125,6 +129,15 @@ function addLayers() {
   drawZone(); drawTarget(); drawSales(); paintNational(); shadePrices(); loadLive();
 }
 
+let trip = null; // zone accessible en 15 minutes, demandée dans la fiche d'une parcelle
+document.addEventListener('trajet', ({ detail }) => {
+  trip = detail && { type: 'Feature', geometry: detail, properties: {} };
+  map.getSource('trajet')?.setData(trip || EMPTY);
+  if (!trip) return;
+  const xy = detail.coordinates.flat(Infinity), x = xy.filter((_, i) => i % 2 === 0), y = xy.filter((_, i) => i % 2);
+  openSheet(false);
+  map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 40, maxZoom: 15 });
+});
 export function drawTarget() {
   const p = state.tab === 'estimer' && state.est.point;
   map.getSource('target')?.setData(p ? { type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: {} } : EMPTY);
@@ -209,6 +222,7 @@ export function selectParcel(id, info, at, fromHistory) {
   if (opening) { state.scroll = $('panel').scrollTop; state.origin = null; }
   // Fermer la fiche revient à l'étape précédente, pour ne pas empiler l'historique.
   if (closing && !fromHistory && history.state?.fiche) { state.back = true; history.back(); }
+  if (id !== state.parcel && trip) document.dispatchEvent(new CustomEvent('trajet', { detail: null })); // la zone de 15 minutes appartient à une parcelle
   state.parcel = id; state.parcelInfo = info || null; state.parcelAt = at || null;
   if (map.getLayer('pci-sel')) map.setFilter('pci-sel', ['==', ['get', 'idu'], id || '']);
   if (id) openSheet(true);

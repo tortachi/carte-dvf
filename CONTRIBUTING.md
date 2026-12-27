@@ -11,6 +11,7 @@ npm run data -- 33          # ventes d'un département (sans argument : toute la
 npm run data:communes       # indicateurs par commune, environ 200 Mo à télécharger
 npm run data:equipements    # commerces et services, environ 140 Mo à télécharger
 npm run data:immeubles      # copropriétés et antennes mobiles, environ 440 Mo à télécharger
+npm run data:autour         # accidents, pistes cyclables, friches, services, environ 480 Mo à télécharger
 npm start                   # http://localhost:8000
 npm test
 npm run essai               # ouvre chaque écran dans Chrome, après npm run pages
@@ -31,6 +32,7 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/context.js` | Couches publiques et environnement d'une parcelle |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |
+| `js/autour.js` | Règles testées : accidents, pistes, pente, zones à faibles émissions, cultures |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |

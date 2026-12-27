@@ -2,13 +2,14 @@
 import { distance, inPolygon, tilesIn } from './core.js';
 import { EQUIP } from './equip.js';
 import { antennas, building, coownerships, keyword, sectorOf } from './immeuble.js';
+import { around, crashes, crops, GRAVITY, LANES, LIEUX, lowEmission, slope, slopeText, surface, toLine } from './autour.js';
 import { h, n0, eur, m2, plural, day } from './ui.js';
 
 const GEO = 'https://data.geopf.fr';
 const ADEME = 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines';
 const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets';
 const wms = (l) => `${GEO}/wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${l}&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=true`;
-const wmts = (l, style = 'normal', set = 'PM_6_16') => `${GEO}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${l}&STYLE=${style}&TILEMATRIXSET=${set}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png`;
+const wmts = (l, style = 'normal', set = 'PM_6_16', format = 'png') => `${GEO}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${l}&STYLE=${style}&TILEMATRIXSET=${set}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/${format}`;
 const insee = (l) => ({ solid: true, tiles: wmts(`INSEE.FILOSOFI.${l}.SECRET`, 'INSEE'), min: 10, max: 16, opacity: 0.6, image: `${GEO}/annexes/ressources/legendes/INSEE.FILOSOFI.${l}-tot-legend-2017.png` });
 
 export const DPE = { A: '#009c6d', B: '#52b153', C: '#78bd76', D: '#f4e70f', E: '#f0b50f', F: '#eb8235', G: '#d7221f' };
@@ -41,7 +42,12 @@ export const LAYERS = [
   { id: 'sante', group: 'Vie quotidienne', label: 'Hôpitaux et maisons de retraite', live: true, min: 12.5, key: [[PLACES.sante.color, 'Établissement de santé']] },
   { id: 'sport', group: 'Vie quotidienne', label: 'Équipements sportifs', live: true, min: 13, key: [[PLACES.sport.color, 'Stade, piscine, gymnase']] },
   { id: 'culture', group: 'Vie quotidienne', label: 'Lieux culturels', live: true, min: 13, key: [[PLACES.culture.color, 'Musée, salle, bibliothèque']] },
-  { id: 'irve', group: 'Vie quotidienne', label: 'Bornes de recharge', live: true, min: 13, key: [['#1d5fd1', 'Moins de 50 kW'], ['#0d2f73', '50 kW et plus']] },
+  { id: 'services', group: 'Vie quotidienne', label: 'France services et déchèteries', live: true, min: 10, key: [[LIEUX.fs.color, 'France services'], [LIEUX.dechet.color, 'Déchèterie']] },
+  { id: 'velo', group: 'Se déplacer', label: 'Pistes cyclables', live: true, line: true, min: 12, key: [['#0b7a5c', 'Séparée des voitures'], ['#e07b00', 'Bande ou couloir de bus']] },
+  { id: 'parkings', group: 'Se déplacer', label: 'Parkings', live: true, min: 14, key: [['#1d5fd1', 'Parking']], hint: 'Repérés sur les photos aériennes : certains sont privés.' },
+  { id: 'accidents', group: 'Se déplacer', label: 'Accidents de la route', live: true, min: 13, key: [['#e0a100', 'Blessé léger'], ['#d2561e', 'Blessé hospitalisé'], ['#8b0014', 'Mortel']], hint: 'Accidents avec blessé des cinq dernières années publiées.' },
+  { id: 'zfe', group: 'Se déplacer', label: 'Zones à faibles émissions', geo: 'data/zfe.json', color: '#0b7a5c', min: 7, key: [['#0b7a5c', 'Accès limité selon la vignette Crit’Air']], hint: 'Zones en vigueur ou prévues, déclarées par les villes. Le Grand Paris n’y figure pas. Vérifiez les règles auprès de votre ville.' },
+  { id: 'irve', group: 'Se déplacer', label: 'Bornes de recharge', live: true, min: 13, key: [['#1d5fd1', 'Moins de 50 kW'], ['#0d2f73', '50 kW et plus']] },
   { id: 'qpv', group: 'Quartier', label: 'Quartiers prioritaires 2024', geo: 'data/qpv.json', color: '#b3261e', min: 8, key: [['#b3261e', 'Politique de la ville']] },
   { id: 'vie', group: 'Quartier', label: 'Niveau de vie', ...insee('NIVEAU.DE.VIE') },
   { id: 'proprio', group: 'Quartier', label: 'Part de propriétaires', ...insee('PART.MENAGES.PROPRIETAIRES') },
@@ -51,6 +57,15 @@ export const LAYERS = [
   { id: 'trafic', group: 'Risques et nature', label: 'Trafic des grandes routes', tiles: wmts('IMPACTS-CLIMAT-Trafic-oyen-Journalier-Annuel', 'normal', 'PM_4_15'), min: 7, max: 15, opacity: 0.8, image: `${GEO}/annexes/meteo-france/legend/legende-tmja.png`, hint: 'Routes nationales et autoroutes de l’État.' },
   { id: 'feu', group: 'Risques et nature', label: 'Débroussaillement obligatoire', tiles: wmts('IGNF_DEBROUSSAILLEMENT-ZONES-OLD', 'normal', 'PM_6_18'), min: 11, max: 18, opacity: 0.5, key: [['#a55eb4', 'Zone à débroussailler']] },
   { id: 'sismique', group: 'Risques et nature', label: 'Zones sismiques', solid: true, tiles: wmts('COMMUNES.SISMICITE'), min: 6, max: 16, opacity: 0.6, key: [['#e8e3d3', 'Très faible'], ['#fce79e', 'Faible'], ['#fdbf81', 'Modérée'], ['#ef827f', 'Moyenne']] },
+  { id: 'pente', group: 'Risques et nature', label: 'Pentes de plus de 10 %', tiles: wmts('GEOGRAPHICALGRIDSYSTEMS.SLOPES.PAC', 'GEOGRAPHICALGRIDSYSTEMS.SLOPES.PAC', 'PM_0_15'), min: 11, max: 15, opacity: 0.45, key: [['#dc0014', 'Plus de 10 %']] },
+  { id: 'friches', group: 'Terres et constructions', label: 'Friches', live: true, min: 12, key: [[LIEUX.friche.color, 'Friche recensée']] },
+  { id: 'artif', group: 'Terres et constructions', label: 'Sols artificialisés', solid: true, tiles: wmts('OCSGE.ARTIF.2021-2023'), min: 12, max: 16, opacity: 0.55, key: [['#ff9696', 'Bâti, route, chantier…'], ['#a6ff80', 'Sol naturel ou agricole']], hint: 'Situation entre 2021 et 2023, selon le département.' },
+  { id: 'bati', group: 'Terres et constructions', label: 'Zones bâties, 2016 à 2020', solid: true, tiles: wmts('OCSGE.CONSTRUCTION.2017-2020'), min: 12, max: 16, opacity: 0.7, key: [['#ead07e', 'Zone bâtie']], hint: 'Pour comparer avec aujourd’hui.' },
+  { id: 'cultures', group: 'Terres et constructions', label: 'Champs et cultures', solid: true, tiles: wmts('LANDUSE.AGRICULTURE.LATEST'), min: 11, max: 16, opacity: 0.65, image: `${GEO}/annexes/ressources/legendes/LANDUSE-AGRICULTURE-legend.png` },
+  { id: 'bio', group: 'Terres et constructions', label: 'Parcelles bio', tiles: wmts('IGNF_RPG_PARCELLES-BIO_2025'), min: 11, max: 16, opacity: 0.75, key: [['#dd00dd', 'Vigne'], ['#b7ff66', 'Prairie'], ['#ffff99', 'Céréales']], hint: 'Couleurs des cultures : voir « Champs et cultures ».' },
+  { id: 'aoc', group: 'Terres et constructions', label: 'Vignobles d’appellation', tiles: wms('INAO-AOC_SYMBO_BDD_FXX_WM_WMS'), size: 512, min: 11, max: 19, opacity: 0.35, key: [['#ec7bec', 'Parcelle classée']] },
+  { id: 'carte1950', group: 'Cartes anciennes', label: 'Carte de 1950', solid: true, tiles: wmts('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', 'SCAN50_1950', 'PM_3_15', 'jpeg'), min: 8, max: 15, opacity: 1, key: [['#c9e3b4', 'Fond IGN des années 1950']] },
+  { id: 'etatmajor', group: 'Cartes anciennes', label: 'Carte d’état-major (1820-1866)', solid: true, tiles: wmts('GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR40', 'normal', 'PM_6_15', 'jpeg'), min: 8, max: 15, opacity: 1, key: [['#d8c99a', 'Relevés du XIXᵉ siècle']] },
   { id: 'natura', group: 'Risques et nature', label: 'Natura 2000 (habitats)', tiles: wmts('Patrinat_SIC'), min: 7, max: 16, opacity: 0.45, key: [['#d2b01c', 'Site Natura 2000']] },
   { id: 'znieff', group: 'Risques et nature', label: 'Milieux naturels remarquables', tiles: wmts('Patrinat_ZNIEFF1'), min: 7, max: 16, opacity: 0.45, key: [['#00800f', 'ZNIEFF de type 1']] },
   { id: 'forets', group: 'Risques et nature', label: 'Forêts publiques', tiles: wmts('FORETS.PUBLIQUES', 'FORETS%20PUBLIQUES%20ONF', 'PM_3_16'), min: 7, max: 16, opacity: 0.6, image: `${GEO}/annexes/ressources/legendes/onf_forets_publiques.png` },
@@ -89,6 +104,10 @@ export async function livePoints(id, [w, s, e, n], signal) {
     for (const [op, lon, lat, gen] of await tileLists('mobile', tilesIn([w, s, e, n])).then((l) => l.flat())) if (within([lon, lat])) { const k = `${lon.toFixed(4)},${lat.toFixed(4)}`, o = spots.get(k) ?? spots.set(k, { at: [lon, lat], ops: new Map() }).get(k); o.ops.set(op, Math.max(gen, o.ops.get(op) || 0)); }
     return [...spots.values()].map((o) => { const g = Math.max(...o.ops.values()); return point(o.at, { text: String(g), color: g === 5 ? '#4a2f8f' : '#8a7fb0', ink: '#fff', title: 'Antenne mobile', line1: [...o.ops].map(([op, x]) => `${op} ${x}G`).join(', '), line2: '' }); });
   }
+  if (id === 'velo') return (await lanes([w, s, e, n])).map(([k, ...xy]) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: pairs(xy) }, properties: { color: k === 1 ? '#0b7a5c' : '#e07b00', title: LANES[k], line1: '', line2: '' } }));
+  if (id === 'accidents') return (await tileLists('accidents', tilesIn([w, s, e, n]))).flat().filter(within).map(([lon, lat, y, g]) => point([lon, lat], { text: '!', color: ['#e0a100', '#d2561e', '#8b0014'][g], ink: g ? '#fff' : '#1b2340', title: GRAVITY[g], line1: String(y), line2: '' }));
+  if (id === 'services' || id === 'friches') return (await tileLists('lieux', tilesIn([w, s, e, n]))).flat().filter((x) => (x[0] === 'friche') === (id === 'friches') && within(x.slice(1))).map(([k, lon, lat, name, more]) => point([lon, lat], { text: LIEUX[k].text, color: LIEUX[k].color, ink: '#fff', title: name || LIEUX[k].label, line1: more || LIEUX[k].label, line2: '' }));
+  if (id === 'parkings') return (await wfsBox('BDTOPO_V3:equipement_de_transport', [w, s, e, n], "nature='Parking' AND etat_de_l_objet='En service'", 'geometrie', signal)).map((x) => point(centre(x.geometry), { text: 'P', color: '#1d5fd1', ink: '#fff', title: x.properties.toponyme || 'Parking', line1: '', line2: '' }));
   if (id === 'commerces') {
     return (await equipment(tilesIn([w, s, e, n]))).filter((x) => x[1] >= w && x[1] <= e && x[2] >= s && x[2] <= n)
       .map(([k, lon, lat, name]) => point([lon, lat], { text: EQUIP[k].text, color: EQUIP[k].color, ink: '#fff', title: name || EQUIP[k].label, line1: name ? EQUIP[k].label : '', line2: '' }));
@@ -126,6 +145,9 @@ function tileLists(folder, tiles) {
 }
 // Carreaux de 0,05° pour les copropriétés, trop nombreuses dans les grandes villes.
 const coproTiles = async (box) => (await tileLists('copro', tilesIn(box.map((x) => x * 4)))).flat();
+const pairs = (l) => { const out = []; for (let i = 0; i < l.length; i += 2) out.push([l[i], l[i + 1]]); return out; };
+/** Aménagements cyclables ; un tronçon est rangé dans le carreau de 0,1° où il commence. */
+const lanes = async (box) => (await tileLists('velo', tilesIn(box.map((x) => x * 2)))).flat();
 const coproText = (c) => [plural(c[3], 'logement'), c[4] > c[3] && `${n0(c[4])} lots en tout`, c[5] && `construite ${/^\d/.test(c[5]) ? 'de ' : ''}${c[5]}`, c[6] && `règlement de ${c[6]}`].filter(Boolean).join(', ');
 const managerText = (c) => (/^(bénévole|professionnel)$/.test(c[7]) ? `Syndic ${c[7]}` : c[7] ? `Syndic : ${c[7]}` : 'Syndic non déclaré');
 const equipment = async (tiles) => (await tileLists('equip', tiles)).flat();
@@ -217,12 +239,57 @@ const area = async (at) => {
     h('p', { class: 'note' }, `Carreau de 200 m, environ ${plural(Math.round(c.ind), 'habitant')}.${+c.i_car_est ? ' Trop peu peuplé : valeurs estimées par l’INSEE.' : ''}`)];
 };
 
-const far = (d) => (d < 1000 ? `${n0(Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+/** Dessine sur la carte la zone accessible en 15 minutes, ou l'efface. */
+function reach(at) {
+  const out = h('p', { class: 'sub', role: 'status' }), modes = [['pedestrian', 'À pied'], ['car', 'En voiture']]; let on = null, run = 0;
+  document.addEventListener('trajet', ({ detail }) => { if (!detail && on) { on = null; run++; out.textContent = ''; buttons.forEach((b) => b.setAttribute('aria-pressed', 'false')); } });
+  const buttons = modes.map(([mode, label]) => h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', onclick: async () => {
+    const mine = ++run; on = on === mode ? null : mode; buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(modes[i][0] === on)));
+    if (!on) { out.textContent = ''; document.dispatchEvent(new CustomEvent('trajet', { detail: null })); return; }
+    out.textContent = 'Calcul en cours…';
+    try {
+      const { geometry } = await json(`${GEO}/navigation/isochrone?resource=bdtopo-valhalla&point=${at.join()}&costType=time&costValue=15&timeUnit=minute&profile=${mode}&crs=EPSG:4326&geometryFormat=geojson`);
+      if (mine !== run) return;
+      const km = surface(geometry); out.textContent = `Zone dessinée sur la carte : ${km < 10 ? km.toFixed(1).replace('.', ',') : n0(km)} km².`;
+      document.dispatchEvent(new CustomEvent('trajet', { detail: geometry }));
+    } catch (e) { if (mine === run) { console.warn('trajet', e); on = null; buttons.forEach((b) => b.setAttribute('aria-pressed', 'false')); out.textContent = 'Le calcul d’itinéraire de l’IGN ne répond pas.'; } }
+  } }, label));
+  return [h('p', {}, h('b', {}, 'Où aller en 15 minutes ?')), h('div', { class: 'actions' }, buttons), out];
+}
+let zfe = null;
+const zfeList = () => (zfe ??= json('data/zfe.json').then((d) => d.features).catch((e) => { zfe = null; throw e; }));
+const CRITAIR = (v) => (v > 5 ? 'les voitures sans vignette Crit’Air n’y sont pas admises' : v ? `les voitures Crit’Air ${v} et plus anciennes n’y sont pas admises` : 'aucune règle déclarée pour les voitures');
+const moving = async (at, id) => {
+  const [x, y] = at, box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d], ko = () => null;
+  const [hits, paths, zones] = await Promise.all([tileLists('accidents', tilesIn(box(0.002))).then((l) => l.flat()).catch(ko), lanes(box(0.05)).catch(ko), zfeList().catch(ko)]);
+  const today = new Date().toISOString().slice(0, 10), years = hits?.length ? [Math.min(...hits.map((r) => r[2])), Math.max(...hits.map((r) => r[2]))] : null, n = hits && crashes(hits, at), all = n && n[0] + n[1] + n[2];
+  const near = paths && [1, 2].map((k) => Math.min(...paths.filter((p) => p[0] === k).map((p) => toLine(at, p.slice(1))), Infinity)), rule = zones && lowEmission(zones, at, today);
+  return [...reach(at),
+    all === null ? h('p', {}, 'Les accidents ne sont pas disponibles.') : h('p', {}, h('b', {}, all ? `${plural(all, 'accident')} avec blessé à moins de 200 m` : 'Aucun accident avec blessé à moins de 200 m'), years ? `, de ${years[0]} à ${years[1]}` : '', all && (n[1] || n[2]) ? `, dont ${[n[1] && `${n0(n[1])} avec un blessé hospitalisé`, n[2] && `${n0(n[2])} ${n[2] > 1 ? 'mortels' : 'mortel'}`].filter(Boolean).join(' et ')}` : '', '.'),
+    near && h('p', {}, id.startsWith('97') ? 'Les pistes cyclables ne sont recensées qu’en métropole.' : near[0] < 3000 ? `Piste cyclable ou voie verte la plus proche : ${far(near[0])}.` : 'Aucune piste cyclable à moins de 3 km.', near[1] < near[0] && near[1] < 3000 ? ` Bande cyclable ou couloir de bus : ${far(near[1])}.` : ''),
+    rule?.length > 0 && h('p', {}, h('b', {}, 'Zone à faibles émissions. '), `${CRITAIR(Math.min(...rule.map((f) => f.properties.vp || 9)) % 9).replace(/^l/, 'L').replace(/^a/, 'A')}. Règle déclarée par la ville, avec parfois des dérogations. À vérifier auprès d’elle.`),
+    rule && !rule.length && /^(75|92|93|94)/.test(id) && h('p', {}, 'La zone à faibles émissions du Grand Paris n’est pas dans la base nationale : renseignez-vous auprès de votre mairie.')].filter(Boolean);
+};
+
+const land = async (at) => {
+  const [x, y] = at, box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d], ko = () => null;
+  const [fields, wine, sites] = await Promise.all([wfsBox('RPG.LATEST:parcelles_graphiques', box(0.0014), '', 'geom', undefined, 'geom,code_group,surf_parc').catch(ko), wfs('AOC-VITICOLES:aire_parcellaire', 'geom', at).catch(ko), tileLists('lieux', tilesIn(box(0.01))).then((l) => l.flat()).catch(ko)]);
+  const list = fields && crops(fields.map((f) => f.properties)), wasted = sites?.filter((s) => s[0] === 'friche').map((s) => [...s, distance(...at, s[1], s[2])]).filter((s) => s[5] <= 1000).sort((a, b) => a[5] - b[5]);
+  if (!list && !wasted) throw new Error('aucune réponse');
+  const names = [...new Set((wine || []).map((p) => p.denom).filter(Boolean))];
+  return [list && h('p', {}, list.length ? h('b', {}, `Cultures à moins de 150 m environ : ${list.join(', ')}.`) : 'Aucun champ déclaré à moins de 150 m environ.', list.length ? ' Des traitements peuvent y être pratiqués.' : ''),
+    names.length > 0 && h('p', {}, h('b', {}, 'Terrain classé en vignoble d’appellation : '), `${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''}.`),
+    wasted && (wasted.length ? h('div', {}, h('p', {}, `${plural(wasted.length, 'friche')} à moins de 1 km, où un projet peut voir le jour :`), h('ul', { class: 'mini' }, wasted.slice(0, 4).map((s) => h('li', {}, h('i', { class: 'letter', style: `background:${LIEUX.friche.color};color:#fff` }, 'F'), h('span', {}, s[3], h('small', {}, `${far(s[5])}, ${s[4]}`)))))) : h('p', {}, 'Aucune friche recensée à moins de 1 km.')),
+    h('p', { class: 'note' }, 'L’inventaire des friches est complété par les collectivités : il n’est pas complet partout.')].filter(Boolean);
+};
+
+const far = (d) => (d < 1000 ? `${n0(Math.round(d / 10) * 10)}\u00a0m` : `${(d / 1000).toFixed(1).replace('.', ',')}\u00a0km`);
 const nearby = async (at) => {
   const list = await equipment(tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09]));
+  const more = (await tileLists('lieux', tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09])).catch(() => [])).flat().filter((x) => x[0] !== 'friche');
   const best = {};
-  for (const [k, lon, lat, name] of list) { const d = distance(...at, lon, lat); if (!best[k] || d < best[k].d) best[k] = { d, name }; }
-  return [h('ul', { class: 'mini' }, Object.entries(EQUIP).map(([k, e]) => h('li', {}, h('i', { class: 'letter', style: `background:${e.color};color:#fff` }, e.text),
+  for (const [k, lon, lat, name] of [...list, ...more]) { const d = distance(...at, lon, lat); if (!best[k] || d < best[k].d) best[k] = { d, name }; }
+  return [h('ul', { class: 'mini' }, [...Object.entries(EQUIP), ['fs', LIEUX.fs], ['dechet', LIEUX.dechet]].map(([k, e]) => h('li', {}, h('i', { class: 'letter', style: `background:${e.color};color:#fff` }, e.text),
     h('span', {}, e.label, h('small', {}, best[k] && best[k].d < 9000 ? `${far(best[k].d)}${best[k].name ? `, ${best[k].name}` : ''}` : 'Aucun à moins de 9 km'))))),
     h('p', { class: 'note' }, 'Le plus proche de chaque type, à vol d’oiseau.')];
 };
@@ -274,9 +341,10 @@ export function floodLevels(zones) {
   return [...low];
 }
 const risks = async (at) => {
-  const [flood, alt, sup] = await Promise.all([wfs('VIGINOND-DIFFUSION:zip', 'the_geom', at, 50, 'lbstationhydro,hauteurstation').then(floodLevels).catch(() => null), json(`${GEO}/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${at[0]}&lat=${at[1]}&resource=ign_rge_alti_wld&zonly=true`).catch(() => null), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
-  const z = alt?.elevations?.[0], pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
-  return [z > -1000 && h('p', {}, `Altitude du terrain : ${z.toFixed(0)} m.`),
+  const four = around(at), rgealti = (l) => json(`${GEO}/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${l.map((p) => p[0].toFixed(6)).join('|')}&lat=${l.map((p) => p[1].toFixed(6)).join('|')}&resource=ign_rge_alti_wld&zonly=true`).catch(() => null);
+  const [flood, alt, sup] = await Promise.all([wfs('VIGINOND-DIFFUSION:zip', 'the_geom', at, 50, 'lbstationhydro,hauteurstation').then(floodLevels).catch(() => null), rgealti([at, ...four]), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
+  const z = alt?.elevations?.[0], tilt = alt?.elevations?.length === 5 ? slope(alt.elevations.slice(1)) : null, pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
+  return [z > -1000 && h('p', {}, `Altitude du terrain : ${z.toFixed(0)} m.`, tilt !== null && ` ${slopeText(tilt)}, environ ${Math.round(tilt)}\u00a0% au milieu de la parcelle.`),
     flood === null ? h('p', {}, 'Les cartes d’inondation ne répondent pas.') : flood.length ? h('p', {}, h('b', {}, 'Zone inondable. '), `Selon les cartes de l’État, l’eau peut atteindre ce terrain ${flood.map(([st, v]) => `à partir de ${v.toFixed(1).replace('.', ',')}\u00a0m à la station ${st}`).join(', ou ')}.`)
       : h('p', {}, 'Hors des zones d’inondation cartographiées par Vigicrues, qui ne couvrent qu’une partie des cours d’eau.'),
     h('p', {}, pm.size ? `Terrain couvert par un ${[...pm].map((s) => SUP[s].toLowerCase()).join(' et un ')}.` : 'Aucun plan de prévention des risques numérisé sur ce terrain. Cela ne prouve pas l’absence de risque.'),
@@ -288,7 +356,7 @@ const cache = new Map();
 export function parcelContext(id, at) {
   if (cache.has(id)) return cache.get(id);
   const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
-  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Bâtiment et copropriété', 'IGN et DGFiP, Anah', estate], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Commerces et santé', 'INSEE, Base permanente des équipements', nearby], ['Écoles', 'Éducation nationale', schools], ['Réseau mobile', 'Arcep', phones], ['Risques et terrain', 'Vigicrues, IGN, Géoportail de l’urbanisme', risks]]) {
+  for (const [title, src, fn] of [['Urbanisme', 'Géoportail de l’urbanisme', urbanism], ['Bâtiment et copropriété', 'IGN et DGFiP, Anah', estate], ['Énergie', 'ADEME', energy], ['Voisinage', 'INSEE', area], ['Déplacements', 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', moving], ['Commerces et services', 'INSEE, ANCT, ADEME', nearby], ['Écoles', 'Éducation nationale', schools], ['Réseau mobile', 'Arcep', phones], ['Champs et friches', 'IGN, INAO, Cerema (Cartofriches)', land], ['Risques et terrain', 'Vigicrues, IGN, Géoportail de l’urbanisme', risks]]) {
     const body = h('div', { class: 'body' });
     const run = () => {
       body.replaceChildren(h('p', { class: 'sub' }, 'Chargement…'));

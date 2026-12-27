@@ -33,7 +33,7 @@ try {
     counts[type] = (counts[type] || 0) + 1;
     const key = tileOf(lon, lat), list = tiles.get(key) ?? tiles.set(key, []).get(key);
     // Pas de nom quand il s'agit souvent de celui d'une personne (médecins, artisans).
-    list.push([type, +lon.toFixed(5), +lat.toFixed(5), EQUIP[type].anonymous ? '' : c[h.NOMRS].slice(0, 60)]);
+    list.push([type, +lon.toFixed(5), +lat.toFixed(5), EQUIP[type].anonymous || EQUIP[type].hidden?.includes(c[h.TYPEQU]) ? '' : c[h.NOMRS].slice(0, 60)]);
   }
   await done;
   for (const k of Object.keys(EQUIP)) if (!(counts[k] > 1000)) throw new Error(`« ${k} » presque vide : la nomenclature a-t-elle changé ?`);

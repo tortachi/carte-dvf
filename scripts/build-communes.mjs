@@ -3,13 +3,14 @@
 // Une source en panne ne bloque pas la publication : on reprend alors la dernière version en ligne.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { execFileSync, spawn } from 'node:child_process';
-import { createGunzip } from 'node:zlib';
+import { createGunzip, gunzipSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dossierComplet, download, filosofi, incomes, irve, loyers, LIMIT, request, retry, shrunk, within, yearOf } from './editions.mjs';
+import { dossierComplet, download, filosofi, incomes, irve, lighten, loyers, LIMIT, request, resources, retry, shrunk, within, yearOf } from './editions.mjs';
 import { splitCsv, tilesIn } from '../js/core.js';
+import { climates } from './climat.mjs';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
 const PREVIOUS = process.env.PREVIOUS_COMMUNES || 'https://tortachi.github.io/carte-dvf/data/communes.json';
@@ -26,6 +27,24 @@ function table(text) {
   return { h, rows: lines.map((l) => { const c = cells(l); return Object.fromEntries(h.map((k, i) => [k, c[i]])); }) };
 }
 const csv = async (url) => table(await (await get(url)).text());
+
+/** Accès aux soins (DREES) : un classeur par métier, un onglet par année ; le plus récent est retenu. */
+async function care(job, digits = 0) {
+  const dir = await mkdtemp(join(tmpdir(), 'apl-')), file = join(dir, 'a.xlsx');
+  try {
+    await writeFile(file, Buffer.from(await (await get(`https://data.drees.solidarites-sante.gouv.fr/api/v2/catalog/datasets/530_l-accessibilite-potentielle-localisee-apl/attachments/indicateur_d_apl_aux_${job}_xlsx`)).arrayBuffer()));
+    const part = (p) => execFileSync('unzip', ['-p', file, p], { maxBuffer: 2e8 }).toString();
+    // Le nom du fichier d'un onglet n'est donné que par la table des liens du classeur.
+    const links = Object.fromEntries([...part('xl/_rels/workbook.xml.rels').matchAll(/<Relationship [^>]*>/g)].map(([x]) => [x.match(/ Id="([^"]+)"/)[1], x.match(/ Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/, 'xl/')]));
+    const [last] = [...part('xl/workbook.xml').matchAll(/<sheet [^>]*name="APL (\d{4})"[^>]*r:id="([^"]+)"/g)].map((m) => [+m[1], links[m[2]]]).sort((a, b) => b[0] - a[0]);
+    const strings = [...part('xl/sharedStrings.xml').matchAll(/<si>(.*?)<\/si>/gs)].map((m) => m[1].replace(/<[^>]+>/g, '')), values = {};
+    for (const [, row] of part(last[1]).matchAll(/<row [^>]*>(.*?)<\/row>/gs)) {
+      const c = Object.fromEntries([...row.matchAll(/<c r="([A-Z]+)\d+"([^>]*)>(?:<f>.*?<\/f>)?<v>([^<]*)/g)].map(([, k, a, v]) => [k, a.includes('t="s"') ? strings[+v] : v]));
+      if (/^\w{5}$/.test(c.A) && num(c.C) !== null) values[c.A] = +num(c.C).toFixed(digits);
+    }
+    return { year: last[0], values };
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
 
 // Chaque source rend { champ: { commune: valeur } } et l'année des données.
 const SOURCES = {
@@ -55,39 +74,33 @@ const SOURCES = {
       if (!process.env.DOSSIER_ZIP) await download(await dossierComplet(), zip);
       const child = spawn('unzip', ['-p', zip, 'dossier_complet.csv'], { stdio: ['ignore', 'pipe', 'ignore'] });
       const done = new Promise((ok) => child.on('close', ok).on('error', () => ok(1)));
-      const evol = {}, sec = {}, prop = {}, hlm = {}, chom = {};
+      const evol = {}, sec = {}, prop = {}, hlm = {}, chom = {}, mais = {}, anc = {}, neuf = {}, piec = {}, ets = {}, crea = {};
       let ix = null, y1 = 0, y0 = 0; // millésimes : le dernier, et le précédent pour la population
       for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
         const c = cells(line);
-        if (!ix) { ix = Object.fromEntries(c.map((k, i) => [k, i])); const has = (f) => c.map((k) => +(k.match(new RegExp(`^P(\\d\\d)_${f}$`))?.[1] ?? 0)).filter(Boolean).sort((a, b) => b - a); [y1] = has('RSECOCC'); y0 = has('POP').find((y) => y < y1); if (!y1 || !y0) throw new Error('format inattendu'); continue; }
+        if (!ix) { ix = Object.fromEntries(c.map((k, i) => [k, i])); const has = (f) => c.map((k) => +(k.match(new RegExp(`^P(\\d\\d)_${f}$`))?.[1] ?? 0)).filter(Boolean).sort((a, b) => b - a); [y1] = has('RSECOCC'); y0 = has('POP').find((y) => y < y1); if (!y1 || !y0) throw new Error('format inattendu'); const newest = (re) => c.filter((k) => re.test(k)).sort().at(-1); ix.ets = newest(/^ETTOT\d\d$/); ix.crea = newest(/^ETCTOT\d\d$/); for (const f of ['MAISON', 'RP_ACHTOT', 'RP_ACH1919', 'RP_ACH1945', 'RP_ACH2019', 'NBPI_RP', 'RP_LOCHLMV']) if (!(`P${y1}_${f}` in ix)) throw new Error(`colonne ${f} absente`); continue; }
         const v = (k) => num(c[ix[k]]), ratio = (o, a, b, min) => { if (a !== null && b >= min) o[c[0]] = +((a / b) * 100).toFixed(1); };
         ratio(sec, v(`P${y1}_RSECOCC`), v(`P${y1}_LOG`), 20);
         ratio(prop, v(`P${y1}_RP_PROP`), v(`P${y1}_RP`), 20);
         ratio(hlm, v(`P${y1}_RP_LOCHLMV`), v(`P${y1}_RP`), 20);
+        ratio(mais, v(`P${y1}_MAISON`), v(`P${y1}_LOG`), 20);
+        const built = v(`P${y1}_RP_ACHTOT`), homes = v(`P${y1}_RP`), firms = v(ix.ets), made = v(ix.crea);
+        ratio(anc, v(`P${y1}_RP_ACH1919`) + v(`P${y1}_RP_ACH1945`), built, 20); ratio(neuf, v(`P${y1}_RP_ACH2019`), built, 20);
+        if (homes >= 20) piec[c[0]] = +(v(`P${y1}_NBPI_RP`) / homes).toFixed(1);
+        if (firms !== null) ets[c[0]] = Math.round(firms); if (made !== null) crea[c[0]] = Math.round(made);
         ratio(chom, v(`P${y1}_CHOM1564`), v(`P${y1}_ACT1564`), 50);
         const a = v(`P${y0}_POP`), b = v(`P${y1}_POP`);
         if (a >= 50 && b) evol[c[0]] = +(((b / a) ** (1 / (y1 - y0)) - 1) * 100).toFixed(1);
       }
       if (await done) throw new Error('archive incomplète');
-      return { year: 2000 + y1, evol, sec, prop, hlm, chom };
+      return { year: 2000 + y1, evol, sec, prop, hlm, chom, mais, anc, neuf, piec, ets, crea };
     } finally { await rm(dir, { recursive: true, force: true }); }
   },
-  async medecins() {
-    const dir = await mkdtemp(join(tmpdir(), 'apl-')), file = join(dir, 'a.xlsx');
-    try {
-      await writeFile(file, Buffer.from(await (await get('https://data.drees.solidarites-sante.gouv.fr/api/v2/catalog/datasets/530_l-accessibilite-potentielle-localisee-apl/attachments/indicateur_d_apl_aux_medecins_generalistes_xlsx')).arrayBuffer()));
-      const part = (p) => execFileSync('unzip', ['-p', file, p], { maxBuffer: 2e8 }).toString();
-      // Un onglet par année, dans l'ordre : le dernier est le plus récent.
-      const sheets = [...part('xl/workbook.xml').matchAll(/<sheet [^>]*name="APL (\d{4})"[^>]*sheetId="(\d+)"/g)].map((m) => [+m[1], m[2]]).sort((a, b) => b[0] - a[0]);
-      const strings = [...part('xl/sharedStrings.xml').matchAll(/<si>(.*?)<\/si>/gs)].map((m) => m[1].replace(/<[^>]+>/g, ''));
-      const med = {};
-      for (const [, row] of part(`xl/worksheets/sheet${sheets[0][1]}.xml`).matchAll(/<row [^>]*>(.*?)<\/row>/gs)) {
-        const c = Object.fromEntries([...row.matchAll(/<c r="([A-Z]+)\d+"([^>]*)>(?:<f>.*?<\/f>)?<v>([^<]*)/g)].map(([, k, a, v]) => [k, a.includes('t="s"') ? strings[+v] : v]));
-        if (/^\w{5}$/.test(c.A) && num(c.C) !== null) med[c.A] = +num(c.C).toFixed(1);
-      }
-      return { year: sheets[0][0], med };
-    } finally { await rm(dir, { recursive: true, force: true }); }
-  },
+  async medecins() { const { year, values } = await care('medecins_generalistes', 1); return { year, med: values }; },
+  async dentistes() { const { year, values } = await care('chirurgiens_dentistes'); return { year, dent: values }; },
+  async infirmiers() { const { year, values } = await care('infirmiers'); return { year, inf: values }; },
+  async kines() { const { year, values } = await care('kinesitherapeutes'); return { year, kine: values }; },
+  async sagesFemmes() { const { year, values } = await care('sages_femmes'); return { year, sf: values }; },
   async fibre() {
     const { rows } = await csv('https://data.arcep.fr/fixe/maconnexioninternet/statistiques/last/commune/commune_techno.csv');
     const fibre = {};
@@ -152,6 +165,60 @@ const SOURCES = {
     for (const r of rows) if (+r.ANNEE >= year - 2 && +r.ANNEE <= year && r.TYPE_LGT === 'Tous Logements') total[r.COMM] = (total[r.COMM] || 0) + (num(r.LOG_AUT) || 0);
     for (const [c, n] of Object.entries(total)) if (people.pop[c] >= 50) constr[c] = +(((n / 3) * 1000) / people.pop[c]).toFixed(1);
     return { year, constr };
+  },
+  // Électricité consommée par logement et par an, et part des logements raccordés au gaz, d'après les quartiers INSEE (IRIS).
+  async energie() {
+    const base = 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/', today = new Date().toISOString(), sums = {}, conso = {}, gaz = {}; let year = 0;
+    const { datafiles } = await (await get(`${base}datasets/610244c9e436671e84ec5da8`)).json();
+    const files = (re) => datafiles.map((f) => [+(f.title.match(/année\s+(\d{4})/)?.[1] ?? 0), f]).filter(([y, f]) => y && re.test(f.title) && f.millesimes.some((m) => m.date_diffusion < today)).sort((a, b) => b[0] - a[0]);
+    const power = files(/électricité/), gas = files(/gaz naturel/); [[year]] = power; if (gas[0][0] !== year) throw new Error('années différentes');
+    await Promise.all([[power[0][1], 0], [gas[0][1], 2]].map(async ([f, at]) => {
+      const last = f.millesimes.filter((m) => m.date_diffusion < today).map((m) => m.millesime).sort().at(-1);
+      const { rows } = await csv(`${base}datafiles/${f.rid}/csv?${new URLSearchParams({ millesime: last, withColumnName: true, withColumnDescription: false, withColumnUnit: false, CODE_GRAND_SECTEUR: 'eq:R' })}`);
+      for (const r of rows) if (r.CODE_GRAND_SECTEUR === 'R' && /^\w{9}$/.test(r.CODE_IRIS) && num(r.CONSO) !== null && num(r.PDL)) { const o = (sums[r.CODE_IRIS.slice(0, 5)] ??= [0, 0, 0, 0]); o[at] += num(r.CONSO); o[at + 1] += num(r.PDL); }
+    }));
+    for (const [c, [mwh, homes, , burners]] of Object.entries(sums)) if (homes >= 50) { conso[c] = Math.round((mwh * 100) / homes) * 10; gaz[c] = Math.min(100, Math.round((burners / homes) * 100)); }
+    return { year, conso, gaz };
+  },
+  // Taxe de séjour d'une location de vacances non classée : un pourcentage du prix de la nuit.
+  async sejour() {
+    const year = new Date().getFullYear(), { rows } = await csv(`https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/delta_deliberation_ts_tarif0/exports/csv?${new URLSearchParams({ delimiter: ';', select: 'departement,commune,date_effet,date_fin,def_prov,tarif,unite', where: 'hebergement like "Hébergements sans classement" and regime="Réel"' })}`), last = {};
+    for (const r of rows) {
+      const c = r.departement.slice(0, 2) === '97' ? `97${r.commune.padStart(3, '0')}` : r.departement.padStart(2, '0') + r.commune.padStart(3, '0'), from = +r.date_effet.slice(0, 4), end = r.date_fin ? +r.date_fin.slice(0, 4) : 9999, v = num(r.tarif);
+      if (r.def_prov !== 'DEFINITIF' || r.unite !== '%' || !v || from > year || end < year) continue;
+      if (!last[c] || from > last[c][0]) last[c] = [from, v];
+    }
+    return { year, sejour: Object.fromEntries(Object.entries(last).map(([c, [, v]]) => [c, v])) };
+  },
+  // Climat des dix dernières années complètes, à la station Météo-France la plus comparable en distance et en altitude.
+  async climat() {
+    const end = new Date().getFullYear() - 1, stations = new Map(), KEYS = ['RR', 'TX', 'TN', 'NBJTX30', 'NBJGELEE'];
+    const urls = (await resources('6569b3d7d193b4daf2b43edc')).map((r) => r.url).filter((u) => /MENSQ_\w+_(previous|latest)-[\d-]+\.csv\.gz$/.test(u) && !/_(975|98\d)_/.test(u));
+    if (urls.length < 180) throw new Error('fichiers introuvables');
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while (urls.length) {
+        const url = urls.pop(), lines = (await retry(async () => gunzipSync(Buffer.from(await (await get(url)).arrayBuffer())), 3)).toString('latin1').split('\n'), h = lines[0].trim().split(';'), at = Object.fromEntries(['NUM_POSTE', 'LAT', 'LON', 'ALTI', 'AAAAMM', ...KEYS].map((k) => { const i = h.indexOf(k); if (i < 0) throw new Error(`colonne ${k} absente`); return [k, i]; }));
+        for (const line of lines) {
+          const c = line.split(';'), y = parseInt(c[at.AAAAMM]?.slice(0, 4), 10); if (!(y > end - 10 && y <= end)) continue;
+          const id = c[at.NUM_POSTE], s = stations.get(id) ?? stations.set(id, { lon: +c[at.LON], lat: +c[at.LAT], alt: +c[at.ALTI], v: KEYS.map(() => Array.from({ length: 12 }, () => [])) }).get(id), m = +c[at.AAAAMM].slice(4, 6) - 1;
+          KEYS.forEach((k, i) => { const v = num(c[at[k]]); if (v !== null) s.v[i][m].push(v); });
+        }
+      }
+    }));
+    const list = await (await get('https://geo.api.gouv.fr/communes?fields=code,mairie,centre&type=arrondissement-municipal,commune-actuelle')).json(), towns = list.map((c) => [c.code, ...(c.mairie || c.centre).coordinates]).filter((c) => c[1] && !/^(975|98)/.test(c[0]));
+    // Par département : sur un lot trop étendu, l'IGN arrondit les altitudes ou refuse de répondre.
+    const parts = Object.values(Object.groupBy(towns, (c) => c[0].slice(0, c[0].startsWith('97') ? 3 : 2)));
+    await Promise.all(Array.from({ length: 5 }, async () => { while (parts.length) {
+      const part = parts.pop(), r = await retry(async () => { const x = await fetch('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ lon: part.map((c) => c[1]).join('|'), lat: part.map((c) => c[2]).join('|'), resource: 'ign_rge_alti_wld', delimiter: '|', zonly: 'true' }) }); if (!x.ok) throw new Error(`altitudes : HTTP ${x.status}`); return x.json(); }, 3);
+      if (r.elevations.length !== part.length) throw new Error('altitudes incomplètes');
+      part.forEach((c, j) => c.push(r.elevations[j]));
+    } }));
+    return { year: end, ...climates([...stations.values()], towns) };
+  },
+  async petitesVilles() {
+    const last = (await resources('5fc1259b703620ed60a49d97')).filter((r) => r.format === 'csv').sort((a, b) => (a.last_modified < b.last_modified ? 1 : -1))[0];
+    const { rows } = table((await (await get(last.url)).text()).replace(/","/g, '";"'));
+    return { year: +last.last_modified.slice(0, 4), pvd: Object.fromEntries(rows.filter((r) => /^\w{5}$/.test(r.insee_com)).map((r) => [r.insee_com, 1])) };
   },
   async cambriolages() {
     const src = Readable.fromWeb((await get(DG + '44ef4323-1097-48d5-8719-3c544b55d294')).body), gz = createGunzip();
@@ -221,24 +288,27 @@ for (const c of [...codes].sort()) if (/^(\d\d|2[AB])\d{3}$/.test(c)) com[c] = f
 await writeFile(new URL('../data/communes.json', import.meta.url), JSON.stringify({ fields, years, com }));
 console.log(`${Object.keys(com).length} communes, ${fields.join(' ')}`);
 
+// Appellations d'origine par commune : { noms: [...], com: { code: [rang du nom, …] } }.
+try {
+  await within(LIMIT / 5, async () => {
+    const last = (await resources('53698ecca3a729239d203579')).filter((r) => /csv$/i.test(r.url)).sort((a, b) => (a.last_modified < b.last_modified ? 1 : -1))[0];
+    const { h, rows } = table(new TextDecoder('windows-1252').decode(await (await get(last.url)).arrayBuffer())), noms = [], rank = new Map(), list = {}, col = h.find((k) => /^Aire/.test(k));
+    if (!h.includes('CI') || !col) throw new Error('format inattendu');
+    for (const r of rows) { const n = r[col].trim(); if (!n) continue; if (!rank.has(n)) { rank.set(n, noms.length); noms.push(n); } (list[r.CI] ??= []).push(rank.get(n)); }
+    if (Object.keys(list).length < 10000) throw new Error('presque vide');
+    await writeFile(new URL('../data/aoc.json', import.meta.url), JSON.stringify({ noms, com: list }));
+    console.log(`${noms.length} appellations, ${Object.keys(list).length} communes`);
+  });
+} catch (e) {
+  console.warn(`::warning::Appellations : ${e.message}`);
+  await get(new URL('aoc.json', PREVIOUS)).then(async (r) => writeFile(new URL('../data/aoc.json', import.meta.url), await r.text())).catch(() => {});
+}
+
 // Contours des quartiers prioritaires 2024 (moins utile que le reste : un échec n'arrête rien).
 try {
   const online = async () => ({ features: (await (await get(new URL('qpv.json', PREVIOUS))).json()).features.map((f) => ({ ...f, properties: { nom_quartier: f.properties.nom } })) });
   const g = await within(LIMIT / 5, () => retry(async () => (await get('https://opendata.caissedesdepots.fr/api/explore/v2.1/catalog/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-au-1er-janvier-2024/exports/geojson')).json(), 2)).catch((e) => { console.warn(`::warning::Quartiers prioritaires : ${e.message}`); return within(LIMIT / 5, online); }); // à défaut, ceux du site en ligne
-  // Simplification (Douglas-Peucker, environ 4 m) : le fichier est lu par les téléphones.
-  const thin = (p) => {
-    if (p.length < 5) return p;
-    const keep = new Set([0, p.length - 1]), stack = [[0, p.length - 1]];
-    while (stack.length) {
-      const [a, b] = stack.pop(), [ax, ay] = p[a], dx = p[b][0] - ax, dy = p[b][1] - ay, len = Math.hypot(dx, dy);
-      let best = 0, at = -1;
-      for (let i = a + 1; i < b; i++) { const d = len ? Math.abs(dy * (p[i][0] - ax) - dx * (p[i][1] - ay)) / len : Math.hypot(p[i][0] - ax, p[i][1] - ay); if (d > best) { best = d; at = i; } }
-      if (best > 0.00004) { keep.add(at); stack.push([a, at], [at, b]); }
-    }
-    return keep.size < 4 ? p : p.filter((_, i) => keep.has(i));
-  };
-  const round = (x) => (typeof x[0][0] === 'number' ? thin(x).map((c) => [+c[0].toFixed(5), +c[1].toFixed(5)]) : x.map(round));
-  const features = g.features.filter((f) => f.geometry).map((f) => ({ type: 'Feature', geometry: { type: f.geometry.type, coordinates: round(f.geometry.coordinates) }, properties: { nom: f.properties.nom_quartier } }));
+  const features = g.features.filter((f) => f.geometry).map((f) => ({ type: 'Feature', geometry: { type: f.geometry.type, coordinates: lighten(f.geometry.coordinates) }, properties: { nom: f.properties.nom_quartier } }));
   if (features.length < 1000) throw new Error('presque vide');
   await writeFile(new URL('../data/qpv.json', import.meta.url), JSON.stringify({ type: 'FeatureCollection', features }));
   // Les mêmes par carreaux de 0,2° : la fiche d'une parcelle ne lit que le sien.
