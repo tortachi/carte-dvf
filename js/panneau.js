@@ -79,7 +79,7 @@ function marketView() {
   if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : 'Aucune vente ici'), !waiting() && h('p', { class: 'sub' }, 'Déplacez la carte, élargissez les filtres ou choisissez un autre type de bien.'), !waiting() && NUM_KEYS.some((k) => state.f[k] != null) && h('p', {}, h('button', { class: 'btn', onclick: () => $('freset').onclick() }, 'Effacer les filtres')));
   const out = [h('h2', {}, placeName()), h('p', { class: 'sub' }, `${kind.label} ${where()}`)];
   if (ok.length) {
-    const med = median(ok.map((s) => s.ppm2)), evo = !state.f.from && !state.f.to && evolution(ok);
+    const med = median(ok.map((s) => s.ppm2)), evo = !['from', 'to', 'priceMin', 'priceMax', 'ppmMin', 'ppmMax'].some((k) => state.f[k] != null) && evolution(ok); // un filtre de prix fausserait l'évolution
     out.push(h('p', { class: 'hero' }, n0(med), h('small', {}, ' €/m²')),
       h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, evo?.net ? `, ${pct(evo.change)} en deux ans.` : '.'),
       h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))], ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));

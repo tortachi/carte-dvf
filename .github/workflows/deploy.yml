@@ -102,6 +102,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html manifest.webmanifest icons sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix nouveautes mentions acheter 404.html _site/
+          node scripts/version.mjs _site "${GITHUB_SHA::8}"
       # Un nom par tentative : relancer une publication échouée ne crée pas de doublon.
       - uses: actions/upload-pages-artifact@v3
         with:

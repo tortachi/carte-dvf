@@ -3,7 +3,7 @@ import { KINDS } from './core.js';
 import { $, h } from './ui.js';
 import { isLocal, map, NUM_KEYS, state, store, writeHash } from './etat.js';
 import { prepare, refresh, status, YEARS } from './donnees.js';
-import { drawHint, drawTarget, drawZone, phone, selectParcel, stopDraw, syncTools } from './carte.js';
+import { drawHint, drawTarget, drawZone, phone, selectParcel, stopDraw, stopPick, syncTools } from './carte.js';
 import { closeLayers, layersPanel } from './couches.js';
 import { openSheet, render, setSheet, sheetDrag } from './panneau.js';
 import { suggest } from './recherche.js';
@@ -33,11 +33,12 @@ export function controls() {
   $('t-layers').onclick = () => { const box = $('layers'), open = box.hidden; box.hidden = !open; $('t-layers').setAttribute('aria-expanded', String(open)); if (open) { openSheet(false); layersPanel(); } };
   $('home').onclick = (e) => { e.preventDefault(); state.zone = null; state.tab = 'marche'; drawZone(); drawTarget(); selectParcel(null); map.fitBounds([[-5.2, 41.3], [9.6, 51.1]]); };
   $('t-draw').onclick = () => {
+    stopPick();
     if (state.drawing) return stopDraw();
     if (state.zone) { state.zone = null; drawZone(); return render(); }
     state.drawing = []; map.doubleClickZoom.disable(); map.getCanvas().style.cursor = 'crosshair'; if (state.parcel) selectParcel(null); openSheet(false); drawHint(); syncTools();
     if (!isLocal()) { stopDraw(); status('Zoomez d’abord sur une ville pour y dessiner une zone.'); }
   };
   $('t-share').onclick = async () => { writeHash(); if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, url: location.href }).catch(() => {}); try { await navigator.clipboard.writeText(location.href); $('t-share').textContent = 'Lien copié'; } catch { status('Copiez l’adresse affichée par votre navigateur.'); } setTimeout(() => { $('t-share').textContent = 'Partager'; }, 2000); };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('layers').hidden) closeLayers(); else if (state.drawing) stopDraw(); else if (state.parcel && !/INPUT|SELECT/.test(e.target.tagName)) selectParcel(null); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('layers').hidden) closeLayers(); else if (state.drawing) stopDraw(); else if (state.picking) stopPick(); else if (state.parcel && !/INPUT|SELECT/.test(e.target.tagName)) selectParcel(null); } });
 }
