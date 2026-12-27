@@ -46,7 +46,10 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 ## Vitesse d'affichage
 
 - `data/index/` dit quelles communes ont des ventes dans chaque carreau de 0,2° : les ventes se chargent sans attendre la carte.
-- `data/ventes/` range les ventes en colonnes et partage les adresses entre ventes d'un même lieu. Un changement de format impose de changer `v` dans `packSales`, `unpackSales` et l'adresse demandée par `load` (`js/donnees.js`).
+- `data/ventes/` range les ventes en colonnes et partage les adresses entre ventes d'un même lieu. Un changement de format impose de changer `v` dans `packSales`, `unpackSales` et l'adresse donnée par `salesUrl` (`js/core.js`).
+- Une commune de plus de 4 000 ventes est aussi publiée par quartiers (`cutSales` dans `scripts/ventes.mjs`), décrits dans `data/index/`. La carte ne lit que ceux de son cadre. Un calcul qui porte sur toute la commune ne peut donc pas s'appuyer sur les ventes chargées : la médiane communale est fournie avec le découpage, et l'estimation demande les quartiers de tout son rayon de recherche.
+- Le fichier entier reste publié : il sert aux pages par commune, et de secours si le site est republié pendant une visite.
+- Nos couches sont ajoutées au style avant de le donner à MapLibre (`dress` dans `js/carte.js`) : ajoutées une par une, elles faisaient relire tout le style à chaque fois.
 - Les fichiers nationaux ne sont demandés que par l'écran qui s'en sert (`national`, `towns`, `indicators` dans `js/donnees.js`).
 - Une variable partagée ne se modifie que dans le module qui la déclare ; les autres l'importent.
 - Un nouveau module doit être ajouté aux `modulepreload` de `index.html`.

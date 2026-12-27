@@ -108,7 +108,7 @@ async function survey([d, depName]) {
   const coms = await known, homes = [], pages = [];
   for (const f of await readdir(`${root}data/ventes/${d}`)) {
     const code = f.slice(0, 5);
-    if (!coms[code]) continue;
+    if (!coms[code] || f !== `${code}.json.gz`) continue; // sans les quartiers, qui répètent les mêmes ventes
     const sales = unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`))));
     const own = sales.filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement')).map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
     for (const s of own) homes.push(s);

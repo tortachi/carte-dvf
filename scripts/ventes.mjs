@@ -1,5 +1,6 @@
 // Lecture des fichiers geo-dvf et rangement des ventes. L'affichage relit ce format avec unpackSales (js/core.js).
-import { BOUNDS, KIND_IDS, tileOf } from '../js/base.js';
+import { createHash } from 'node:crypto';
+import { BOUNDS, KIND_IDS, median, tileOf, usable } from '../js/base.js';
 import { splitCsv } from './csv.mjs';
 
 const num = (s) => (s === '' || s === undefined ? null : Number(s));
@@ -136,6 +137,45 @@ export function packSales(sales) {
     kind: rows.map((s) => KIND_IDS.indexOf(s.kind)), area: rows.map((s) => s.area), land: rows.map((s) => s.land), rooms: rows.map((s) => s.rooms), note: rows.map((s) => (s.note ? t(s.note) : -1)),
     spot: rows.map((s) => at.get(spot(s))), more: rows.map((s) => s.parcels.filter((p) => p !== s.parcel).join(' ') || 0), items: rows.map(items),
   };
+}
+
+/** Au-delà de CUT_FROM ventes, une commune est aussi publiée par quartiers d'environ CUT_TO ventes au plus. */
+const CUT_FROM = 4000, CUT_TO = 2500;
+/**
+ * Découpe une grande commune en groupes de sections cadastrales voisines. Une vente figure dans chaque quartier
+ * où elle a une parcelle. Rend null pour une petite commune, sinon :
+ *   cut   ce que lit la carte : v (version du découpage), m (médiane au m² de la commune par type),
+ *         p (par quartier : ouest, sud, est, nord en 1e-4 degré, puis ses sections)
+ *   parts les ventes de chaque quartier
+ */
+export function cutSales(sales, code) {
+  if (sales.length <= CUT_FROM) return null;
+  const section = (p) => (p.startsWith(code) ? p.slice(5, 10) : p.slice(0, 10)), groups = new Map();
+  const mean = (l, k) => l.reduce((a, s) => a + s[k], 0) / (l.length || 1);
+  for (const s of sales) for (const k of new Set(s.parcels.map(section))) { const g = groups.get(k); if (g) g.push(s); else groups.set(k, [s]); }
+  const placed = sales.filter((s) => s.lon !== null), center = [mean(placed, 'lon'), mean(placed, 'lat')];
+  const sections = [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, list]) => {
+    const l = list.filter((s) => s.lon !== null);
+    return { k, list, at: l.length ? [mean(l, 'lon'), mean(l, 'lat')] : center };
+  });
+  const span = (l, i) => Math.max(...l.map((g) => g.at[i])) - Math.min(...l.map((g) => g.at[i]));
+  const split = (l) => {
+    const n = l.reduce((a, g) => a + g.list.length, 0);
+    if (n <= CUT_TO || l.length === 1) return [l];
+    const axis = span(l, 0) * 0.7 > span(l, 1) ? 0 : 1, order = [...l].sort((a, b) => a.at[axis] - b.at[axis]);
+    let i = 0, seen = 0;
+    while (i < order.length - 1 && (seen < n / 2 || !i)) seen += order[i++].list.length;
+    return [...split(order.slice(0, i)), ...split(order.slice(i))];
+  };
+  const parts = [], p = [];
+  for (const l of split(sections)) {
+    const list = [...new Set(l.flatMap((g) => g.list))], xy = list.filter((s) => s.lon !== null), ends = (k, f, r) => r(xy.reduce((a, s) => f(a, micro(s[k])), micro(xy[0]?.[k] ?? 0)) / 10);
+    parts.push(list);
+    p.push([ends('lon', Math.min, Math.floor), ends('lat', Math.min, Math.floor), ends('lon', Math.max, Math.ceil), ends('lat', Math.max, Math.ceil), l.map((g) => g.k).sort().join(' ')]);
+  }
+  const m = {};
+  for (const kind of KIND_IDS) { const v = sales.filter((s) => s.kind === kind && s.com === code && usable(s)).map((s) => s.ppm2); if (v.length >= 10) m[kind] = Math.round(median(v) * 100) / 100; }
+  return { parts, cut: { v: createHash('sha256').update(JSON.stringify(p)).digest('hex').slice(0, 6), m, p } };
 }
 
 /** Index { carreau: { commune: [nom, mailles de 0,01° où elle a des ventes] } }. */

@@ -1,6 +1,7 @@
 // Fabrique les données du site à partir des fichiers officiels geo-dvf :
 //   data/ventes/{dép}/{commune}.json.gz   toutes les ventes d'une commune
-//   data/index/{x}_{y}.json               communes ayant des ventes, par carreau de 0,2°
+//   data/ventes/{dép}/{commune}-{v}-{n}.json.gz   les mêmes par quartier, pour les grandes communes
+//   data/index/{x}_{y}.json               communes ayant des ventes, par carreau de 0,2°, et leur découpage
 //   data/stats.json, stats-com.json       médianes par département et par commune
 // Usage : node scripts/build-data.mjs [33 75 …]   (sans argument : toute la France)
 // Derrière un proxy : NODE_USE_ENV_PROXY=1
@@ -11,7 +12,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { median, usable } from '../js/base.js';
 import { isMainThread, serve, team } from './equipe.mjs';
-import { addToIndex, gaps, packSales, SaleBuilder } from './ventes.mjs';
+import { addToIndex, cutSales, gaps, packSales, SaleBuilder } from './ventes.mjs';
 
 const BASE = 'https://files.data.gouv.fr/geo-dvf/latest/csv';
 const OUT = fileURLToPath(new URL('../data/', import.meta.url));
@@ -58,24 +59,31 @@ async function run(d) {
   }
   await rm(`${OUT}ventes/${d}`, { recursive: true, force: true });
   await mkdir(`${OUT}ventes/${d}`, { recursive: true });
-  for (const [c, list] of Object.entries(lists)) {
+  const cuts = {}, save = async (name, list) => {
     const z = gzipSync(JSON.stringify(packSales(list)), { level: 9 });
     bytes += z.length; files++;
-    await writeFile(`${OUT}ventes/${d}/${c}.json.gz`, z);
+    await writeFile(`${OUT}ventes/${d}/${name}.json.gz`, z);
+  };
+  for (const [c, list] of Object.entries(lists)) {
+    await save(c, list);
+    const by = c.startsWith(d) && cutSales(list, c);
+    if (!by) continue;
+    cuts[c] = by.cut;
+    for (const [i, part] of by.parts.entries()) await save(`${c}-${by.cut.v}-${i}`, part);
   }
-  return { d, dep: all.m.length + all.a.length ? summary(all) : null, com: Object.fromEntries(Object.entries(per).map(([c, v]) => [c, summary(v)])), index, years, total, bytes, files };
+  return { d, dep: all.m.length + all.a.length ? summary(all) : null, com: Object.fromEntries(Object.entries(per).map(([c, v]) => [c, summary(v)])), index, cuts, years, total, bytes, files };
 }
 
 if (isMainThread) await main(); else serve(run);
 
 async function main() {
-  const com = {}, dep = {}, index = {}, years = new Set(), seen = {};
+  const com = {}, dep = {}, index = {}, cuts = {}, years = new Set(), seen = {};
   let total = 0, bytes = 0, files = 0;
   // Deux départements à la fois par cœur : l'un se télécharge pendant que l'autre se calcule.
   for (const r of await team(new URL(import.meta.url), DEPS, 2)) {
     total += r.total; bytes += r.bytes; files += r.files;
     if (r.dep) dep[r.d] = r.dep;
-    Object.assign(com, r.com);
+    Object.assign(com, r.com); Object.assign(cuts, r.cuts);
     if (r.years.length) seen[r.d] = r.years;
     for (const y of r.years) years.add(y);
     // Une commune vendue dans deux fichiers voisins réunit les mailles des deux.
@@ -92,6 +100,6 @@ async function main() {
   await writeFile(`${OUT}stats-com.json`, JSON.stringify(sorted(com)));
   await rm(`${OUT}index`, { recursive: true, force: true });
   await mkdir(`${OUT}index`, { recursive: true });
-  for (const [k, tile] of Object.entries(index)) await writeFile(`${OUT}index/${k}.json`, JSON.stringify(Object.fromEntries(Object.entries(tile).map(([c, [name, cells]]) => [c, [name, [...cells]]]))));
+  for (const [k, tile] of Object.entries(index)) await writeFile(`${OUT}index/${k}.json`, JSON.stringify(Object.fromEntries(Object.entries(tile).map(([c, [name, cells]]) => [c, cuts[c] ? [name, [...cells], cuts[c]] : [name, [...cells]]]))));
   console.log(`${total} ventes, ${files} fichiers, ${(bytes / 1e6).toFixed(1)} Mo, années ${[...years].sort().join(', ')}`);
 }

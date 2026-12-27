@@ -9,15 +9,16 @@ import { render } from './panneau.js';
 
 /* ---------- Couches publiques ---------- */
 const LIVE = LAYERS.filter((l) => l.live);
-export function addRasters(before) {
-  for (const l of LAYERS) if (!l.live && state.layers.has(l.id) && !map.getLayer('ov-' + l.id)) {
+/** Ajoute les couches de fond choisies, à la carte ou à un style en préparation. */
+export function addRasters(before, to = map) {
+  for (const l of LAYERS) if (!l.live && state.layers.has(l.id) && !to.getLayer('ov-' + l.id)) {
     if (l.geo) {
-      map.addSource('ov-' + l.id, { type: 'geojson', data: l.geo });
-      map.addLayer({ id: 'ov-' + l.id, type: 'fill', source: 'ov-' + l.id, minzoom: l.min, paint: { 'fill-color': l.color, 'fill-opacity': 0.25, 'fill-outline-color': l.color } }, before);
+      to.addSource('ov-' + l.id, { type: 'geojson', data: l.geo });
+      to.addLayer({ id: 'ov-' + l.id, type: 'fill', source: 'ov-' + l.id, minzoom: l.min, paint: { 'fill-color': l.color, 'fill-opacity': 0.25, 'fill-outline-color': l.color } }, before);
       continue;
     }
-    map.addSource('ov-' + l.id, { type: 'raster', tiles: [l.tiles], tileSize: l.size || 256, minzoom: l.min, maxzoom: l.max });
-    map.addLayer({ id: 'ov-' + l.id, type: 'raster', source: 'ov-' + l.id, minzoom: l.min, paint: { 'raster-opacity': l.opacity } }, before);
+    to.addSource('ov-' + l.id, { type: 'raster', tiles: [l.tiles], tileSize: l.size || 256, minzoom: l.min, maxzoom: l.max });
+    to.addLayer({ id: 'ov-' + l.id, type: 'raster', source: 'ov-' + l.id, minzoom: l.min, paint: { 'raster-opacity': l.opacity } }, before);
   }
 }
 /** Les couleurs de prix s'effacent quand une couche de fond est affichée par-dessus. */

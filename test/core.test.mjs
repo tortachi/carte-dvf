@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimate, breaks, histogram, trend, inPolygon, toCsv, mergeSales, matches, distance, unpackSales, communesIn, tilesIn, tileOf } from '../js/core.js';
+import { estimate, breaks, histogram, trend, inPolygon, toCsv, mergeSales, matches, distance, unpackSales, communesIn, partsIn, tilesIn, tileOf } from '../js/core.js';
 import { splitCsv } from '../scripts/csv.mjs';
-import { addToIndex, packSales, parseSales } from '../scripts/ventes.mjs';
+import { addToIndex, cutSales, packSales, parseSales } from '../scripts/ventes.mjs';
 
 const HEADER = 'id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,adresse_numero,adresse_suffixe,adresse_nom_voie,adresse_code_voie,code_postal,code_commune,nom_commune,code_departement,ancien_code_commune,ancien_nom_commune,id_parcelle,ancien_id_parcelle,numero_volume,lot1_numero,lot1_surface_carrez,lot2_numero,lot2_surface_carrez,lot3_numero,lot3_surface_carrez,lot4_numero,lot4_surface_carrez,lot5_numero,lot5_surface_carrez,nombre_lots,code_type_local,type_local,surface_reelle_bati,nombre_pieces_principales,code_nature_culture,nature_culture,code_nature_culture_speciale,nature_culture_speciale,surface_terrain,longitude,latitude';
 const row = (o) => {
@@ -79,6 +79,23 @@ test('format compact : locaux multiples, numéros bis, parcelle hors commune', (
   const bag = (s) => ({ ...s, parcels: [...s.parcels].sort(), items: s.items.map((i) => JSON.stringify(i)).sort() });
   assert.deepEqual(back.map(bag), list.map(bag));
   assert.equal(back[0].addr, '4b Rue de la Plage');
+});
+test('grande commune : chaque quartier contient toutes les ventes de son cadre et de ses parcelles', () => {
+  const [s] = parse(house);
+  const at = (i) => ({ lon: -1.2 + (i % 97) * 1e-3, lat: 45.4 + (i % 89) * 1e-3 }), id = (i) => `33514000${String.fromCharCode(65 + (i % 97) / 10)}${String.fromCharCode(65 + (i % 89) / 10)}${String(i % 1000).padStart(4, '0')}`;
+  const sales = Array.from({ length: 9000 }, (_, i) => ({ ...s, ...(i % 500 ? at(i) : { lon: null, lat: null }), id: `2025-${i}`, ppm2: 1000 + i, parcel: id(i), parcels: i % 7 ? [id(i)] : [id(i), id(i + 40), '33544000AB0001'] }));
+  assert.equal(cutSales(sales.slice(0, 4000), '33514'), null);
+  const { parts, cut } = cutSales(sales, '33514');
+  assert.ok(parts.length > 3 && parts.length === cut.p.length && parts.every((l) => l.length < 4000));
+  assert.equal(cut.m.maison, 5499.5);
+  const read = (box, parcel) => new Set(partsIn('33514', cut, box, parcel).flatMap((p) => { const [v, i] = p.split('-'); assert.equal(v, cut.v); return parts[i].map((x) => x.id); }));
+  for (const box of [[-1.17, 45.42, -1.165, 45.43], [-1.2, 45.4, -1.1, 45.5], [-1.1501, 45.4499, -1.15, 45.45]]) {
+    const got = read(box), want = sales.filter((x) => x.lon !== null && x.lon >= box[0] && x.lon <= box[2] && x.lat >= box[1] && x.lat <= box[3]);
+    assert.ok(want.every((x) => got.has(x.id)));
+  }
+  for (const p of [id(40), id(47), '33544000AB0001']) { const got = read([1, 1, 0, 0], p); assert.ok(sales.filter((x) => x.parcels.includes(p)).every((x) => got.has(x.id))); }
+  assert.deepEqual(partsIn('33514', cut, [2, 48, 3, 49]), []);
+  assert.deepEqual(partsIn('33514', undefined, [2, 48, 3, 49]), ['']);
 });
 test('repérage des communes du cadre, la plus proche du centre en tête', () => {
   const [a] = parse(house), b = { ...a, com: '33544', city: 'Vensac', lon: -1.05, lat: 45.41 }, index = {};
