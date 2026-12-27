@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -95,13 +95,29 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix _site/
+      # Un nom par tentative : relancer une publication échouée ne crée pas de doublon.
       - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          name: github-pages-${{ github.run_attempt }}
       - uses: actions/deploy-pages@v4
         id: deploy
+        continue-on-error: true
         with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+          timeout: 600000
+      # GitHub met parfois un moment à voir le paquet tout juste envoyé : second essai.
+      - name: Patienter avant un second essai
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/deploy-pages@v4
+        id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
           timeout: 600000
       - name: Vérifier le site en ligne
         run: |
           for p in "" js/app.js data/stats.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html sitemap.xml; do
-            curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy.outputs.page_url }}$p"
+            curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}$p"
           done
