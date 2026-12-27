@@ -1,0 +1,25 @@
+#!/bin/bash
+# Lance en même temps la fabrication des familles de données demandées, puis montre leurs journaux l'un après l'autre.
+# Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
+set -u
+declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements)
+declare -A PID
+dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
+for f in "$@"; do
+  { SECONDS=0; npm run -s "${TACHE[$f]}"; c=$?; echo "$f : ${SECONDS} s"; exit $c; } > "$dir/$f.log" 2>&1 &
+  PID[$f]=$!
+done
+for f in "$@"; do
+  wait "${PID[$f]}"; c=$?
+  cat "$dir/$f.log"
+  a=$(grep '^::warning::' "$dir/$f.log" | sed 's/^::warning:://' || true)
+  # Les commerces en panne n'arrêtent pas la publication : les carreaux déjà en ligne sont repris.
+  if [ $c -ne 0 ]; then
+    if [ "$f" = equip ]; then a='Commerces et services non actualisés'; echo "::warning::$a"; else echo "::error::$f : fabrication interrompue"; ko=1; fi
+  fi
+  if [ $c -eq 0 ] && [ -z "$a" ]; then echo "$f=1" >> "$out"; fi
+  [ -z "$a" ] || alertes+="$a"$'\n'
+done
+{ echo 'alertes<<FIN_ALERTES'; printf '%s' "$alertes"; echo FIN_ALERTES; } >> "$out"
+rm -r "$dir"
+[ -z "$ko" ]

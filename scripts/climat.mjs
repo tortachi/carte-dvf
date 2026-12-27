@@ -1,5 +1,5 @@
 // Climat d'une commune, d'après la station de mesure la plus comparable.
-import { distance } from '../js/core.js';
+import { distance } from '../js/base.js';
 
 const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** Une station ne compte que si chaque mois de l'année a été mesuré au moins huit fois en dix ans. */

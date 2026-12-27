@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EQUIP } from '../js/equip.js';
-import { tileOf } from '../js/core.js';
-import { download, equipements, LIMIT, saveTiles, tilesOnline, within } from './editions.mjs';
+import { tileOf } from '../js/base.js';
+import { equipements, kept, LIMIT, saveTiles, tilesOnline, within } from './editions.mjs';
 
 const OUT = fileURLToPath(new URL('../data/equip/', import.meta.url));
 const TYPE = Object.fromEntries(Object.entries(EQUIP).flatMap(([k, e]) => e.codes.map((c) => [c, k])));
@@ -18,8 +18,7 @@ const dir = await mkdtemp(join(tmpdir(), 'bpe-'));
 try {
   let zip = process.argv[2];
   if (!zip) {
-    zip = join(dir, 'bpe.zip');
-    await within(LIMIT, async () => download(await equipements(), zip));
+    zip = await within(LIMIT, async () => kept(await equipements(), join(dir, 'bpe.zip')));
   }
   const tiles = new Map(), counts = {};
   let h = null;

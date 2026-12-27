@@ -1,5 +1,5 @@
 // Ce qui entoure une parcelle : règles de calcul, sans accès au réseau.
-import { distance, inPolygon } from './core.js';
+import { distance, inPolygon } from './base.js';
 
 /** Types de lieux rangés par carreaux dans data/lieux/. */
 export const LIEUX = {

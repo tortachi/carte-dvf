@@ -1,5 +1,7 @@
-// Logique pure (sans DOM) : partagée par le navigateur, le worker, les tests et scripts/build-data.mjs
+// Logique pure (sans DOM) de l'affichage : partagée par le navigateur, le worker, les pages et les tests.
+import { BOUNDS, distance, KIND_IDS, median, quantile, usable } from './base.js';
 
+export * from './base.js';
 export const KINDS = {
   logement: { label: 'Logements', kinds: ['maison', 'appartement'], area: 'habitable' },
   maison: { label: 'Maisons', kinds: ['maison'], area: 'habitable' },
@@ -12,133 +14,6 @@ export const KIND_LABEL = {
   maison: 'Maison', appartement: 'Appartement', terrain: 'Terrain',
   local: 'Local professionnel', dependance: 'Dépendance', mixte: 'Ensemble mixte', plan: 'Bien vendu sur plan',
 };
-// Bornes de plausibilité du prix au m² : au-delà, la vente reste visible mais sort des médianes.
-const BOUNDS = { maison: [100, 50000], appartement: [100, 50000], local: [20, 50000], terrain: [0.1, 10000] };
-
-/** Découpe une ligne CSV en respectant les guillemets. */
-export function splitCsv(line, sep = ',') {
-  if (!line.includes('"')) return line.split(sep);
-  const out = [];
-  let cur = '', quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) {
-      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cur += c;
-    } else if (c === '"') quoted = true;
-    else if (c === sep) { out.push(cur); cur = ''; }
-    else cur += c;
-  }
-  out.push(cur);
-  return out;
-}
-
-const num = (s) => (s === '' || s === undefined ? null : Number(s));
-
-/** Accumule des lignes geo-dvf, puis rend une vente par mutation (et non par ligne). */
-/** Colonnes lues dans les fichiers DVF : si l'une change de nom, mieux vaut s'arrêter que compter des surfaces nulles. */
-export const COLUMNS = ['id_mutation', 'date_mutation', 'numero_disposition', 'nature_mutation', 'valeur_fonciere', 'adresse_numero', 'adresse_suffixe', 'adresse_nom_voie', 'code_postal', 'code_commune', 'nom_commune', 'id_parcelle', 'code_type_local', 'surface_reelle_bati', 'nombre_pieces_principales', 'code_nature_culture', 'code_nature_culture_speciale', 'surface_terrain', 'lot1_numero', 'lot2_numero', 'longitude', 'latitude'];
-export class SaleBuilder {
-  constructor(header) {
-    this.ix = Object.fromEntries(splitCsv(header.replace(/^\uFEFF/, '').trim()).map((k, i) => [k, i]));
-    const lost = COLUMNS.filter((k) => !(k in this.ix));
-    if (lost.length) throw new Error(`Format DVF inattendu, colonnes absentes : ${lost.join(', ')}`);
-    this.groups = new Map();
-  }
-  add(line) {
-    line = line.replace(/\r$/, '');
-    if (!line) return;
-    const cells = splitCsv(line);
-    const id = cells[this.ix.id_mutation];
-    const g = this.groups.get(id);
-    if (g) g.push(cells); else this.groups.set(id, [cells]);
-  }
-  finish() {
-    const out = [];
-    for (const [id, rows] of this.groups) { const s = this.#sale(id, rows); if (s) out.push(s); }
-    return out;
-  }
-  #sale(id, rows) {
-    const g = (r, k) => r[this.ix[k]] ?? '';
-    // Le prix est répété sur chaque ligne : on le compte une seule fois par disposition.
-    const prices = new Map();
-    for (const r of rows) { const v = num(g(r, 'valeur_fonciere')); if (v !== null) prices.set(g(r, 'numero_disposition'), v); }
-    if (!prices.size) return null;
-    const price = [...prices.values()].reduce((a, b) => a + b, 0);
-
-    // Un local est répété pour chaque nature de culture de sa parcelle ; deux lots
-    // identiques dans la même culture sont en revanche deux locaux distincts.
-    const locals = new Map(), lands = new Map();
-    for (const r of rows) {
-      const parcel = g(r, 'id_parcelle');
-      const culture = [g(r, 'code_nature_culture'), g(r, 'code_nature_culture_speciale'), g(r, 'surface_terrain')].join('|');
-      const ground = num(g(r, 'surface_terrain'));
-      if (ground) lands.set(parcel + '|' + culture, ground);
-      const type = g(r, 'code_type_local');
-      if (type) {
-        const key = [parcel, type, g(r, 'surface_reelle_bati'), g(r, 'nombre_pieces_principales'), g(r, 'lot1_numero'), g(r, 'lot2_numero'), g(r, 'adresse_numero')].join('|');
-        let l = locals.get(key);
-        if (!l) locals.set(key, l = { r, type, parcel, seen: new Map() });
-        l.seen.set(culture, (l.seen.get(culture) || 0) + 1);
-      }
-    }
-    const items = [];
-    for (const l of locals.values()) {
-      const n = Math.max(...l.seen.values());
-      for (let i = 0; i < n; i++) items.push({
-        type: { 1: 'maison', 2: 'appartement', 3: 'dependance', 4: 'local' }[l.type] || 'local',
-        area: num(g(l.r, 'surface_reelle_bati')) || 0,
-        rooms: num(g(l.r, 'nombre_pieces_principales')) || 0, parcel: l.parcel,
-      });
-    }
-    const main = items.filter((i) => i.type !== 'dependance');
-    const types = new Set(main.map((i) => i.type));
-    // Vente sur plan : le bien n'existe pas encore, la source n'en donne ni le type ni la surface.
-    const plan = !items.length && /futur d.ach/i.test(g(rows[0], 'nature_mutation'));
-    const kind = plan ? 'plan' : types.size > 1 ? 'mixte' : types.size === 1 ? [...types][0] : items.length ? 'dependance' : 'terrain';
-    const land = [...lands.values()].reduce((a, b) => a + b, 0);
-    const area = kind === 'terrain' ? land : (main.length ? main : items).reduce((a, b) => a + b.area, 0);
-    const nature = g(rows[0], 'nature_mutation');
-
-    const located = rows.filter((r) => g(r, 'longitude') !== '');
-    const at = located.find((r) => main.length && g(r, 'id_parcelle') === main[0].parcel) || located[0] || rows[0];
-    const ref = main.length ? rows.find((r) => g(r, 'id_parcelle') === main[0].parcel) : rows[0];
-    // À partir de 9000, le cadastre attribue des numéros fictifs.
-    const no = parseInt(g(ref, 'adresse_numero'), 10);
-    const addr = [no && no < 9000 ? no + g(ref, 'adresse_suffixe').toLowerCase() : '', titleCase(g(ref, 'adresse_nom_voie'))].filter(Boolean).join(' ');
-
-    const bounds = BOUNDS[kind];
-    const ppm2 = bounds && area > 0 ? price / area : null;
-    let note = null;
-    if (!/^Vente/.test(nature)) note = 'nature';
-    else if (price < 1000) note = 'symbolique';
-    else if (bounds && main.length > 1) note = 'groupee';
-    else if (ppm2 !== null && (ppm2 < bounds[0] || ppm2 > bounds[1])) note = 'atypique';
-    return {
-      id, date: g(rows[0], 'date_mutation'), nature, price, kind, area, land,
-      rooms: main.reduce((a, b) => a + b.rooms, 0), ppm2, note, addr,
-      com: g(ref, 'code_commune'), city: g(ref, 'nom_commune'), zip: g(ref, 'code_postal').replace(/\.0$/, '').padStart(5, '0'),
-      lon: num(g(at, 'longitude')), lat: num(g(at, 'latitude')),
-      parcel: main.length ? main[0].parcel : g(at, 'id_parcelle'),
-      parcels: [...new Set(rows.map((r) => g(r, 'id_parcelle')))],
-      items: items.map(({ type, area, rooms }) => ({ type, area, rooms })),
-    };
-  }
-}
-
-export function parseSales(csv) {
-  const lines = csv.split('\n');
-  const b = new SaleBuilder(lines[0]);
-  for (let i = 1; i < lines.length; i++) b.add(lines[i]);
-  return b.finish();
-}
-
-export function titleCase(s) {
-  return s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())
-    .replace(/ (De|Du|Des|La|Le|Les|Et|Sur|Aux?)(?= )/g, (m) => m.toLowerCase());
-}
-
 /** Réunit les communes chargées ; une vente présente dans deux communes n'est gardée qu'une fois. */
 export function mergeSales(lists) {
   const byId = new Map();
@@ -146,38 +21,8 @@ export function mergeSales(lists) {
   return [...byId.values()];
 }
 
-const KIND_IDS = ['maison', 'appartement', 'dependance', 'local', 'terrain', 'mixte', 'plan'];
-const delta = (a) => a.map((x, i) => (i ? x - a[i - 1] : x));
 const undelta = (a) => { let n = 0; return a.map((x) => (n += x)); };
 const DAY = 864e5, dateOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
-const micro = (x) => (x === null ? null : Math.round(x * 1e5)); // 1e-5 degré, environ un mètre
-/**
- * Format compact des fichiers communaux : des colonnes plutôt que des lignes, triées par numéro
- * de mutation, et une table des lieux (parcelle, position, adresse) partagée entre les ventes.
- */
-export function packSales(sales) {
-  const num = (s) => { const [y, n] = s.id.split('-'); return y * 1e8 + +n; };
-  const list = sales.map((s) => [num(s), s]).sort((a, b) => a[0] - b[0]);
-  const table = [], seen = new Map();
-  const t = (s) => { if (!seen.has(s)) { seen.set(s, table.length); table.push(s); } return seen.get(s); };
-  const spot = (s) => [s.parcel, s.lon, s.lat, s.addr, s.com, s.city, s.zip].join('|');
-  const spots = [...new Map(list.map(([, s]) => [spot(s), s])).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const at = new Map(spots.map(([k], i) => [k, i])), split = spots.map(([, s]) => s.addr.match(/^(\d+[a-z]*) (.+)$/) || [0, 0, s.addr]);
-  const rows = list.map(([, s]) => s);
-  // Cas courant : un seul local principal et n dépendances sans surface. On ne garde alors que n.
-  const items = (s) => {
-    const annex = s.items.filter((i) => i.type === 'dependance' && !i.area && !i.rooms).length, [a] = s.items;
-    if (s.items.length === annex + 1 && s.items.some((i) => i.type === s.kind && i.area === s.area && i.rooms === s.rooms)) return annex;
-    return a ? s.items.map((i) => [KIND_IDS.indexOf(i.type), i.area, i.rooms].join(':')).join(' ') : '';
-  };
-  return {
-    v: 2, table,
-    spots: { parcel: spots.map(([, s]) => (s.parcel.startsWith(s.com) ? s.parcel.slice(5) : s.parcel)), lon: spots.map(([, s]) => micro(s.lon)), lat: spots.map(([, s]) => micro(s.lat)), no: split.map(([, n]) => (/^\d+$/.test(n) ? +n : n)), street: split.map(([, , r]) => t(r)), com: spots.map(([, s]) => t(s.com)), city: spots.map(([, s]) => t(s.city)), zip: spots.map(([, s]) => t(s.zip)) },
-    id: delta(list.map(([n]) => n)), date: delta(rows.map((s) => Date.parse(s.date) / DAY)), nature: rows.map((s) => t(s.nature)), price: rows.map((s) => s.price),
-    kind: rows.map((s) => KIND_IDS.indexOf(s.kind)), area: rows.map((s) => s.area), land: rows.map((s) => s.land), rooms: rows.map((s) => s.rooms), note: rows.map((s) => (s.note ? t(s.note) : -1)),
-    spot: rows.map((s) => at.get(spot(s))), more: rows.map((s) => s.parcels.filter((p) => p !== s.parcel).join(' ') || 0), items: rows.map(items),
-  };
-}
 const WAYS = { All: 'Allée', Av: 'Avenue', Bd: 'Boulevard', Car: 'Carrefour', Che: 'Chemin', Chs: 'Chaussée', Cite: 'Cité', Cor: 'Corniche', Crs: 'Cours', Dom: 'Domaine', Esp: 'Esplanade', Fg: 'Faubourg', Ham: 'Hameau', Imp: 'Impasse', Lot: 'Lotissement', Mte: 'Montée', Pas: 'Passage', Pl: 'Place', Prom: 'Promenade', Qu: 'Quai', Quai: 'Quai', Qua: 'Quartier', Res: 'Résidence', Rle: 'Ruelle', Rpt: 'Rond-point', Rte: 'Route', Sen: 'Sentier', Sq: 'Square', Tra: 'Traverse', Vla: 'Villa', Vge: 'Village' };
 /** Les fichiers fiscaux abrègent le type de voie : « Imp Birouette ». */
 export const fullStreet = (s) => s.replace(/^\S+(?= \S)/, (w) => WAYS[w] || w);
@@ -199,21 +44,6 @@ export function unpackSales(d) {
   });
 }
 
-/* ---------- Repérage : quelles communes ont des ventes dans un cadre ? ---------- */
-export const tileOf = (lon, lat) => `${Math.floor(lon * 5)}_${Math.floor(lat * 5)}`;
-/** Carreaux de 0,2° touchés par un cadre [ouest, sud, est, nord]. */
-export function tilesIn([w, s, e, n]) {
-  const out = [];
-  for (let x = Math.floor(w * 5); x <= Math.floor(e * 5); x++) for (let y = Math.floor(s * 5); y <= Math.floor(n * 5); y++) out.push(`${x}_${y}`);
-  return out;
-}
-/** Index { carreau: { commune: [nom, mailles de 0,01° où elle a des ventes] } }. */
-export function addToIndex(index, sales) {
-  for (const s of sales) if (s.lon !== null) {
-    const com = ((index[tileOf(s.lon, s.lat)] ??= {})[s.com] ??= [s.city, new Set()]);
-    com[1].add(`${Math.floor(s.lon * 100)},${Math.floor(s.lat * 100)}`);
-  }
-}
 /** Communes ayant des ventes dans le cadre, de la plus proche du centre à la plus lointaine. */
 export function communesIn(tiles, [w, s, e, n]) {
   const cx = (w + e) / 2, cy = (s + n) / 2, k = Math.cos((cy * Math.PI) / 180), best = new Map();
@@ -225,15 +55,6 @@ export function communesIn(tiles, [w, s, e, n]) {
   }
   return [...best.values()].sort((a, b) => a.d - b.d);
 }
-
-export const usable = (s) => s.ppm2 !== null && !s.note;
-
-export function quantile(sorted, q) {
-  if (!sorted.length) return null;
-  const p = (sorted.length - 1) * q, i = Math.floor(p);
-  return sorted[i] + ((sorted[i + 1] ?? sorted[i]) - sorted[i]) * (p - i);
-}
-export const median = (values) => quantile([...values].sort((a, b) => a - b), 0.5);
 
 export function matches(s, f) {
   if (!KINDS[f.type].kinds.includes(s.kind)) return false;
@@ -311,20 +132,6 @@ export function evolution(sales, end = lastMonth(sales)) {
 }
 /** Fin du dernier mois de ventes, pour comparer des périodes entières (« 31 » suffit en ordre alphabétique). */
 export const lastMonth = (sales) => { const d = sales.reduce((m, s) => (s.date > m ? s.date : m), ''); return d && `${d.slice(0, 7)}-31`; };
-
-export function distance(lon1, lat1, lon2, lat2) {
-  const r = Math.PI / 180, x = (lon2 - lon1) * r * Math.cos(((lat1 + lat2) / 2) * r), y = (lat2 - lat1) * r;
-  return Math.hypot(x, y) * 6371008;
-}
-
-export function inPolygon(lon, lat, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
 
 function weightedQuantile(list, q) {
   const v = [...list].sort((a, b) => a.v - b.v), total = v.reduce((a, b) => a + b.w, 0);

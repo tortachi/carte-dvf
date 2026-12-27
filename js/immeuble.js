@@ -1,5 +1,5 @@
 // Immeuble, copropriété, collège de secteur et réseau mobile : règles de lecture des données publiques, sans affichage.
-import { distance, inPolygon } from './core.js';
+import { distance, inPolygon } from './base.js';
 
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 const SHORT = { AV: 'AVENUE', AVE: 'AVENUE', BD: 'BOULEVARD', BLD: 'BOULEVARD', BVD: 'BOULEVARD', R: 'RUE', PL: 'PLACE', CHE: 'CHEMIN', CH: 'CHEMIN', IMP: 'IMPASSE', ALL: 'ALLEE', RTE: 'ROUTE', SQ: 'SQUARE', CRS: 'COURS', QU: 'QUAI', RES: 'RESIDENCE', PAS: 'PASSAGE', ST: 'SAINT', STE: 'SAINTE', DR: 'DOCTEUR', GAL: 'GENERAL', GEN: 'GENERAL', MAL: 'MARECHAL', PDT: 'PRESIDENT', PRES: 'PRESIDENT', CDT: 'COMMANDANT', CNE: 'CAPITAINE', PROF: 'PROFESSEUR' };

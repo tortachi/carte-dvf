@@ -33,7 +33,7 @@ test('chaque nom importé entre modules est bien exporté', () => {
   const exported = (src) => [...src.matchAll(/^export (?:async )?(?:function|class) ([$\w]+)/gm)].map((m) => m[1])
     .concat([...src.matchAll(/^export (?:const|let) (.*)$/gm)].flatMap((m) => [...m[1].matchAll(/(?:^|, )([$\w]+)(?= =|,|;)/g)].map((x) => x[1])));
   for (const f of readdirSync(dir)) for (const [, names, mod] of read(f).matchAll(/^import \{([^}]*)\} from '\.\/([^']+)'/gm)) {
-    const have = exported(read(mod));
+    const src = read(mod), have = exported(src).concat([...src.matchAll(/^export \* from '\.\/([^']+)'/gm)].flatMap((m) => exported(read(m[1]))));
     for (const n of names.split(',').map((x) => x.trim())) assert.ok(have.includes(n), `${f} : ${n} absent de ${mod}`);
   }
 });

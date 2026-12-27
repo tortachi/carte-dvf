@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
 import { grouped, Indicators } from '../js/indicators.js';
 import { slices } from './tranches.mjs';
+import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
@@ -99,30 +100,38 @@ const buyPage = () => shell({
 <h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
 });
 
+const root = fileURLToPath(new URL('../', import.meta.url)), brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
+let known = null;
+/** Lit les ventes d'un département : son évolution, et les chiffres de chaque commune qui aura sa page. */
+async function survey([d, depName]) {
+  known ??= readFile(`${root}data/stats-com.json`, 'utf8').then(JSON.parse);
+  const coms = await known, homes = [], pages = [];
+  for (const f of await readdir(`${root}data/ventes/${d}`)) {
+    const code = f.slice(0, 5);
+    if (!coms[code]) continue;
+    const sales = unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`))));
+    const own = sales.filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement')).map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
+    for (const s of own) homes.push(s);
+    const c = summarize(code, sales);
+    if (c) pages.push([Object.assign(c, { depName, dep: d }), own]);
+  }
+  // Même période pour tout le département, même si une commune n'a pas eu de vente ces derniers mois.
+  const end = lastMonth(homes), all = evolution(homes, end);
+  return [all && brief(all), pages.map(([c, own]) => Object.assign(c, { evo: evolution(own, end) }))];
+}
+
 async function main() {
-  const root = fileURLToPath(new URL('../', import.meta.url)), json = async (f) => JSON.parse(await readFile(`${root}data/${f}`, 'utf8'));
+  const json = async (f) => JSON.parse(await readFile(`${root}data/${f}`, 'utf8'));
   const [stats, coms, geo] = await Promise.all([json('stats.json'), json('stats-com.json'), json('departements.json')]);
   const raw = await json('communes.json').catch(() => null), indic = raw && new Indicators(raw, { ...stats, com: coms });
   const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
   const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
   const deps = (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep)), list = [];
-  const evo = { dep: {}, com: {} }, brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
-  for (const d of deps) {
-    const homes = [], pages = [];
-    for (const f of await readdir(`${root}data/ventes/${d}`)) {
-      const code = f.slice(0, 5);
-      if (!coms[code]) continue;
-      const sales = unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`))));
-      const own = sales.filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement')).map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
-      for (const s of own) homes.push(s);
-      const c = summarize(code, sales);
-      if (c) pages.push([Object.assign(c, { depName: names[d], dep: d }), own]);
-    }
-    // Même période pour tout le département, même si une commune n'a pas eu de vente ces derniers mois.
-    const end = lastMonth(homes), all = evolution(homes, end);
-    if (all) evo.dep[d] = brief(all);
-    for (const [c, own] of pages) { c.evo = evolution(own, end); if (c.evo) evo.com[c.code] = brief(c.evo); list.push(c); }
-  }
+  const evo = { dep: {}, com: {} };
+  (await team(new URL(import.meta.url), deps.map((d) => [d, names[d]]))).forEach(([all, pages], i) => {
+    if (all) evo.dep[deps[i]] = all;
+    for (const c of pages) { if (c.evo) evo.com[c.code] = brief(c.evo); list.push(c); }
+  });
   await writeFile(`${root}data/evolution.json`, JSON.stringify(evo));
   if (indic) {
     indic.stats.evo = evo;
@@ -162,4 +171,5 @@ async function main() {
   if (urls.length > 50000) throw new Error('Plan du site : plus de 50 000 adresses, à découper');
   console.log(`${list.length} communes, ${priced.length} départements, ${(bytes / 1e6).toFixed(0)} Mo`);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (!isMainThread) serve(survey);
+else if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
