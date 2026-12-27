@@ -208,7 +208,7 @@ const SOURCES = {
     const list = await (await get('https://geo.api.gouv.fr/communes?fields=code,mairie,centre&type=arrondissement-municipal,commune-actuelle')).json(), towns = list.map((c) => [c.code, ...(c.mairie || c.centre).coordinates]).filter((c) => c[1] && !/^(975|98)/.test(c[0]));
     // Par département : sur un lot trop étendu, l'IGN arrondit les altitudes ou refuse de répondre.
     const parts = Object.values(Object.groupBy(towns, (c) => c[0].slice(0, c[0].startsWith('97') ? 3 : 2)));
-    await Promise.all(Array.from({ length: 5 }, async () => { while (parts.length) {
+    await Promise.all(Array.from({ length: 2 }, async () => { while (parts.length) {
       const part = parts.pop(), r = await retry(async () => { const x = await fetch('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(60000), body: JSON.stringify({ lon: part.map((c) => c[1]).join('|'), lat: part.map((c) => c[2]).join('|'), resource: 'ign_rge_alti_wld', delimiter: '|', zonly: 'true' }) }); if (!x.ok) throw new Error(`altitudes : HTTP ${x.status}`); return x.json(); }, 3);
       if (r.elevations.length !== part.length) throw new Error('altitudes incomplètes');
       part.forEach((c, j) => c.push(r.elevations[j]));

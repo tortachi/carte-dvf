@@ -67,6 +67,7 @@ jobs:
             data/lieux
             data/velo
             data/zfe.json
+            data/zfe-cadres.json
             data/aoc.json
           key: publics-${{ steps.src.outputs.mois }}-${{ hashFiles('scripts/build-communes.mjs', 'scripts/build-equipements.mjs', 'scripts/build-immeubles.mjs', 'scripts/build-autour.mjs', 'scripts/editions.mjs', 'js/equip.js', 'js/immeuble.js') }}
           restore-keys: publics-
@@ -105,6 +106,7 @@ jobs:
             data/lieux
             data/velo
             data/zfe.json
+            data/zfe-cadres.json
             data/aoc.json
           key: ${{ steps.publics.outputs.cache-primary-key }}
       - name: Écrire les pages par commune
@@ -122,14 +124,15 @@ jobs:
           au_moins 30000 data/ventes
           au_moins 1500 data/index
           au_moins 1500 data/equip
-          au_moins 3000 data/copro
+          au_moins 15000 data/copro
           au_moins 1500 data/mobile
           au_moins 1500 data/accidents
           au_moins 1300 data/lieux
           au_moins 3000 data/velo
+          au_moins 120 data/indicateurs
           au_moins 300 data/qpv
           au_moins 18000 prix
-          for f in data/stats.json data/stats-com.json data/evolution.json data/communes.json data/qpv.json data/irve.json data/zfe.json data/aoc.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
+          for f in data/stats.json data/stats-com.json data/evolution.json data/communes.json data/qpv.json data/irve.json data/zfe.json data/zfe-cadres.json data/aoc.json data/indicateurs/resume.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
       - name: Assembler le site
         run: |
           mkdir _site
@@ -162,7 +165,7 @@ jobs:
           timeout: 600000
       - name: Vérifier le site en ligne
         run: |
-          for p in "" js/app.js manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json nouveautes/ mentions/ sitemap.xml; do
+          for p in "" js/app.js data/indicateurs/resume.json manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json nouveautes/ mentions/ sitemap.xml; do
             curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}$p"
           done
 

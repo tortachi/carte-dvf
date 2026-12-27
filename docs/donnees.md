@@ -54,6 +54,8 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - le [registre national des copropriétés](https://www.data.gouv.fr/datasets/registre-national-dimmatriculation-des-coproprietes) de l'Anah, actualisé chaque jour. Le nom d'un syndic bénévole ou d'une personne à son compte n'est jamais repris : seuls figurent les syndics professionnels qui gèrent au moins dix copropriétés ;
 - les [sites mobiles](https://www.data.gouv.fr/datasets/mon-reseau-mobile) de l'Arcep, chaque trimestre.
 
+À la publication, `npm run pages` découpe ces indicateurs dans `data/indicateurs/` : un résumé national, un fichier par département et un par thème. Le navigateur ne lit que ceux de l'écran affiché.
+
 ## Autour d'un logement
 
 `scripts/build-autour.mjs` lit chaque mois :

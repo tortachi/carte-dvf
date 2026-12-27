@@ -1,6 +1,6 @@
 // Page « Préparer un achat » : prêt, communes à portée, comparaison.
 import { h, n0, eur, eurm2, m2, plural } from './ui.js';
-import { slug, pagePath } from './pages.js';
+import { depOf, slug, pagePath } from './pages.js';
 import { Indicators } from './indicators.js';
 import { FEES, loan, maxPrice, reachable, TYPES } from './pret.js';
 
@@ -33,7 +33,13 @@ function writeHash() {
 const once = (fn) => { let p; return () => (p ??= fn().catch((e) => { p = null; throw e; })); };
 const json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`); return r.json(); };
 const list = once(async () => { const d = await json('communes.json'); d.by = new Map(d.communes.map((c) => [c[1], c])); return d; });
-const indicators = once(async () => { const [raw, stats, com, evo] = await Promise.all(['communes', 'stats', 'stats-com', 'evolution'].map((f) => json(`../data/${f}.json`).catch((e) => { if (f !== 'evolution') throw e; }))); return new Indicators(raw, { ...stats, com, evo }); });
+const resume = once(async () => new Indicators(await json('../data/indicateurs/resume.json'), {})), slices = new Map();
+/** Indicateurs des communes comparées : seuls leurs départements sont chargés. */
+async function indicators(codes) {
+  const ind = await resume();
+  await Promise.all([...new Set(codes.map((c) => `d-${depOf(c)}`))].map((d) => { if (!slices.has(d)) slices.set(d, once(async () => ind.add(d, await json(`../data/indicateurs/${d}.json`)))); return slices.get(d)(); }));
+  return ind;
+}
 const nice = (c) => c[0].replace(/ Arrondissement$/, ' arrondissement');
 const link = (d, c) => h('a', { href: `../${pagePath(c[1], c[0], d.deps[c[2]])}` }, nice(c));
 const failed = (retry) => h('p', { role: 'alert' }, 'Les données des communes ne répondent pas. ', h('button', { type: 'button', class: 'link', onclick: retry }, 'Réessayer'));
@@ -113,14 +119,14 @@ async function showCompare() {
   const run = ++runCompare, box = $('comparer');
   $('ajout').replaceChildren(...(compared.length < LAST ? picker('f-ajout', compared.length ? 'Ajouter une commune' : 'Première commune', '', (c, input) => { input.value = ''; add(c[1]); $('f-ajout')?.focus(); }) : [h('p', { class: 'note' }, 'Trois communes au plus. Retirez-en une pour en ajouter une autre.')]));
   if (!compared.length) return box.replaceChildren();
-  let d, ind; try { [d, ind] = await Promise.all([list(), indicators()]); } catch { if (run === runCompare) box.replaceChildren(failed(showCompare)); return; }
+  let d, ind; try { d = await list(); ind = await indicators(compared.filter((c) => d.by.has(c))); } catch { if (run === runCompare) box.replaceChildren(failed(showCompare)); return; }
   if (run !== runCompare) return;
   const cs = compared.map((c) => d.by.get(c)).filter(Boolean);
   if (!cs.length) return box.replaceChildren(h('p', {}, 'Ces communes n’ont pas assez de ventes pour être comparées.'));
   const none = () => h('span', { class: 'none' }, 'non publié'), few = () => h('span', { class: 'none' }, 'trop peu de ventes'), price = (k) => cs.map((c) => { const v = c[TYPES[k]]; return v ? `${eurm2(v[0])}${v[1] ? '' : ' *'}` : few(); });
   const profiles = cs.map((c) => ind.profile(c[1]).rows), labels = new Map();
   for (const p of profiles) for (const r of p) if (!labels.has(r.label)) labels.set(r.label, r.year);
-  const order = Object.keys(Object.fromEntries(ind.profile('75056').rows.concat(...profiles).map((r) => [r.label, 1])));
+  const order = Object.keys(Object.fromEntries(profiles.flat().map((r) => [r.label, 1])));
   const rows = [['Prix des maisons', price('maison')], ['Prix des appartements', price('appartement')], [`Surface pour ${eur(state.prix)}`, cs.map((c) => { const v = c[TYPES[state.type]]; return v ? m2(Math.floor(state.prix / v[0])) : few(); })],
     ...order.filter((l) => labels.has(l)).map((l) => [[l, labels.get(l) ? h('small', {}, ` ${labels.get(l)}`) : ''], profiles.map((p) => p.find((r) => r.label === l)?.value ?? none())])];
   box.replaceChildren(h('div', { class: 'scroll' }, h('table', { class: 'versus' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Indicateur'), cs.map((c) => h('th', { scope: 'col' }, link(d, c), h('button', { type: 'button', class: 'link', 'aria-label': `Retirer ${nice(c)}`, onclick: () => drop(c[1]) }, 'Retirer'))))),

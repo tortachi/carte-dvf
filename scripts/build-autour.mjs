@@ -4,7 +4,7 @@
 //   data/velo/       [[1 séparé ou 2 sur chaussée, longitude, latitude, longitude, latitude, …], …]
 //   data/zfe.json    zones à faibles émissions en vigueur
 // Usage : node scripts/build-autour.mjs [accidents|lieux|velo|zfe]
-import { access, writeFile } from 'node:fs/promises';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -81,13 +81,19 @@ const SOURCES = {
   },
 };
 
+/** Cadre [ouest, sud, est, nord] d'un tracé. */
+export function frame(coordinates) {
+  const p = coordinates.flat(Infinity), x = p.filter((_, i) => i % 2 === 0), y = p.filter((_, i) => i % 2);
+  return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
+}
 async function lowEmissionZones() {
   const file = fileURLToPath(new URL('../data/zfe.json', import.meta.url)), day = new Date().toISOString().slice(0, 10);
   try {
     await within(LIMIT / 5, async () => {
       const url = (await resources('625438b890bf88454b283a55')).find((r) => r.title === 'aires.geojson')?.url, list = zones((await (await page(url)).json()).features, day);
       if (list.length < 5) throw new Error('presque vide');
-      await writeFile(file, JSON.stringify({ type: 'FeatureCollection', features: list.map((f) => ({ ...f, geometry: { type: f.geometry.type, coordinates: lighten(f.geometry.coordinates) } })) }));
+      const features = list.map((f) => ({ ...f, geometry: { type: f.geometry.type, coordinates: lighten(f.geometry.coordinates) } }));
+      await writeFile(file, JSON.stringify({ type: 'FeatureCollection', features }));
       console.log(`${list.length} zones à faibles émissions`);
     });
   } catch (e) {
@@ -98,6 +104,10 @@ async function lowEmissionZones() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const names = process.argv.slice(2);
-  if (!names.length || names.includes('zfe')) await lowEmissionZones();
+  if (!names.length || names.includes('zfe')) {
+    await lowEmissionZones();
+    const file = new URL('../data/zfe.json', import.meta.url);
+    await writeFile(new URL('../data/zfe-cadres.json', import.meta.url), JSON.stringify(JSON.parse(await readFile(file, 'utf8')).features.map((f) => frame(f.geometry.coordinates))));
+  }
   if (!names.length || names.some((k) => k !== 'zfe')) await harvest(SOURCES, names.filter((k) => k !== 'zfe'), out);
 }

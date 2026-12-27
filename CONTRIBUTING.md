@@ -32,6 +32,7 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/context.js` | Couches publiques et environnement d'une parcelle |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |
+| `scripts/tranches.mjs` | Découpe des indicateurs par département et par thème, lue par le navigateur |
 | `js/autour.js` | Règles testées : accidents, pistes, pente, zones à faibles émissions, cultures |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |

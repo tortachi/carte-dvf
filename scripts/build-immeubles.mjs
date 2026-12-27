@@ -29,7 +29,7 @@ const SOURCES = {
     const file = process.env.RNIC_CSV || join(dir, 'rnic.csv'), tiles = new Map(), clients = new Map(); let n = 0;
     if (!process.env.RNIC_CSV) await download(RNIC, file);
     await rows(file, splitCsv, ['longitude', 'latitude', 'numero_voie_adresse', 'type_syndic', 'raison_sociale_representant_legal', 'nombre_lots_habitation', 'nombre_total_lots', 'periode_construction', 'date_reglement_copropriete', 'reference_cadastrale_1'], (r) => {
-      const c = coownership(r); if (c) { n++; clients.set(c[7], (clients.get(c[7]) || 0) + 1); add(tiles, tileOf(c[0] * 4, c[1] * 4), c); }
+      const c = coownership(r); if (c) { n++; clients.set(c[7], (clients.get(c[7]) || 0) + 1); add(tiles, tileOf(c[0] * 8, c[1] * 8), c); }
     });
     // Un nom qui gère moins de dix copropriétés peut être celui d'une personne.
     for (const l of tiles.values()) for (const c of l) if (c[7] && c[7] !== 'bénévole' && clients.get(c[7]) < 10) c[7] = 'professionnel';

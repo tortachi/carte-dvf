@@ -143,8 +143,8 @@ function tileLists(folder, tiles) {
     return tileCache.get(k);
   }));
 }
-// Carreaux de 0,05° pour les copropriétés, trop nombreuses dans les grandes villes.
-const coproTiles = async (box) => (await tileLists('copro', tilesIn(box.map((x) => x * 4)))).flat();
+// Carreaux de 0,025° pour les copropriétés, trop nombreuses dans les grandes villes.
+const coproTiles = async (box) => (await tileLists('copro', tilesIn(box.map((x) => x * 8)))).flat();
 const pairs = (l) => { const out = []; for (let i = 0; i < l.length; i += 2) out.push([l[i], l[i + 1]]); return out; };
 /** Aménagements cyclables ; un tronçon est rangé dans le carreau de 0,1° où il commence. */
 const lanes = async (box) => (await tileLists('velo', tilesIn(box.map((x) => x * 2)))).flat();
@@ -257,11 +257,13 @@ function reach(at) {
   return [h('p', {}, h('b', {}, 'Où aller en 15 minutes ?')), h('div', { class: 'actions' }, buttons), out];
 }
 let zfe = null;
-const zfeList = () => (zfe ??= json('data/zfe.json').then((d) => d.features).catch((e) => { zfe = null; throw e; }));
+const zfeAll = () => (zfe ??= json('data/zfe.json').then((d) => d.features).catch((e) => { zfe = null; throw e; }));
+/** Le tracé des zones est lourd : il n'est lu que si le point tombe dans le cadre de l'une d'elles. */
+const zfeList = async ([x, y]) => (await json('data/zfe-cadres.json')).some(([w, s, e, n]) => x >= w && x <= e && y >= s && y <= n) ? zfeAll() : [];
 const CRITAIR = (v) => (v > 5 ? 'les voitures sans vignette Crit’Air n’y sont pas admises' : v ? `les voitures Crit’Air ${v} et plus anciennes n’y sont pas admises` : 'aucune règle déclarée pour les voitures');
 const moving = async (at, id) => {
   const [x, y] = at, box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d], ko = () => null;
-  const [hits, paths, zones] = await Promise.all([tileLists('accidents', tilesIn(box(0.002))).then((l) => l.flat()).catch(ko), lanes(box(0.05)).catch(ko), zfeList().catch(ko)]);
+  const [hits, paths, zones] = await Promise.all([tileLists('accidents', tilesIn(box(0.002))).then((l) => l.flat()).catch(ko), lanes(box(0.05)).catch(ko), zfeList(at).catch(ko)]);
   const today = new Date().toISOString().slice(0, 10), years = hits?.length ? [Math.min(...hits.map((r) => r[2])), Math.max(...hits.map((r) => r[2]))] : null, n = hits && crashes(hits, at), all = n && n[0] + n[1] + n[2];
   const near = paths && [1, 2].map((k) => Math.min(...paths.filter((p) => p[0] === k).map((p) => toLine(at, p.slice(1))), Infinity)), rule = zones && lowEmission(zones, at, today);
   return [...reach(at),

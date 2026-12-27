@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
 import { grouped, Indicators } from '../js/indicators.js';
+import { slices } from './tranches.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
@@ -123,7 +124,12 @@ async function main() {
     for (const [c, own] of pages) { c.evo = evolution(own, end); if (c.evo) evo.com[c.code] = brief(c.evo); list.push(c); }
   }
   await writeFile(`${root}data/evolution.json`, JSON.stringify(evo));
-  if (indic) indic.stats.evo = evo;
+  if (indic) {
+    indic.stats.evo = evo;
+    await rm(`${root}data/indicateurs`, { recursive: true, force: true }); await mkdir(`${root}data/indicateurs`);
+    const paged = new Set(list.map((c) => c.code));
+    await Promise.all(Object.entries(slices(indic, (c) => paged.has(c), await json('aoc.json').catch(() => null))).map(([k, v]) => writeFile(`${root}data/indicateurs/${k}.json`, JSON.stringify(v))));
+  }
   const tiles = new Map();
   for (const c of list) if (c.lon !== null) { const k = tileOf(c.lon, c.lat); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(c); }
   const near = (c) => {

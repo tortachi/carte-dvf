@@ -1,4 +1,6 @@
-// Indicateurs publics par commune (data/communes.json) : cartes thématiques et portrait de commune.
+// Indicateurs publics par commune : cartes thématiques et portrait de commune.
+// À la publication, la classe lit toutes les communes (data/communes.json). Dans le navigateur, elle part du
+// résumé national et reçoit les départements et les thèmes au fur et à mesure (data/indicateurs/).
 import { breaks, quantile } from './core.js';
 import { n0, eur } from './ui.js';
 
@@ -37,7 +39,7 @@ export const THEMES = {
 export const trendClass = ([v, net]) => (!net ? 2 : v <= -5 ? 0 : v < 0 ? 1 : v < 5 ? 3 : 4);
 export const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
 // Portrait de commune : une rubrique, puis ses lignes.
-const PROFILE = {
+export const PROFILE = {
   'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
   Habitants: ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom'],
   'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
@@ -45,7 +47,7 @@ const PROFILE = {
   'Énergie et climat': ['conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
   Sécurité: ['camb'],
 };
-const EXTRA = {
+export const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
   piec: { label: 'Pièces par logement, en moyenne', f: d1 },
@@ -69,17 +71,28 @@ export class Indicators {
     Object.assign(this, raw);
     this.ix = Object.fromEntries(raw.fields.map((k, i) => [k, i]));
     this.stats = stats;
-    this.dep = {}; this.scales = {}; this.fr = {};
+    this.com = raw.com || {}; this.columns = {}; this.wine = {}; this.loaded = new Set();
+    this.dep = raw.dep || {}; this.scales = raw.scales || {}; this.fr = raw.fr || {};
+  }
+  /** Ajoute un département. Ses colonnes sont relues par leur nom : le résumé en mémoire peut être plus ancien. */
+  add(name, { fields, com, noms, vins }) {
+    const from = Object.keys(this.ix).map((k) => fields.indexOf(k));
+    for (const [c, row] of Object.entries(com)) this.com[c] = from.map((i) => row[i] ?? null);
+    for (const [c, l] of Object.entries(vins)) this.wine[c] = l.map((i) => noms[i]);
+    this.loaded.add(name);
   }
   value(key, code) {
+    const row = this.com[code], i = this.ix[key];
+    if (row && i !== undefined) return row[i] ?? null;
+    if (this.columns[key]) return this.columns[key][code] ?? null;
     if (key === 'tend') return this.stats?.evo?.com[code] ?? null;
     if (key === 'rendement') {
       const s = this.stats?.com[code], l = this.value('loyA', code);
       return l && s && s[5] >= 30 ? (l * 12 * 100) / s[2] : null;
     }
-    return this.com[code]?.[this.ix[key]] ?? null;
+    return null;
   }
-  has(key) { return key === 'tend' ? !!this.stats?.evo : key === 'rendement' ? 'loyA' in this.ix : key in this.ix; }
+  has(key) { return key in this.ix || (key === 'tend' ? !!this.stats?.evo : key === 'rendement' && 'loyA' in this.ix); }
   #weighted(key) {
     const out = [];
     for (const code of Object.keys(this.com)) { const v = this.value(key, code); if (v !== null) out.push([v, this.value('pop', code) || 1, code]); }
@@ -112,7 +125,7 @@ export class Indicators {
       return v === null ? null : { group, label: t.label, value: k === 'tend' ? trendText(v) : t.f(v), france: t.solo ? '' : t.f(this.france(k)), note: t.note, year: this.years[k === 'rendement' ? 'loyA' : k] };
     }).filter(Boolean);
     const abc = this.value('abc', code);
-    return { rows, abc: abc && (ABC[abc] || abc), radon: this.value('radon', code), small: !!this.value('pvd', code) };
+    return { rows, page: !!this.value('page', code), wines: this.wine[code] || [], abc: abc && (ABC[abc] || abc), radon: this.value('radon', code), small: !!this.value('pvd', code) };
   }
 }
 /** Regroupe des lignes par rubrique, dans l'ordre : [[rubrique, lignes], …]. */

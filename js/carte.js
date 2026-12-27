@@ -5,7 +5,7 @@ import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
 import { css, dark, EMPTY, isLocal, LOCAL_ZOOM, map, natMetric, ramp, state, writeHash } from './etat.js';
-import { filtered, indic, indicators, national, scale, stats, status, themed, towns, trends } from './donnees.js';
+import { column, filtered, indic, indicators, national, scale, stats, status, themed, towns, trends } from './donnees.js';
 import { addRasters, closeLayers, liveAt, loadLive, shadePrices } from './couches.js';
 import { openSheet, render } from './panneau.js';
 import { runEstimate } from './estimation.js';
@@ -41,7 +41,7 @@ export function paintParcels() {
 
 let natDone = {};
 export function paintNational() {
-  if (!isLocal()) { national(); if (map.getZoom() > 6.5) towns(); if (state.theme === 'tend') trends(); else if (state.theme !== 'prix') indicators(); }
+  if (!isLocal()) { national(); if (map.getZoom() > 6.5) towns(); if (state.theme === 'tend') trends(); else if (state.theme !== 'prix') { indicators(); if (map.getZoom() > 6.5) column(state.theme); } }
   if (!stats) return;
   const m = natMetric(), enough = (v) => v && v[m] && v[m + 3] >= 5, theme = themed() && state.theme, colors = ramp(family());
   if (theme === 'tend') natScale = { dep: true, com: true };
@@ -54,12 +54,12 @@ export function paintNational() {
   }
   if (!map.getSource('dep')) return;
   const deps = theme && theme !== 'tend' && indic.departments(theme);
-  const z = map.getZoom(), stamp = [state.theme, !!theme, m, !!stats.com].join();
+  const z = map.getZoom(), stamp = [state.theme, !!theme, m, !!stats.com, !!indic?.columns[theme]].join();
   for (const [key, src, sourceLayers] of [['dep', 'dep', [undefined]], ['com', 'adm', ['commune', 'arrondissement_municipal']]]) {
     // Des milliers de communes : on ne les colorie qu'à l'échelle utile, et une fois par thème.
     if (natDone[key] === stamp || (key === 'dep' ? z > 8.5 : z < 7.5 || z > LOCAL_ZOOM + 0.2)) continue;
     natDone[key] = stamp;
-    const ids = new Set([...Object.keys(stats[key] || {}), ...Object.keys((theme === 'tend' && stats.evo[key]) || {}), ...(key === 'com' && indic ? Object.keys(indic.com) : key === 'dep' && deps ? Object.keys(deps) : [])]);
+    const ids = new Set([...Object.keys(stats[key] || {}), ...Object.keys((theme === 'tend' && stats.evo[key]) || {}), ...(key === 'com' && indic ? Object.values(indic.columns).flatMap(Object.keys) : key === 'dep' && deps ? Object.keys(deps) : [])]);
     for (const id of ids) {
       const v = areaValue(key, id);
       const color = v === null ? null : colors[areaClass(key, id, v)];
