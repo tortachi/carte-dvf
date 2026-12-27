@@ -48,6 +48,10 @@ npm test
 - Les pages par commune sont indexables : jamais de vente, d'adresse ni de parcelle, et au moins dix ventes derrière chaque prix.
 - `npm test` doit passer.
 
+## Proposer un changement
+
+Chaque évolution passe par une PR. Sa section « Nouveauté », écrite pour les visiteurs, paraît sur la page `nouveautes/` à la publication, sous le titre de la PR ; elle reste vide pour un changement technique.
+
 ## Ajouter une donnée
 
 - **Par commune** : une fonction dans `SOURCES` (`scripts/build-communes.mjs`), puis une entrée dans `THEMES` (`js/indicators.js`).
