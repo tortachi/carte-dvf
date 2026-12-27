@@ -45,12 +45,30 @@ th[scope=row] a, .near a { padding: 10px 0; margin: -10px 0; }
 .near { list-style: none; margin: 0; padding: 0; columns: 2 280px; column-gap: 40px; }
 .near li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .near span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+.form label { font-size: 14px; color: var(--ink-2); }
+.form .wide, .form .found, .form > p { grid-column: 1 / -1; }
+.form .found { margin: 0; width: 100%; }
+.form :is(input, select) { display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; }
+.form [aria-invalid=true] { border: 2px solid var(--bar); }
+button { font: inherit; color: inherit; cursor: pointer; background: none; }
+.link { border: 0; padding: 10px 0; margin: -10px 0; text-decoration: underline; text-underline-offset: 3px; }
+.link:disabled { color: var(--ink-2); text-decoration: none; cursor: default; }
+summary { cursor: pointer; min-height: 44px; line-height: 44px; }
+.reach th small { display: block; }
+.versus thead :is(a, button) { display: block; margin-left: auto; text-align: right; }
+.versus thead .link { padding: 6px 0; margin: 0 0 0 auto; }
+.versus thead th { white-space: normal; vertical-align: top; color: var(--ink); }
 .news h3 { margin: 18px 0 2px; font-size: 17px; }
 .news p { max-width: 60ch; margin: 0 0 6px; }
 .note, footer { color: var(--ink-2); font-size: 14px; }
 footer { margin-top: 56px; padding-bottom: 40px; }
 footer p { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 520px) {
+  .form { grid-template-columns: 1fr 1fr; align-items: end; }
+  .versus { table-layout: fixed; font-size: 14px; }
+  .versus :is(th, td) { white-space: normal; padding-left: 8px; overflow-wrap: break-word; hyphens: auto; }
+  .versus th:first-child { padding-left: 0; }
   body { font-size: 15.5px; }
   th, td { padding-left: 10px; }
   nav [aria-current]:not(:only-child) { display: none; }

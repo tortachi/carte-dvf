@@ -15,6 +15,7 @@ export const mentions = () => shell({
 <h2>Vie privée</h2>
 <p>Ce site n’a ni compte, ni publicité, ni mesure d’audience, et il ne dépose pas de cookie.</p>
 <p><b>Sur votre appareil.</b> Vos biens enregistrés, vos dernières recherches et le choix du mode sombre restent dans votre navigateur. Effacer les données du site dans votre navigateur les supprime.</p>
+<p><b>Vos revenus.</b> S’ils sont saisis sur la page « Préparer un achat », ils ne quittent pas votre appareil et ne sont pas gardés. Le prix et l’apport figurent dans l’adresse de la page : évitez de la partager si vous voulez les garder pour vous.</p>
 <p><b>Chez l’hébergeur.</b> GitHub enregistre l’adresse IP des visiteurs pour des raisons de sécurité, selon <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">sa politique de confidentialité</a>.</p>
 <p><b>Auprès de services publics.</b> Votre navigateur interroge directement l’IGN pour le fond de carte et les adresses que vous cherchez. Quand vous ouvrez une parcelle ou affichez une couche, il demande aussi l’endroit concerné à l’IGN, à l’ADEME ou à l’Éducation nationale. Ces services voient alors votre adresse IP.</p>
 <p><b>Votre position.</b> Elle n’est demandée que si vous touchez le bouton de localisation. Elle sert à centrer la carte, qui charge ensuite le fond de cet endroit auprès de l’IGN.</p>
