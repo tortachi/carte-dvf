@@ -6,6 +6,7 @@ import { all, loadVisible, status, visible } from './donnees.js';
 import { drawSales, drawTarget, hidden, selectParcel, tap } from './carte.js';
 import { openSheet, render, saleRow } from './panneau.js';
 import { geocode, suggest } from './recherche.js';
+import { LIMITS, printReport, radius, rangeBar, roundPrice } from './rapport.js';
 
 /* ---------- Estimation ---------- */
 export function estimateFrom(s, at) {
@@ -34,6 +35,7 @@ export async function runEstimate() {
   if (!e.point && e.label.trim().length > 3) { const hit = (await geocode(e.label, 'address').catch(() => []))[0]; if (hit) { e.point = hit.center; e.label = hit.label; } }
   if (!e.point) return say('Indiquez une adresse, ou placez le bien sur la carte.');
   if (!(+e.area >= 9)) { state.estOut = null; drawTarget(); render(); $('view').querySelector('input[required]')?.focus(); return; }
+  const subject = { ...e }; // la saisie peut changer pendant le calcul ou après
   state.estOut = { ok: false, msg: 'Recherche des ventes comparables…' };
   drawTarget(); render(); openSheet(true);
   // Le niveau 13 couvre le rayon de recherche et charge les communes voisines.
@@ -44,7 +46,8 @@ export async function runEstimate() {
   await new Promise((r) => setTimeout(r, 120));
   if (run !== estRun) return;
   if (!visible().some((c) => c.status === 'ready')) return say('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion et relancez l’estimation.');
-  const out = estimate(all, { kind: e.kind, area: +e.area, rooms: +e.rooms || 0, land: +e.land || 0, lon: e.point[0], lat: e.point[1] });
+  const out = estimate(all, { kind: subject.kind, area: +subject.area, rooms: +subject.rooms || 0, land: +subject.land || 0, lon: subject.point[0], lat: subject.point[1] });
+  out.subject = subject;
   if (!out.ok) out.msg = `Seulement ${plural(out.count, 'vente comparable', 'ventes comparables')} dans un rayon de 4 km : c’est trop peu pour estimer ce bien.`;
   state.estOut = out; state.tab = 'estimer';
   drawSales(); render();
@@ -52,12 +55,10 @@ export async function runEstimate() {
 }
 function estimateResult(o) {
   if (!o.ok) return h('p', { class: 'flag', role: 'status' }, o.msg);
-  const r = (x) => { const st = x > 200000 ? 5000 : 1000; return Math.round(x / st) * st; };
-  const pos = o.high > o.low ? ((o.mid - o.low) / (o.high - o.low)) * 100 : 50;
-  return h('div', {}, h('p', { class: 'hero' }, n0(r(o.mid)), h('small', {}, ' €')),
-    h('div', { class: 'range' }, h('i', { style: `left:${pos}%` })), h('div', { class: 'ends' }, h('span', {}, eur(r(o.low))), h('span', {}, eur(r(o.high)))),
-    h('p', {}, `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${o.radius < 1000 ? o.radius + ' m' : o.radius / 1000 + ' km'}. Fiabilité ${o.confidence}.`),
-    h('p', {}, h('a', { href: `acheter/#prix=${r(o.mid)}` }, 'Simuler le prêt pour ce prix')),
-    h('p', { class: 'note' }, 'Lors de nos tests sur des ventes de 2025, environ sept prix réels sur dix tombaient dans la fourchette. L’état du bien, l’étage et la vue ne figurent pas dans les données : cette indication ne remplace pas l’avis d’un professionnel.'),
+  return h('div', {}, h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
+    ...rangeBar(o),
+    h('p', {}, `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${radius(o.radius)}. Fiabilité ${o.confidence}.`),
+    h('p', { class: 'actions' }, h('button', { class: 'btn', onclick: () => printReport(o) }, 'Imprimer ou enregistrer en PDF'), h('a', { class: 'btn', href: `acheter/#prix=${roundPrice(o.mid)}` }, 'Simuler le prêt')),
+    h('p', { class: 'note' }, LIMITS),
     h('h3', {}, 'Les ventes les plus comparables'), h('ul', { class: 'sales' }, o.comps.slice(0, 12).map(({ sale, d }) => h('li', {}, saleRow(sale, `${day(sale.date)}, à ${n0(d)} m`)))));
 }

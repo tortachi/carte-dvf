@@ -54,6 +54,9 @@ export function shell({ title, description, path, crumbs, body, depth = 0, scrip
 ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}apercu.jpg">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="manifest" href="${up}manifest.webmanifest">
+<link rel="apple-touch-icon" href="${up}icons/apple-180.png">
+<meta name="apple-mobile-web-app-title" content="Au m²">
 <link rel="stylesheet" href="${up}pages.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${script ? `\n<script type="module" src="${up}js/${script}"></script>` : ''}
 </head><body>

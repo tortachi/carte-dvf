@@ -249,3 +249,23 @@ legend { padding: 0 0 2px; font-weight: 650; }
   td button { min-height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #progress::before { animation-duration: 3s; } }
+
+/* Rapport d'estimation : invisible à l'écran, seul sur le papier, toujours en clair. */
+#report { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm 15mm; }
+  html:has(body.report) { background: #fff; }
+  html:has(body.report), body.report { height: auto; overflow: visible; }
+  body.report { --ink: #1b2340; --ink-2: #535c78; --line: #d8dce6; --paper: #fff; --r0: #e8a0a9; --r2: #bd4560; color: var(--ink); background: #fff; color-scheme: light; font-size: 14px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body.report > * { display: none !important; }
+  body.report > #report { display: block !important; }
+  #report .brand { display: flex; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 22px; }
+  #report .brand b { font-size: 20px; font-weight: 750; font-stretch: 78%; }
+  #report h1 { white-space: normal; font-size: 25px; line-height: 1.2; font-weight: 700; font-stretch: 88%; margin: 0 0 4px; }
+  #report h2 { font-size: 16px; break-after: avoid; }
+  #report table { font-size: 12.5px; }
+  #report th { font-size: 12px; }
+  #report :is(th, td) { padding: 5px 0 5px 12px; white-space: nowrap; }
+  #report :is(th, td):first-child { padding-left: 0; white-space: normal; }
+  #report tr, #report p { break-inside: avoid; }
+}

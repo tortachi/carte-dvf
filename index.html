@@ -14,6 +14,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://tortachi.github.io/carte-dvf/">
 <meta name="theme-color" content="#1b2340">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-title" content="Au m²">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23932a4b' d='M3 6l15-3 2 13-14 4z'/><path fill='%23e8a0a9' d='M20 3l9 3-3 11-4-1z'/><path fill='%231b2340' d='M6 22l20-4 3 11H8z'/></svg>">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://data.geopf.fr" crossorigin>
@@ -33,6 +36,7 @@
 <link rel="modulepreload" href="js/panneau.js">
 <link rel="modulepreload" href="js/estimation.js">
 <link rel="modulepreload" href="js/recherche.js">
+<link rel="modulepreload" href="js/rapport.js">
 <link rel="modulepreload" href="js/commandes.js">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
@@ -66,6 +70,7 @@
   <footer>
     <p><a href="prix/">Prix par département et par commune</a></p>
     <p><a href="acheter/">Préparer un achat : prêt, budget, communes</a></p>
+    <p id="install" hidden></p>
     <p><a href="nouveautes/">Nouveautés</a></p>
     <p><a href="https://github.com/tortachi/carte-dvf/issues/new/choose" target="_blank" rel="noopener">Signaler une erreur</a></p>
     <p><a href="mentions/">Mentions légales et vie privée</a></p>
@@ -83,6 +88,7 @@
 <div id="legend" hidden></div>
 <div id="status" role="status" hidden></div>
 <div id="tip" hidden></div>
+<section id="report" aria-hidden="true"></section>
 <noscript>Cette carte a besoin de JavaScript.</noscript>
 </body>
 </html>
