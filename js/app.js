@@ -1,12 +1,21 @@
 // Démarrage.
 import { AttributionControl, GeolocateControl, Map as GLMap, NavigationControl, ScaleControl } from '../vendor/maplibre-gl.mjs';
-import { untip } from './ui.js';
+import { $, h, untip } from './ui.js';
 import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
 import { loadVisible, national, rescan, status } from './donnees.js';
 import { onClick, onMove, paintNational, paintParcels, setBase } from './carte.js';
 import { layersPanel, loadLive } from './couches.js';
 import { render, setSheet } from './panneau.js';
 import { controls } from './commandes.js';
+
+/** Site installable : le bouton n'apparaît que si le navigateur le permet ; l'iPhone n'offre qu'un menu, expliqué en une phrase. */
+function installHint() {
+  const box = $('install'), show = (...kids) => { box.replaceChildren(...kids); box.hidden = false; };
+  if (navigator.standalone === false) show('Sur votre écran d’accueil : touchez Partager, puis « Sur l’écran d’accueil ».');
+  addEventListener('beforeinstallprompt', (e) => show(h('button', { type: 'button', class: 'link', onclick: () => { box.hidden = true; e.prompt(); } }, 'Installer sur cet appareil')));
+  addEventListener('appinstalled', () => { box.hidden = true; });
+}
+installHint();
 
 async function start() {
   const at = readHash();
