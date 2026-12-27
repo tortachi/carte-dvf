@@ -28,10 +28,10 @@ const int = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const dec = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 // La police n'a pas d'espace fine insécable lisible : on emploie l'insécable normale.
 export const n0 = (x) => int.format(x).replace(/\u202f/g, '\u00a0');
-export const eur = (x) => `${n0(x)} €`;
-export const eurm2 = (x) => `${x < 100 ? dec.format(x) : n0(x)} €/m²`;
-export const m2 = (x) => `${n0(x)} m²`;
-export const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${dec.format(Math.abs(x * 100))} %`;
+export const eur = (x) => `${n0(x)} €`;
+export const eurm2 = (x) => `${x < 100 ? dec.format(x) : n0(x)} €/m²`;
+export const m2 = (x) => `${n0(x)} m²`;
+export const pct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${dec.format(Math.abs(x * 100))} %`;
 export const day = (d) => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 export const plural = (n, one, many = one + 's') => `${n0(n)} ${n > 1 ? many : one}`;
 

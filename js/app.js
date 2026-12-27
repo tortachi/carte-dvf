@@ -515,6 +515,7 @@ function tabs() {
   $('tabs').replaceChildren(...list.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(state.tab === k), tabindex: state.tab === k ? 0 : -1, onclick: () => go(k) }, l)));
   if (held) $('tabs').querySelector('[aria-selected=true]').focus({ preventScroll: true });
 }
+const period = () => { if (!stats) return ''; const a = state.f.from || YEARS[0], b = state.f.to || YEARS.at(-1); return !a ? '' : a === b ? ` de ${a}` : ` de ${Math.min(a, b)} à\u00a0${Math.max(a, b)}`; };
 const placeName = () => (state.zone ? 'Zone dessinée' : state.place?.name || 'Secteur affiché');
 const where = () => (state.zone ? 'dans la zone dessinée' : 'dans le cadre de la carte');
 
@@ -526,7 +527,7 @@ function marketView() {
   if (ok.length) {
     const med = median(ok.map((s) => s.ppm2)), yoy = yearOnYear(ok);
     out.push(h('p', { class: 'hero' }, n0(med), h('small', {}, ' €/m²')),
-      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}`, yoy ? `, ${pct(yoy.change)} sur les 12 derniers mois publiés.` : '.'),
+      h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, yoy ? `, ${pct(yoy.change)} sur les 12 derniers mois publiés.` : '.'),
       h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))], ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
   } else out.push(h('p', { class: 'sub' }, `${plural(list.length, 'vente')}, sans prix au m² exploitable.`));
   const vals = base.filter(usable).map((s) => s.ppm2);
@@ -621,7 +622,7 @@ function communeView() {
   if (!p || !indic) return h('div', {}, h('h2', {}, 'Portrait de la commune'), h('p', { class: 'sub' }, indic || !indicDone ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'));
   const { rows, abc, radon } = indic.profile(p.code), dep = deps?.[depOf(p.code)]?.name;
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
-    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, 'Prix et évolution, page à partager')),
+    dep && stats?.com?.[p.code]?.[3] >= PAGE_MIN && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^[AEIOUYÉÈH]/i.test(p.name) ? 'd’' : 'de '}${p.name}`)),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
       h('tbody', {}, rows.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france))))),
     radon && h('p', {}, h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `), 'Gaz naturel du sous-sol, classement officiel par commune.'),
@@ -654,7 +655,7 @@ let deps = null, locate;
 /* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
 const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const once = (fn) => { let p; return () => (p ??= fn()); };
-const repaint = () => { paintNational(); if (!isLocal() || state.tab === 'commune') render(); };
+const repaint = () => { paintNational(); if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render(); };
 const national = once(async () => {
   const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
   stats = st; statsDone = true;
@@ -829,7 +830,7 @@ async function start() {
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
   map.on('mousemove', onMove); map.on('mouseout', untip); map.on('click', onClick);
   map.on('error', (e) => { if (!/404|AJAXError/.test(String(e.error?.message))) console.warn(e.error); });
-  setSheet(state.parcel ? 'half' : 'peek');
+  setSheet(state.parcel || state.tab === 'estimer' ? 'half' : 'peek');
   map.on('movestart', (e) => { untip(); if (e.originalEvent) state.origin = null; });
   map.on('moveend', () => { scanned = false; writeHash(); loadLive(); paintParcels(); paintNational(); layersPanel(); loadVisible(); });
   map.on('zoom', () => { if (!isLocal()) paintNational(); });

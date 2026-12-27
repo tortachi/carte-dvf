@@ -24,7 +24,7 @@ npm test
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/equip.js` | Types de commerces et de services |
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
-| `js/pages.js` | Adresses des pages par commune |
+| `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `scripts/` | Préparation des données ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) |
 
 ## Vitesse d'affichage
