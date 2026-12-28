@@ -1,5 +1,6 @@
 // Risques connus à une adresse et catastrophes passées, lus chez Géorisques.
 import * as points from './points.js';
+import { store } from './memoire.js';
 import { addressAt, cap, json, wfsBox } from './acces.js';
 import { toLine } from './autour.js';
 import { day, h, n0, plural } from './ui.js';
@@ -14,6 +15,21 @@ export async function insist(url, tries = 4, wait = 700) {
       if (i === tries) throw e;
       await new Promise((ok) => setTimeout(ok, wait));
     }
+}
+const HELD = 40, // réponses gardées, les plus récentes
+  OLD = 180 * 864e5; // au-delà de six mois, une réponse ne sert plus
+/** Lit une réponse, et la garde sur l'appareil. Si le service échoue, rend la dernière bonne : [réponse, date de lecture ou null]. */
+export async function lastGood(key, ask) {
+  const others = () => store.get('risques').filter((x) => x.k !== key),
+    old = store.get('risques').find((x) => x.k === key && Date.now() - x.t < OLD);
+  try {
+    const d = await ask(old ? 2 : 4); // une copie en réserve : inutile d'insister autant
+    store.set('risques', [{ k: key, t: Date.now(), d }, ...others()].slice(0, HELD));
+    return [d, null];
+  } catch (e) {
+    if (old) return [old.d, old.t];
+    throw e;
+  }
 }
 const NAMES = {
   retraitGonflementArgile: 'Sols argileux, fissures possibles',
@@ -63,10 +79,10 @@ const list = (items) =>
     {},
     items.map((t) => h('li', {}, t)),
   );
-async function past(code) {
+async function past(code, tries) {
   const rows = [];
   for (let page = 1, last = 1; page <= last && page <= 5; page++) {
-    const d = await insist(`${API}/gaspar/catnat?code_insee=${code}&page_size=100&page=${page}`);
+    const d = await insist(`${API}/gaspar/catnat?code_insee=${code}&page_size=100&page=${page}`, tries);
     rows.push(...d.data);
     last = d.total_pages;
   }
@@ -98,15 +114,25 @@ export async function officialRisks(at, id, mark = () => {}) {
   const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
     town = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
     code = (town ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
+  let since = Infinity; // date de la plus ancienne réponse reprise de l'appareil
+  const read = (key, ask) =>
+    lastGood(key, ask).then(([d, t]) => {
+      if (t) since = Math.min(since, t);
+      return d;
+    });
   const [report, declared, catnat, line] = await Promise.all([
-    insist(`${API}/resultats_rapport_risque?${where}`)
-      .then(sortRisks)
-      .catch(() => null),
+    read(where, (tries) => insist(`${API}/resultats_rapport_risque?${where}`, tries).then(sortRisks)).catch(() => null),
     code
-      .then((c) => c && insist(`${API}/gaspar/risques?code_insee=${c}`))
-      .then((d) => d && [...new Set((d.data[0]?.risques_detail ?? []).map((r) => r.libelle_risque_long))])
+      .then(
+        (c) =>
+          c &&
+          read(`c${c}`, async (tries) => {
+            const d = await insist(`${API}/gaspar/risques?code_insee=${c}`, tries);
+            return [...new Set((d.data[0]?.risques_detail ?? []).map((r) => r.libelle_risque_long))];
+          }),
+      )
       .catch(() => null),
-    code.then((c) => c && past(c)).catch(() => null),
+    code.then((c) => c && read(`n${c}`, (tries) => past(c, tries))).catch(() => null),
     powerLine(at).catch(() => undefined),
   ]);
   if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
@@ -141,6 +167,12 @@ export async function officialRisks(at, id, mark = () => {}) {
         ),
       ),
     total > 0 && list(catnat.slice(0, 6).map(([k, n, last]) => `${k} : ${n}${last ? `, la dernière en ${last.slice(0, 4)}` : ''}`)),
+    since < Infinity &&
+      h(
+        'p',
+        {},
+        `Géorisques ne répond pas en ce moment : réponse du ${day(new Date(since).toISOString().slice(0, 10))}, gardée sur cet appareil.`,
+      ),
     catnat === null && h('p', {}, 'La liste des catastrophes naturelles ne répond pas.'),
     line &&
       h(

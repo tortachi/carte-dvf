@@ -438,6 +438,46 @@ const TRIPS = {
     await p.mouse(x, y);
     await p.see(/Référence/);
   },
+  async 'texte avant la carte'({ p, hold }) {
+    const release = hold(/^\/vendor\/maplibre-gl\.mjs$/);
+    await p.goto('');
+    await p.see(/par département/);
+    await p.click('texte=Corse-du-Sud');
+    await p.see(/par commune/, '#legend');
+    await p.fill('#q', 'ajaccio');
+    await p.see(/Cours Napoléon/, '#hits');
+    await p.key('Enter');
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.until('fiche complète sans la carte', () => document.querySelectorAll('.context details').length > 5);
+    assert.equal(await p.eval(() => typeof window.__map), 'undefined');
+    await p.click('.back');
+    await p.see(/ventes dans le cadre/);
+    const at = await p.param('c');
+    await p.click('#t-draw');
+    await p.see(/placer les coins/, '#status');
+    release();
+    // La vraie carte reprend la position et le tracé en cours.
+    await p.until('carte prête', () => window.__map?.isStyleLoaded() && !!window.__map.getLayer('sales'));
+    const [lat, lon, zoom] = at.split(',').map(Number),
+      real = await p.eval(() => ({
+        ...window.__map.getCenter(),
+        zoom: window.__map.getZoom(),
+        cursor: window.__map.getCanvas().style.cursor,
+      }));
+    assert.ok(
+      Math.abs(real.lat - lat) < 1e-4 && Math.abs(real.lng - lon) < 1e-4 && Math.abs(real.zoom - zoom) < 0.01,
+      JSON.stringify([at, real]),
+    );
+    assert.equal(real.cursor, 'crosshair');
+  },
+  async 'sans moteur de carte'({ p, cut }) {
+    cut(/^\/vendor\/maplibre-gl\.mjs$/);
+    await p.goto(TOWN);
+    await town(p);
+    await p.see(/La carte n’a pas pu être chargée/, '#map');
+  },
   async 'panne, puis nouvel essai'({ p, cut }) {
     const repair = cut(/^\/data\/stats\.json$/);
     await p.goto('');

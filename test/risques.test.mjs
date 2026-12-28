@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { network } from './page.mjs';
 import { editions, rents, table, zonesOf } from '../scripts/build-loyers.mjs';
-const { disasters, insist, sortRisks, wholeCity } = await import('../js/risques.js');
+const { disasters, insist, lastGood, sortRisks, wholeCity } = await import('../js/risques.js');
 const { rentFor, rentText } = await import('../js/loyers.js');
 const { clayTile, directory, tileId } = await import('../js/argile.js');
 
@@ -93,4 +93,28 @@ test('argiles : numéros de tuiles et lecture partielle du fichier', async () =>
   partial = true;
   assert.equal(Buffer.from(await clayTile(1, 0, 0)).toString(), 'contenu');
   assert.equal(await clayTile(1, 1, 1), null);
+});
+
+test('risques : la dernière bonne réponse sert quand le service échoue, avec sa date', async () => {
+  const had = globalThis.localStorage,
+    kept = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) },
+  });
+  const down = () => Promise.reject(new Error('panne'));
+  try {
+    await assert.rejects(lastGood('a', down));
+    assert.deepEqual(await lastGood('a', async (tries) => tries), [4, null]);
+    assert.deepEqual(await lastGood('a', async (tries) => tries), [2, null]); // une copie en réserve : moins d'essais
+    const [d, t] = await lastGood('a', down);
+    assert.ok(d === 2 && Date.now() - t < 5000);
+    await assert.rejects(lastGood('b', down));
+    kept.set('risques', JSON.stringify([{ k: 'a', t: Date.now() - 200 * 864e5, d: 1 }]));
+    await assert.rejects(lastGood('a', down)); // trop ancienne
+    for (let i = 0; i < 60; i++) await lastGood(`k${i}`, async () => i);
+    assert.equal(JSON.parse(kept.get('risques')).length, 40);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: had });
+  }
 });

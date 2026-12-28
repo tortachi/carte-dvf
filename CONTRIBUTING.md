@@ -42,6 +42,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |
 | `js/image.js` | images à partager, dessinées sur l'appareil |
+| `js/attente.js` | tient lieu de carte tant que le moteur n'est pas chargé : le texte s'affiche sans l'attendre |
 | `js/avance.js` | demande d'un coup tous les fichiers de la fiche d'une parcelle |
 | `js/memoire.js` | ce qui reste sur l'appareil ; sans dépendance |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
