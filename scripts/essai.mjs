@@ -15,6 +15,7 @@ const SCREENS = [
   ['ventes d’une ville', `#c=${at},14`, `${text('#view', '/Prix médian/')} && !!document.querySelector('#view .hero')`],
   ['estimation', `#c=${at},14&o=estimer`, "!!document.querySelector('.est input')"],
   ['préparer un achat', 'acheter/', "document.querySelectorAll('#pret-form input').length > 2 && " + text('#pret', '/€/')],
+  ['comparer des données', 'comparer/', "document.querySelectorAll('#nuage circle').length > 0"],
   ['liste des communes', `prix/${dep}/`, "!!document.querySelector('.tools input') && document.querySelectorAll('tbody tr').length > 0"],
   ['page de commune', `prix/${dep}/${town}`, text('.hero', '/€/')],
 ];

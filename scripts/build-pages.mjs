@@ -16,7 +16,8 @@ import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
 
 export const MIN = 10;
-export const SITE = 'https://tortachi.github.io/carte-dvf/';
+/** Adresse du site, avec sa barre finale ; une copie privée donne la sienne. */
+export const SITE = (process.env.SITE_URL || 'https://tortachi.github.io/carte-dvf/').replace(/\/*$/, '/');
 export const REPORT = 'https://github.com/tortachi/carte-dvf/issues/new/choose';
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** « à Bordeaux », « au Havre », « aux Sables-d'Olonne ». */
@@ -118,7 +119,7 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
 </body></html>
 `;
 }
@@ -220,6 +221,20 @@ const buyPage = () =>
 <h2>Votre prêt</h2><div id="pret-form" class="form"></div><details id="revenus"></details><div id="pret" role="status"></div><p class="note">Le taux et l’assurance sont des exemples : remplacez-les par ceux de votre banque. Les frais d’acquisition varient selon le département et le prix. Ce calcul est une indication, pas une offre de prêt.</p>
 <h2>Où acheter à ce prix</h2><div id="ou-form" class="form"></div><div id="ou"></div>
 <h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
+  });
+
+export const comparePage = () =>
+  shell({
+    title: 'Comparer des données | Au m²',
+    description: 'Deux données publiques croisées, commune par commune : prix, loyers, revenus, impôts, sécurité, services, climat.',
+    path: 'comparer/index.html',
+    depth: 1,
+    crumbs: [['Comparer', null]],
+    script: 'comparer.js',
+    body: `<h1>Comparer des données</h1><p>Choisissez deux données et un lieu. Chaque point est une commune, ou un département pour toute la France.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<div id="choix" class="form"></div><div id="nuage"></div>
+<h2>Vos biens enregistrés</h2><div id="biens"></div>
+<h2>Des communes côte à côte</h2><p><a href="../acheter/">Préparer un achat</a> compare jusqu’à trois communes, ligne par ligne.</p>`,
   });
 
 const root = fileURLToPath(new URL('../', import.meta.url)),
@@ -355,6 +370,7 @@ async function main() {
     }),
   );
   await put('acheter/index.html', buyPage());
+  await put('comparer/index.html', comparePage());
   let bytes = 0;
   for (const d of priced) {
     const dir = `prix/${slug(names[d])}/`,

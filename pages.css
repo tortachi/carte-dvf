@@ -66,6 +66,7 @@ footer { margin-top: 56px; padding-bottom: 40px; }
 footer p { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 520px) {
   .form { grid-template-columns: 1fr 1fr; align-items: end; }
+  #choix { grid-template-columns: 1fr; }
   .versus { table-layout: fixed; font-size: 14px; }
   .versus :is(th, td) { white-space: normal; padding-left: 8px; overflow-wrap: break-word; hyphens: auto; }
   .versus th:first-child { padding-left: 0; }
@@ -76,3 +77,22 @@ footer p { border-top: 1px solid var(--line); padding-top: 16px; }
   .none { white-space: normal; }
   .near { columns: 1; }
 }
+.verdict { font-size: 18px; margin: 24px 0 4px; }
+.axis { margin: 12px 0 4px; font-size: 14px; color: var(--ink-2); }
+.axis.x { text-align: right; margin: 2px 0 0; }
+.plot { position: relative; }
+.cloud { display: block; width: 100%; max-width: 720px; height: auto; touch-action: manipulation; cursor: pointer; }
+.cloud line { stroke: var(--line); }
+.cloud text { font-size: 13px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cloud circle { fill: var(--bar); fill-opacity: .55; stroke: var(--paper); }
+.cloud polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.cloud .mark circle { fill: var(--ink); fill-opacity: 1; stroke-width: 2; }
+.cloud .mark text { font-size: 15px; font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.tip { position: absolute; transform: translate(14px, -50%); display: grid; padding: 8px 12px; font-size: 14px; background: var(--ink); color: var(--paper); border-radius: 5px; pointer-events: none; white-space: nowrap; }
+.tip.left { transform: translate(calc(-100% - 14px), -50%); }
+.about { min-height: 48px; }
+.minor { font-size: 16px; font-stretch: 100%; margin: 24px 0 4px; }
+.checks { border: 0; padding: 0; margin: 8px 0 16px; }
+.checks legend { font-size: 14px; color: var(--ink-2); }
+.checks label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.checks input { width: 20px; height: 20px; }

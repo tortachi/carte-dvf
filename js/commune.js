@@ -79,6 +79,7 @@ export function communeView() {
         h('p', { class: 'src' }, 'Source : INAO, vins, fromages et autres produits.'),
       ),
     dep && page && h('p', {}, h('a', { href: `acheter/#c=${p.code}` }, 'Comparer avec d’autres communes')),
+    dep && page && h('p', {}, h('a', { href: `comparer/#ou=${depOf(p.code)}&c=${p.code}` }, 'Croiser deux données du département')),
     radon &&
       h(
         'p',

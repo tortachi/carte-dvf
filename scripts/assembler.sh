@@ -1,0 +1,6 @@
+#!/bin/bash
+# Réunit dans un dossier tout ce qui se publie. Usage : scripts/assembler.sh <dossier à créer> <version>
+set -e
+mkdir "$1"
+cp -r index.html manifest.webmanifest icons sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix nouveautes mentions acheter comparer 404.html "$1/"
+node scripts/version.mjs "$1" "$2"

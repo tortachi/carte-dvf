@@ -34,6 +34,7 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 
 - [Données : sources, années, mises à jour](docs/donnees.md)
 - [Méthode : calcul des prix, estimation, indicateurs](docs/methode.md)
+- [Votre copie privée, sur votre serveur, derrière Tailscale](docs/serveur.md)
 - [Contribuer : lancer le site, organisation du code](CONTRIBUTING.md)
 
 ## Publication

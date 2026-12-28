@@ -184,6 +184,14 @@ export function frameOf([lon, lat], zoom, w, hh) {
     dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
   return [lon - dx, lat - dy, lon + dx, lat + dy];
 }
+/** Contenu d'un fichier de ventes. Certains serveurs décompressent eux-mêmes : on se fie à la signature gzip. */
+export async function readPacked(response) {
+  const blob = await response.blob(),
+    [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  return JSON.parse(
+    a === 0x1f && b === 0x8b ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await blob.text(),
+  );
+}
 /** Fichier d'une commune, ou d'un de ses quartiers (« v-n »). */
 export const salesUrl = (code, part, root) =>
   new URL(`data/ventes/${code.slice(0, code.startsWith('97') ? 3 : 2)}/${part ? `${code}-${part}` : code}.json.gz?v=2`, root).href;
