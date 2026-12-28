@@ -19,7 +19,7 @@ export const NUM_KEYS = [
   'ppmMin',
   'ppmMax',
 ];
-export const TABS = ['marche', 'ventes', 'commune', 'estimer'];
+const TABS = ['marche', 'ventes', 'commune', 'estimer'];
 export const state = {
   f: { type: 'logement' },
   tab: 'marche',

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { incomes, latestFile, latestIrve } from '../scripts/editions.mjs';
-import { floodLevels } from '../js/fiche.js';
+import { floodLevels } from '../js/terrain.js';
 
 test('INSEE : la dernière édition est choisie, selon la date et non l’ordre de la page', () => {
   const html = ['dossier_complet_31_12_2025.zip', 'dossier_complet_15_01_2026.zip', 'autre.zip']
@@ -48,6 +48,10 @@ test('chaque module de la carte est préchargé', () => {
         'achat.js',
         'pret.js',
         'fiche.js',
+        'terrain.js',
+        'logement.js',
+        'quotidien.js',
+        'direct.js',
         'permis.js',
         'sitadel.js',
         'points.js',
@@ -63,6 +67,10 @@ test('chaque module de la carte est préchargé', () => {
       ].includes(f)
     )
       assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);
+});
+test('aucun fichier du navigateur ne dépasse 600 lignes : au-delà, il fait plusieurs métiers', () => {
+  const dir = new URL('../js/', import.meta.url);
+  for (const f of readdirSync(dir)) assert.ok(readFileSync(new URL(f, dir), 'utf8').split('\n').length <= 600, f);
 });
 test('chaque nom importé entre modules est bien exporté', () => {
   const dir = new URL('../js/', import.meta.url),

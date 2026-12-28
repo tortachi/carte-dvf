@@ -20,7 +20,7 @@ export const latlon = (s) => {
   const [a, b] = s.split(',').map(Number);
   return [b, a];
 };
-export const DPE_FIELDS =
+const DPE_FIELDS =
   'etiquette_dpe,etiquette_ges,surface_habitable_logement,type_batiment,periode_construction,date_etablissement_dpe,adresse_ban,cout_total_5_usages,_geopoint';
 
 /** Base du serveur d'une copie privée (serveur/api.mjs). « k » : nom de la copie. */
@@ -106,3 +106,17 @@ export async function parcelPoint(id) {
   const f = (await json(`${GEO}/geocodage/search?index=parcel&limit=1&q=${id}`)).features[0];
   return f?.properties.id === id ? f.geometry.coordinates : null;
 }
+/** Objets du Géoportail qui touchent un point. */
+export const wfs = async (layer, geom, [lon, lat], count = 30, fields = '') => {
+  const q = new URLSearchParams({
+    SERVICE: 'WFS',
+    VERSION: '2.0.0',
+    REQUEST: 'GetFeature',
+    OUTPUTFORMAT: 'application/json',
+    COUNT: count,
+    TYPENAMES: layer,
+    CQL_FILTER: `INTERSECTS(${geom},SRID=4326;POINT(${lon} ${lat}))`,
+    ...(fields && { PROPERTYNAME: fields }),
+  });
+  return (await json(`${GEO}/wfs?${q}`)).features.map((f) => f.properties);
+};

@@ -1,12 +1,17 @@
 // Vérifie que les services publics lus en direct par le navigateur existent toujours sous le même nom.
 // Une couche renommée par son producteur disparaît de la carte sans qu'aucun test ne le voie.
 // Usage : node scripts/veille.mjs   (une ligne « ::warning:: » par problème)
-import { readFile } from 'node:fs/promises';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CLAY } from '../js/argile.js';
 
 const GEO = 'https://data.geopf.fr/';
-/** Services lus dans js/context.js et js/fiche.js : noms de couches et adresses des légendes. */
+/** Tout le code du navigateur : un service est trouvé quel que soit le fichier qui l'appelle. */
+export const browserCode = (dir = new URL('../js/', import.meta.url)) =>
+  readdirSync(dir)
+    .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+    .join('\n');
+/** Services appelés par ce code : noms de couches et adresses des légendes. */
 export function services(src) {
   const all = (re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))];
   return {
@@ -29,9 +34,7 @@ const get = async (url) => {
   }
 };
 async function main() {
-  const s = services(
-    (await Promise.all(['context', 'fiche', 'risques'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'),
-  );
+  const s = services(browserCode());
   let bad = 0;
   const warn = (t) => {
     bad++;
