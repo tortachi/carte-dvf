@@ -38,7 +38,13 @@ async function townPage(hits) {
   const book = await books.get(d);
   if (!book) books.delete(d);
   const file = book?.pages[town.code];
-  return file ? { label: `La page ${of(town.label)}`, sub: 'Prix, évolution, vie sur place', page: `prix/${book.dir}/${file}.html` } : null;
+  return file
+    ? {
+        label: `La page ${of(town.label)}`,
+        sub: book.sans ? 'Loyers, impôts, risques, vie sur place' : 'Prix, évolution, vie sur place',
+        page: `prix/${book.dir}/${file}.html`,
+      }
+    : null;
 }
 const soon = (work, ms) => Promise.race([work, new Promise((ok) => setTimeout(ok, ms, null))]);
 export function suggest(input, list, pick, communesToo = true) {

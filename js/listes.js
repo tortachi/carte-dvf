@@ -2,25 +2,36 @@
 import { slug, pagePath } from './pages.js';
 const body = document.querySelector('.list tbody'),
   box = document.querySelector('.tools');
-const rows = [...body.rows].map((tr) => ({ tr, key: slug(tr.cells[0].textContent), price: num(tr.cells[1]), sales: num(tr.cells[2]) }));
+const kind = box.dataset.tri; // département sans prix publiés : « loyer » ou « habitants »
+const rows = [...body.rows].map((tr) => ({
+  tr,
+  key: slug(tr.cells[0].textContent),
+  price: num(tr.cells[1]),
+  sales: num(tr.cells[tr.cells.length - 1]),
+}));
 function num(td) {
-  return +td.textContent.replace(/\D/g, '');
+  return +td.textContent.replace(/[^\d,]/g, '').replace(',', '.');
 }
 const el = (tag, props, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...kids);
   return e;
 };
-const national = box.dataset.communes;
+const national = box.dataset.communes,
+  rents = kind === 'loyer';
 const found = el('ul', { className: 'near found', hidden: true }),
   none = el('p', { hidden: true, role: 'status' });
 const input = el('input', { type: 'search', autocomplete: 'off', placeholder: national ? 'Soulac-sur-Mer' : 'Nom de la commune' });
 const SORT = {
   az: ['De A à Z', null],
-  cher: ['Prix décroissant', (a, b) => b.price - a.price],
-  bas: ['Prix croissant', (a, b) => a.price - b.price],
-  n: ['Nombre de ventes', (a, b) => b.sales - a.sales],
+  cher: [rents ? 'Loyer décroissant' : 'Prix décroissant', (a, b) => b.price - a.price],
+  bas: [rents ? 'Loyer croissant' : 'Prix croissant', (a, b) => (a.price || Infinity) - (b.price || Infinity)],
+  n: [kind ? 'Nombre d’habitants' : 'Nombre de ventes', (a, b) => b.sales - a.sales],
 };
+if (kind === 'habitants') {
+  delete SORT.cher;
+  delete SORT.bas;
+}
 const sort = el(
   'select',
   { onchange: () => body.append(...(SORT[sort.value][1] ? [...rows].sort(SORT[sort.value][1]) : rows).map((r) => r.tr)) },
@@ -48,7 +59,9 @@ input.oninput = async () => {
       n += !r.tr.hidden;
     }
     none.hidden = n > 0;
-    none.textContent = 'Aucune commune de ce nom avec assez de ventes dans ce département.';
+    none.textContent = kind
+      ? 'Aucune commune de ce nom dans ce département.'
+      : 'Aucune commune de ce nom avec assez de ventes dans ce département.';
     return;
   }
   if (q.length < 2) {
@@ -64,7 +77,7 @@ input.oninput = async () => {
     return;
   }
   if (q !== slug(input.value)) return;
-  const hits = data.communes
+  const hits = [...data.communes, ...(data.sans ?? [])]
     .map((c) => [rank(slug(c[0]), q), c])
     .filter(([r]) => r < 3)
     .sort((a, b) => a[0] - b[0] || a[1][0].length - b[1][0].length)

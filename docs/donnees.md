@@ -102,7 +102,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - **Inondations** : les zones de Vigicrues ne couvrent que certains cours d'eau surveillés. Hors zone ne veut pas dire sans risque.
 - **Permis de construire** : le registre ne reprend que les projets créant un logement ou un local, les lotissements et les démolitions. Le nom des demandeurs n'est jamais demandé.
 - **Recul du trait de côte, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, Atmo France).
-- **Alsace, Moselle et Mayotte** : DVF ne couvre pas ces territoires.
+- **Alsace, Moselle et Mayotte** : DVF ne couvre pas ces territoires. Leurs 1 622 communes ont une page sans prix (`scripts/sans-prix.mjs`) ; leurs noms et leur position viennent de l'[API Découpage administratif](https://geo.api.gouv.fr).
 - **Outre-mer** : pas de diagnostics énergétiques. Pas de niveau de vie par carreau en Guadeloupe, en Guyane et à Mayotte, ni de commerces et services à Mayotte. `js/couverture.js` fait dire « non publié ici » à la fiche, plutôt que « aucun ».
 - **Demandeurs d'emploi, bruit des routes, taux légal de logements sociaux (SRU), taux des frais de notaire** : aucun fichier national officiel directement exploitable n'a été trouvé.
 - **Ventes d'avant 2021** : retirées des fichiers publics. Le Cerema (DVF+) les diffuse par un service de partage qui ne permet pas une mise à jour automatique.

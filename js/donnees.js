@@ -180,17 +180,19 @@ export const unsoldDep = async (at) => {
   await national();
   return unsoldAt(at, outlines);
 };
-/** Alsace, Moselle, Mayotte : aucune vente ne nomme la commune affichée, on la demande à l'IGN. */
+/** Alsace, Moselle, Mayotte, ou petite île sans vente : aucune vente ne nomme la commune affichée, on la demande à l'IGN. */
 async function beyondSales(run) {
   const { lng, lat } = map.getCenter(),
     at = [lng, lat],
     dep = await unsoldDep(at);
-  if (!dep || run !== scan) return;
-  state.place = { code: dep, name: deps[dep].name, unsold: true };
-  render();
+  if (run !== scan) return;
+  if (dep) {
+    state.place = { code: dep, name: deps[dep].name, unsold: true };
+    render();
+  }
   const p = await addressAt(at).catch(() => null);
-  if (!p?.citycode?.startsWith(dep) || run !== scan) return;
-  state.place = { code: p.citycode, name: p.city, unsold: true };
+  if (!p?.citycode?.startsWith(dep ?? '') || run !== scan) return;
+  state.place = { code: p.citycode, name: p.city, unsold: !!dep };
   render();
 }
 export const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
