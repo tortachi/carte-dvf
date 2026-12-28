@@ -11,7 +11,7 @@ function worker(others = {}) {
     asked = [],
     stores = new Map(Object.entries(others).map(([k, v]) => [k, new Map(v)]));
   const key = (r) => r.url ?? r,
-    box = { online: true };
+    box = { online: true, waits: [] };
   const open = async (k) => {
     if (!stores.has(k)) stores.set(k, new Map());
     const m = stores.get(k);
@@ -26,6 +26,8 @@ function worker(others = {}) {
   const origin = 'https://x.fr';
   runInNewContext(read('sw.js').replace("'dev'", "'v9'"), {
     URL,
+    setTimeout: (f, ms) => (box.waits.push(ms), box.mute ? (f(), 0) : setTimeout(f, ms)), // réseau muet : la patience est tout de suite à bout
+    clearTimeout,
     location: { origin },
     registration: { scope: `${origin}/carte/` },
     clients: { claim: async () => {} },
@@ -35,6 +37,7 @@ function worker(others = {}) {
     fetch: async (r) => {
       if (!box.online) throw new Error('hors ligne');
       asked.push(key(r));
+      if (box.mute) await box.mute;
       const answer = { ok: true, from: 'réseau', clone: () => ({ from: 'copie' }) };
       return answer;
     },
@@ -61,6 +64,38 @@ test('hors connexion : le programme est lu sur l’appareil, les données au ré
   w.box.online = false;
   assert.equal((await w.get('data/stats.json')).from, 'copie');
   await assert.rejects(w.get('data/jamais-lu.json'), /hors ligne/);
+});
+test('réseau qui cale : la copie sert sans attendre, et la réponse tardive est gardée', async () => {
+  const w = worker();
+  await w.get('data/stats.json');
+  let arrive;
+  w.box.mute = new Promise((ok) => (arrive = ok));
+  const kept = w.stores.get('lectures'),
+    old = [...kept.values()][0];
+  let first;
+  const seen = w.get('data/stats.json').then((r) => (first = r)),
+    never = w.get('data/jamais-lu.json');
+  setTimeout(arrive, 20);
+  await seen;
+  assert.equal(first, old);
+  assert.notEqual([...kept.values()][0], old); // lue plus tard, pour la prochaine fois
+
+  assert.equal((await never).from, 'réseau'); // sans copie, on attend le réseau
+});
+test('réseau muet : seule la première lecture patiente, jusqu’à la prochaine réponse', async () => {
+  const w = worker();
+  await w.get('data/a.json');
+  let arrive;
+  w.box.mute = new Promise((ok) => (arrive = ok));
+  const one = w.get('data/a.json');
+  await new Promise(setImmediate);
+  const two = w.get('data/a.json');
+  await new Promise(setImmediate);
+  arrive();
+  await Promise.all([one, two]);
+  w.box.mute = null;
+  await w.get('data/a.json');
+  assert.deepEqual(w.box.waits, [5000, 5000, 300, 5000]);
 });
 test('hors connexion : une ancienne version n’est jamais servie à la place de la nouvelle', async () => {
   const w = worker({ 'programme-v8': [], 'autre-site': [], lectures: [] });

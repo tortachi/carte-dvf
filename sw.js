@@ -1,10 +1,11 @@
 // Garde sur l'appareil les fichiers du site et les dernières pages lues, pour qu'il s'ouvre même sans réseau.
 // Les fichiers du programme portent la version dans leur adresse : ils ne changent jamais et sont lus sur l'appareil.
-// Pages et données sont toujours demandées au réseau d'abord ; la copie ne sert que s'il ne répond pas.
+// Pages et données sont toujours demandées au réseau d'abord ; la copie ne sert que s'il ne répond pas, ou pas assez vite.
 const VERSION = 'dev', // remplacé à la publication (scripts/version.mjs)
   SHELL = `programme-${VERSION}`,
   READ = 'lectures',
-  LAST = 150; // lectures gardées
+  LAST = 150, // lectures gardées
+  PATIENCE = 5000; // réseau muet, dans un train par exemple : au-delà, la copie sert
 
 /* global clients, registration, skipWaiting */
 addEventListener('install', () => skipWaiting());
@@ -39,16 +40,23 @@ async function fromDevice(request) {
   if (r.ok) await c.put(request, r.clone()).catch(() => {}); // appareil plein : on s'en passe
   return r;
 }
+let mute = false; // le réseau n'a pas répondu à temps la dernière fois : inutile de patienter à chaque fichier
 async function fromNetwork(request, wait) {
-  const c = await caches.open(READ);
+  const c = await caches.open(READ),
+    copy = () => c.match(request, { ignoreVary: true }),
+    net = fetch(request).then((r) => ((mute = false), r));
+  // Même arrivée après la copie, la réponse est gardée pour la fois suivante.
+  wait(net.then((r) => r.ok && keep(c, request, r.clone())).catch(() => {}));
+  let timer;
+  const late = new Promise((ok) => (timer = setTimeout(ok, mute ? 300 : PATIENCE)));
   try {
-    const r = await fetch(request);
-    if (r.ok) wait(keep(c, request, r.clone()));
-    return r;
+    return await Promise.race([net, late.then(async () => ((mute = true), (await copy()) ?? net))]);
   } catch (e) {
-    const kept = await c.match(request, { ignoreVary: true });
+    const kept = await copy();
     if (kept) return kept;
     throw e;
+  } finally {
+    clearTimeout(timer);
   }
 }
 async function keep(c, request, r) {
