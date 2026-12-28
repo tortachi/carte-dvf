@@ -1,6 +1,23 @@
 // Page « Explorer la France » : une ville au hasard, ce qu'un budget permet, des classements.
 import { failed, indicators, json, nice, once } from './communes.js';
-import { area, CHANGE, CODE, DEP, facts, KINDS, NAME, ORDERS, PEOPLES, PRICE, ranking, SALES, SIZES, sizeOf } from './decouvrir.js';
+import {
+  area,
+  CHANGE,
+  CODE,
+  DEP,
+  facts,
+  KINDS,
+  LAT,
+  LON,
+  NAME,
+  ORDERS,
+  PEOPLES,
+  PRICE,
+  ranking,
+  SALES,
+  SIZES,
+  sizeOf,
+} from './decouvrir.js';
 import { address, imageButton, spot } from './image.js';
 import { pagePath, slug } from './pages.js';
 import { eur, eurm2, h, m2, n0, pct, plural, s } from './ui.js';
@@ -77,7 +94,7 @@ async function town(pick) {
         sub: DEPS[c[DEP]][1],
         big: eurm2(c[PRICE]),
         under: `prix médian, ${plural(c[SALES], 'vente')}`,
-        map: c[7] === null || c[CODE].startsWith('97') ? null : { ...map, ...spot(map, c[7], c[8]) },
+        map: c[LON] === null || c[CODE].startsWith('97') ? null : { ...map, ...spot(map, c[LON], c[LAT]) },
         rows: found.map((f) => ({ left: f.label, small: f.where, right: f.value })),
         link: address('explorer/'),
         foot: await SOURCE(),
@@ -102,7 +119,7 @@ async function town(pick) {
       h(
         'p',
         { class: 'actions' },
-        h('a', { class: 'btn', href: `../#c=${c[8]},${c[7]},13.5` }, 'Voir sur la carte'),
+        h('a', { class: 'btn', href: `../#c=${c[LAT]},${c[LON]},13.5` }, 'Voir sur la carte'),
         h('a', { class: 'btn', href: townPage(c) }, 'Ouvrir sa page'),
         picture,
       ),
@@ -125,7 +142,7 @@ async function town(pick) {
   );
 }
 const lucky = (l) => {
-  const others = l.filter((c) => c[CODE] !== state.ville && c[7] !== null);
+  const others = l.filter((c) => c[CODE] !== state.ville && c[LON] !== null);
   return others[Math.floor(Math.random() * others.length)];
 };
 
@@ -368,6 +385,7 @@ $('rang-form').append(
   field('Où', 'ou', [['', 'Toute la France'], ...DEPS.map(([c, n]) => [c, `${n} (${c})`])], again),
   field('Taille', 'taille', Object.entries(PEOPLES), again),
 );
+addEventListener('hashchange', () => location.reload()); // autre lien ouvert dans le même onglet
 budget();
 ranks();
 if (state.ville) town((l) => l.find((c) => c[CODE] === state.ville));

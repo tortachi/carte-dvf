@@ -1,9 +1,8 @@
 // Règles du jeu « Devinez le prix » : choix des communes, réglage du prix proposé, points.
-import { CODE, DEP, PEOPLE } from './decouvrir.js';
+import { CODE, DEP, LON, PEOPLE } from './decouvrir.js';
 
 export const ROUNDS = 5,
   TOP = 1000;
-const LON = 7;
 export const LEVELS = { connues: ['Villes de plus de 20 000 habitants', 20000], toutes: ['Toute la France', 0] };
 /** Cinq communes de métropole, de départements différents tant que c'est possible. */
 export function draw(rows, level, random = Math.random) {

@@ -1,6 +1,6 @@
 // Jeu « Devinez le prix » : cinq communes, une carte, des indices et un curseur.
 import { failed, indicators, json, nice, once } from './communes.js';
-import { CODE, DEP, NAME, PEOPLE, PRICE, SALES } from './decouvrir.js';
+import { CODE, DEP, LAT, LON, NAME, PEOPLE, PRICE, SALES } from './decouvrir.js';
 import { address, imageButton, spot } from './image.js';
 import { EXTRA, THEMES } from './indicators.js';
 import { store } from './memoire.js';
@@ -19,7 +19,7 @@ let level = 'connues',
 
 const place = (c) => `${nice(c)}, ${DEPS[c[DEP]][1]}`;
 function france(map, c) {
-  const { x, y } = spot(map, c[7], c[8]);
+  const { x, y } = spot(map, c[LON], c[LAT]);
   return s(
     'svg',
     { viewBox: `0 0 ${map.w} ${map.h}`, class: 'france where', role: 'img', 'aria-label': `${place(c)}, sur la carte de France` },

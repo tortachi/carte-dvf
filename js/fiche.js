@@ -11,7 +11,8 @@ import { permitsAround } from './permis.js';
 /**
  * Rubriques de la fiche, de la plus utile à un acheteur à la plus rare. Toutes sont repliées : l'essentiel se lit sur leur titre.
  * Chaque fonction rend d'abord ce résumé, puis le détail. « later » : service lent, interrogé seulement quand on déplie.
- * Chaque fonction signale aussi au résumé ce qu'elle a trouvé (mark), et si sa lecture est complète. « mute » : rien à y signaler.
+ * Chaque fonction signale aussi au résumé ce qu'elle a trouvé (mark), si sa lecture est complète, et si elle est à refaire.
+ * « mute » : rien à y signaler.
  */
 const SECTIONS = [
   { title: 'Risques connus', src: 'Géorisques (BRGM, ministère de la Transition écologique), IGN', fn: officialRisks },
@@ -40,7 +41,9 @@ const edition = (d) => {
   const month = day(`${d}-15`).replace(/^\d+\s/, '');
   return /^[ao]/.test(month) ? `d’${month}` : `de ${month}`;
 };
-const cache = new Map();
+/** Une réponse absente ou partielle est redemandée d'office, tant que la fiche est à l'écran ; ensuite, il reste le bouton. */
+const AGAIN = [20000, 60000];
+const cache = new Map(); // parcelle → { el, resume }
 export const parcelContext = (id, at) => context(id, at, 'Autour de cette parcelle', SECTIONS);
 /** Ce qu'un acheteur doit vérifier à une adresse, sans connaître la parcelle. */
 export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0, 3));
@@ -107,41 +110,86 @@ function brief(boxes) {
 }
 /** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
 function context(id, at, heading, sections) {
-  if (cache.has(id)) return cache.get(id);
+  const old = cache.get(id);
+  if (old) {
+    old.resume();
+    return old.el;
+  }
   const el = h('section', { class: 'context' }, heading && h('h3', {}, heading)),
     boxes = new Map(),
     sum = heading && brief(boxes),
-    runs = [];
+    runs = [],
+    poor = new Set(); // rubriques à redemander
   if (sum) el.append(sum.el);
   for (const { title, src, fn, copy, mute, later: slow } of sections) {
     const later = slow && !copyOf(copy);
     const body = h('div', { class: 'body' }),
       fact = h('small', {}, later ? 'à ouvrir' : '…');
-    const run = async () => {
-      body.replaceChildren(
-        h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
-      );
+    let busy = false,
+      timer = 0,
+      waits = [...AGAIN];
+    /** « quiet » : reprise d'office ; ce qui est affiché reste en place tant qu'il n'y a pas mieux. */
+    const run = async (quiet = false) => {
+      if (busy) return;
+      busy = true;
+      clearTimeout(timer);
+      if (!quiet)
+        body.replaceChildren(
+          h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
+        );
+      let redo = false;
       try {
         let found = [[], true];
-        const [main, ...rest] = await fn(at, id, (list, whole = true) => (found = [list, whole]));
+        const [main, ...rest] = await fn(at, id, (list, whole = true, stale = false) => {
+          found = [list, whole];
+          redo = !whole || stale;
+        });
         if (!mute) sum?.set(title, ...found);
         fact.textContent = main;
         body.replaceChildren(
           ...rest.flat().filter(Boolean),
+          redo ? h('p', {}, 'Réponse incomplète. ', retry()) : '',
           h('p', { class: 'src' }, `Source : ${src}${copy && servedBy(copy) ? `, copie ${edition(servedBy(copy))}` : ''}`),
         );
       } catch (e) {
         console.warn(title, e);
-        if (!mute) sum?.set(title, null, false);
-        fact.textContent = 'ne répond pas';
-        body.replaceChildren(
-          h('p', { class: 'sub' }, 'Ce service public ne répond pas. '),
-          h('button', { class: 'link', onclick: run }, 'Réessayer'),
-        );
+        redo = true;
+        if (!quiet) {
+          if (!mute) sum?.set(title, null, false);
+          fact.textContent = 'ne répond pas';
+          body.replaceChildren(h('p', { class: 'sub' }, 'Ce service public ne répond pas. '), retry());
+        }
       }
+      busy = false;
+      if (redo) {
+        poor.add(resume);
+        plan();
+      } else poor.delete(resume);
     };
+    const plan = () => {
+      if (later || !waits.length) return;
+      timer = setTimeout(() => el.isConnected && !document.hidden && run(true), waits.shift());
+      timer.unref?.(); // hors du navigateur, dans les tests
+    };
+    const resume = () => {
+      waits = [...AGAIN];
+      if (!later) run(true);
+    };
+    const retry = () =>
+      h(
+        'button',
+        {
+          class: 'link',
+          onclick: () => {
+            waits = [...AGAIN];
+            box.querySelector('summary').focus({ preventScroll: true }); // le bouton va disparaître
+            run();
+          },
+        },
+        'Réessayer',
+      );
     const box = h('details', {}, h('summary', {}, h('span', {}, title), fact), body);
-    if (later) box.addEventListener('toggle', run, { once: true });
+    if (later) box.addEventListener('toggle', () => run(), { once: true });
     else {
       const done = run();
       if (!mute) runs.push(done);
@@ -152,6 +200,7 @@ function context(id, at, heading, sections) {
   // Un service très lent ne retient pas le résumé plus de huit secondes.
   if (sum) Promise.race([Promise.all(runs), new Promise((ok) => setTimeout(ok, 8000))]).then(sum.paint);
   if (cache.size > 30) cache.delete(cache.keys().next().value);
-  cache.set(id, el);
+  // Fiche rouverte : ce qui manquait est redemandé.
+  cache.set(id, { el, resume: () => [...poor].forEach((again) => again()) });
   return el;
 }

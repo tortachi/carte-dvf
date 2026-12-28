@@ -1,27 +1,14 @@
 // Dessin de la carte et réponses aux gestes.
-import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, readZone, usable, writeZone } from './core.js';
+import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, usable } from './core.js';
 import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
 import { css, dark, EMPTY, isLocal, map, natMetric, ramp, state, writeHash } from './etat.js';
-import {
-  column,
-  filtered,
-  indic,
-  indicators,
-  loadParcel,
-  loadVisible,
-  national,
-  scale,
-  stats,
-  status,
-  themed,
-  towns,
-  trends,
-} from './donnees.js';
+import { column, filtered, indic, indicators, loadParcel, national, scale, stats, themed, towns, trends } from './donnees.js';
 import { addRasters, closeLayers, liveAt, loadLive, shadePrices } from './couches.js';
 import { openSheet, render } from './panneau.js';
+import { addVertex, drawZone, stopPick } from './zone.js';
 import { runEstimate } from './estimation.js';
 
 export let natScale = {};
@@ -363,16 +350,6 @@ export function drawTarget() {
   const p = state.tab === 'estimer' && state.est.point;
   map.getSource('target')?.setData(p ? { type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: {} } : EMPTY);
 }
-export function drawZone() {
-  const pts = state.drawing || [],
-    ring = state.zone;
-  const features = ring
-    ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } }]
-    : pts.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: p } }));
-  if (!ring && pts.length > 1) features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } });
-  map.getSource('zone')?.setData({ type: 'FeatureCollection', features });
-}
-
 let styleRun = 0;
 export async function setBase() {
   const run = ++styleRun,
@@ -489,7 +466,7 @@ export function onClick(e) {
   // Sur téléphone, la parcelle touchée ne doit pas finir cachée sous la fiche.
   if (state.parcel && e.point.y > map.getContainer().clientHeight - hidden() - 50) map.easeTo({ center: p, offset: [0, -hidden() / 2] });
 }
-const touch = () => matchMedia('(pointer: coarse)').matches;
+export const touch = () => matchMedia('(pointer: coarse)').matches;
 export const tap = () => (touch() ? 'Touchez' : 'Cliquez sur');
 export const phone = () => matchMedia('(max-width: 760px)').matches;
 /** Hauteur de carte cachée par le panneau, sur téléphone. */
@@ -541,49 +518,6 @@ export function highlight(parcel) {
   if (map.getLayer('hover')) map.setFilter('hover', ['==', ['get', 'parcel'], parcel || '']);
 }
 
-/* ---------- Zone dessinée ---------- */
-function addVertex(p, px) {
-  const first = state.drawing[0] && map.project(state.drawing[0]);
-  if (state.drawing.length >= 3 && Math.hypot(first.x - px.x, first.y - px.y) < 14) return closeZone();
-  state.drawing.push(p);
-  drawZone();
-  drawHint();
-}
-export function drawHint() {
-  if (state.drawing.length < 3) status(tap() + ' la carte pour placer les coins de la zone.', 'Annuler', stopDraw);
-  else status((touch() ? 'Touchez à nouveau' : 'Recliquez sur') + ' le premier point pour fermer la zone.', 'Terminer', closeZone);
-}
-function closeZone() {
-  state.zone = readZone(writeZone(state.drawing)) || state.drawing; // arrondie comme dans l'adresse : le lien partagé rend les mêmes ventes
-  stopDraw();
-  state.shown = 40;
-  render(true);
-  openSheet(true);
-  writeHash();
-  loadVisible();
-}
-export function eraseZone() {
-  state.zone = null;
-  drawZone();
-  writeHash();
-  loadVisible();
-  render();
-}
-export function stopDraw() {
-  state.drawing = null;
-  map.doubleClickZoom.enable();
-  map.getCanvas().style.cursor = '';
-  drawZone();
-  status(null);
-  syncTools();
-}
-/** Fin du placement d'un bien sur la carte, choisi ou abandonné. */
-export function stopPick() {
-  if (!state.picking) return;
-  state.picking = false;
-  map.getCanvas().style.cursor = '';
-  status(null);
-}
 export function syncTools() {
   $('t-draw').setAttribute('aria-pressed', !!state.drawing);
   $('t-draw').textContent = state.zone ? 'Effacer la zone' : 'Dessiner une zone';
