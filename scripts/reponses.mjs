@@ -27,7 +27,7 @@ export const TILES = {
 
 const address = (label, type, at) => ({
   geometry: { coordinates: at },
-  properties: { label, type, city: 'Ajaccio', context: '2A, Corse-du-Sud' },
+  properties: { label, type, city: 'Ajaccio', citycode: '2A004', context: '2A, Corse-du-Sud' },
 });
 /** Réponses des services publics ; ce qui n'est pas prévu ici est une panne. */
 export function services(url) {

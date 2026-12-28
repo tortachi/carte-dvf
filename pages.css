@@ -48,6 +48,8 @@ th[scope=row] a, .near a { padding: 10px 0; margin: -10px 0; }
 .found { margin-bottom: 28px; }
 .found span { color: var(--ink-2); }
 .near { list-style: none; margin: 0; padding: 0; columns: 2 280px; column-gap: 40px; }
+.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 40px; }
+.duo .near { columns: 1; }
 .near li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .near span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }

@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize, at, MIN } from '../scripts/build-pages.mjs';
-import { standing, trend } from '../scripts/situer.mjs';
-import { slug, pagePath, depOf } from '../js/pages.js';
+import { departmentBody, extremes } from '../scripts/departement.mjs';
+import { placing, standing, trend } from '../scripts/situer.mjs';
+import { slug, of, pagePath, depOf } from '../js/pages.js';
 
 const sale = (i, o = {}) => ({
   id: `2025-${i}`,
@@ -76,4 +77,37 @@ test('situer une commune : la phrase ne force jamais le trait, la courbe s’int
   // Prix presque stables : la ligne reste presque plate.
   const tops = [...trend(y(1000, 1010, 1005)).matchAll(/top:([\d.]+)%/g)].map((m) => +m[1]);
   assert.ok(Math.max(...tops) - Math.min(...tops) < 5);
+});
+
+test('page de département : place en France, extrêmes sans petites communes, liste complète', () => {
+  const prices = Array.from({ length: 20 }, (_, i) => 1000 + i * 100);
+  assert.equal(placing(2900, prices), 'Le département le plus cher de France.');
+  assert.equal(placing(2700, prices), 'Le 3e département le plus cher de France.');
+  assert.equal(placing(1100, prices), 'Le 2e département le moins cher de France.');
+  assert.equal(placing(1100, prices.slice(0, 5)), '');
+  const own = Array.from({ length: 12 }, (_, i) => ({
+    name: `V<${i}`,
+    file: `v-${i}.html`,
+    all: 1000 + i,
+    n: i === 11 ? 20 : 60,
+    lon: 1,
+    lat: 45,
+  }));
+  const [top, low] = extremes(own);
+  assert.deepEqual([top[0].all, low[0].all], [1010, 1000]); // 1 011 n'a que 20 ventes
+  assert.equal(extremes(own.slice(3)), null);
+  const html = departmentBody({
+    code: '33',
+    name: 'Gironde',
+    all: 1500,
+    n: 700,
+    recent: null,
+    years: [],
+    prices,
+    own,
+    span: 'de 2021 à 2025',
+  });
+  assert.equal(html.match(/<tr><th scope="row">/g).length, 12);
+  assert.ok(!html.includes('V<'));
+  assert.deepEqual(['Ajaccio', 'Bordeaux', 'Le Havre', 'Les Lilas'].map(of), ['d’Ajaccio', 'de Bordeaux', 'du Havre', 'des Lilas']);
 });
