@@ -132,7 +132,15 @@ export function suggest(input, list, pick, communesToo = true) {
       if (!input.value.trim()) search();
     });
   input.addEventListener('keydown', async (e) => {
-    if (e.key === 'Escape') return close();
+    if (e.key === 'Escape') {
+      // Le navigateur viderait le champ, et ce changement rouvrirait la liste. Un premier appui la ferme, un second efface.
+      if (!list.hidden) e.preventDefault();
+      else if (communesToo) {
+        e.preventDefault();
+        input.value = '';
+      }
+      return close();
+    }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !list.hidden) {
       e.preventDefault();
       sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;

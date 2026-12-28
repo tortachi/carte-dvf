@@ -2,6 +2,7 @@
 import { boxOf, evolution, inPolygon, KIND_LABEL, KINDS, median, niceRound, toCsv, usable } from './core.js';
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { map, NUM_KEYS, state } from './etat.js';
+import { uncovered } from './couverture.js';
 import { filtered, frame, scale, stats, waiting, YEARS } from './donnees.js';
 import { hidden, highlight, selectParcel } from './carte.js';
 import { changed } from './commandes.js';
@@ -54,6 +55,15 @@ export function marketView() {
     list = inScope(filtered),
     ok = list.filter(usable);
   const kind = KINDS[state.f.type];
+  if (!list.length && !base.length && state.place?.unsold)
+    return h(
+      'div',
+      {},
+      h('h2', {}, state.place.name),
+      h('p', {}, uncovered('ventes', state.place.code)),
+      h('p', { class: 'sub' }, 'L’onglet Commune montre le reste : loyers, impôts, services, vie sur place.'),
+      backToZone(),
+    );
   if (!list.length && !base.length)
     return h(
       'div',
@@ -166,6 +176,7 @@ export const SORTS = {
 };
 export function salesView() {
   const list = inScope(filtered).sort(SORTS[state.sort][1]);
+  if (!list.length && state.place?.unsold) return marketView();
   return h(
     'div',
     {},

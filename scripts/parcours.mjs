@@ -41,6 +41,7 @@ const TRIPS = {
     await p.fill('#q', 'xxxx');
     await p.see(/Aucune adresse trouvée/, '#hits');
     await p.key('Escape');
+    await new Promise((ok) => setTimeout(ok, 500)); // la liste ne se rouvre pas toute seule
     assert.ok(await p.eval(() => document.querySelector('#hits').hidden));
     await p.fill('#q', ' ');
     await p.see(/Recherches récentes Ajaccio/, '#hits');
@@ -392,6 +393,13 @@ const TRIPS = {
     repair();
     await p.click('texte=Réessayer');
     await town(p);
+  },
+  async 'là où les ventes ne sont pas publiées'({ p }) {
+    await p.goto('#c=48.5818,7.751,16');
+    await p.see(/ne publie pas les ventes/, '#view');
+    await p.click('texte=Ventes');
+    await p.see(/ne publie pas les ventes/, '#view');
+    assert.ok(!/élargissez les filtres/.test(await p.text('#view')));
   },
   async 'sur téléphone'({ p }) {
     await p.goto(TOWN);

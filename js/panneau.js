@@ -120,7 +120,17 @@ function summary() {
     return;
   }
   el.replaceChildren(
-    h('b', {}, waiting() && !ok.length ? 'Les ventes arrivent' : ok.length ? eurm2(median(ok.map((s) => s.ppm2))) : 'Aucune vente ici'),
+    h(
+      'b',
+      {},
+      waiting() && !ok.length
+        ? 'Les ventes arrivent'
+        : ok.length
+          ? eurm2(median(ok.map((s) => s.ppm2)))
+          : state.place?.unsold
+            ? 'Ventes non publiées'
+            : 'Aucune vente ici',
+    ),
     h('span', {}, `${state.zone ? 'Zone dessinée' : state.place?.name || ''}${ok.length ? `, ${plural(ok.length, 'vente')}` : ''}`),
   );
 }

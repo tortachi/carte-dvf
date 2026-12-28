@@ -3,6 +3,7 @@ import { distance, inPolygon, tilesIn } from './core.js';
 import { coproText, coproTiles, DPE, latlon, managerText, ratings, tileLists, wfs, wfsBox } from './acces.js';
 import { antennas, building, coownerships } from './immeuble.js';
 import { day, eur, far, h, m2, n0, plural } from './ui.js';
+import { uncovered } from './couverture.js';
 import * as points from './points.js';
 
 export const estate = async (at, id, mark) => {
@@ -72,6 +73,8 @@ export const estate = async (at, id, mark) => {
 export const energy = async (at, id, mark) => {
   const { results, total } = await ratings(`geo_distance=${at[0]},${at[1]},300`, { autour: `${at[0]},${at[1]},300` }, 500);
   const all = results.filter((r) => DPE[r.etiquette_dpe] && r._geopoint).map((r) => ({ ...r, d: distance(...at, ...latlon(r._geopoint)) }));
+  const limit = uncovered('dpe', id);
+  if (!all.length && limit) return ['non publié ici', h('p', {}, limit)];
   if (!all.length) return ['aucun diagnostic voisin', h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
   const count = Object.keys(DPE).map((k) => [k, all.filter((r) => r.etiquette_dpe === k).length]);
   const fg = (count[5][1] + count[6][1]) / all.length;
@@ -143,9 +146,11 @@ async function priority(at) {
   return zones.find(({ geometry: g }) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some(inside))?.properties.nom ?? null;
 }
 
-export const area = async (at) => {
+export const area = async (at, id) => {
   const [[c], q] = await Promise.all([wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1), priority(at).catch(() => null)]);
   const qpv = q && h('p', {}, h('b', {}, `Quartier prioritaire : ${q}.`), ' Des aides et une TVA réduite peuvent s’y appliquer.');
+  const limit = uncovered('revenus', id);
+  if (!c && limit) return [q ? 'quartier prioritaire' : 'non publié ici', qpv || '', h('p', {}, limit)];
   if (!c) return [q ? 'quartier prioritaire' : 'inhabité', qpv || '', h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
   const rows = [
     ['Niveau de vie moyen', `${eur(c.ind_snv_div_ind)} par an`],

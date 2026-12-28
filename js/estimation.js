@@ -3,7 +3,8 @@ import { KIND_LABEL } from './core.js';
 import { ENERGY, estimate } from './estimer.js';
 import { $, day, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
-import { all, loadVisible, status, visible } from './donnees.js';
+import { uncovered } from './couverture.js';
+import { all, loadVisible, status, unsoldDep, visible } from './donnees.js';
 import { drawSales, drawTarget, hidden, selectParcel, tap } from './carte.js';
 import { stopPick } from './zone.js';
 import { openSheet, render } from './panneau.js';
@@ -212,7 +213,10 @@ export async function runEstimate() {
   await new Promise((r) => setTimeout(r, 120));
   if (run !== estRun) return;
   if (!visible().some((c) => c.status === 'ready'))
-    return say('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion et relancez l’estimation.');
+    return say(
+      uncovered('ventes', await unsoldDep(e.point)) ??
+        'Les ventes n’ont pas pu être chargées. Vérifiez votre connexion et relancez l’estimation.',
+    );
   const out = estimate(all, {
     kind: subject.kind,
     area: +subject.area,
