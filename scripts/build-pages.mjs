@@ -17,7 +17,7 @@ import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
-import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldTowns } from './sans-prix.mjs';
+import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldPictures, unsoldTowns } from './sans-prix.mjs';
 import { byYear, standing } from './situer.mjs';
 import { livingSection } from './vivre.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
@@ -484,6 +484,9 @@ async function main() {
       on: null,
     },
   ]);
+  const views = unsoldPictures(unsold, names),
+    drawn = new Set(views.map(([id]) => id));
+  pictures.push(...views);
   await mkdir(`${root}partage`, { recursive: true });
   await writeFile(`${root}partage/cartes.json`, JSON.stringify(pictures));
   let bytes = 0;
@@ -557,6 +560,7 @@ async function main() {
         path: `${dir}index.html`,
         depth: 2,
         crumbs: [crumbs[0], [names[d], null]],
+        picture: `partage/${d}.jpg`,
         script: 'listes.js',
         body: unsoldDepartment(
           d,
@@ -581,6 +585,7 @@ async function main() {
           path: file(c),
           depth: 2,
           crumbs: [...crumbs, [c.name, null]],
+          picture: `partage/${drawn.has(c.code) ? c.code : d}.jpg`,
           body: unsoldBody(c, { title: esc(at(c.name)), profile: indic.profile(c.code), risks, near }),
         });
       bytes += Buffer.byteLength(html);

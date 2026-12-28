@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { around, town, unsoldBody, unsoldDepartment } from '../scripts/sans-prix.mjs';
+import { stale } from '../scripts/veille.mjs';
+import { around, town, unsoldBody, unsoldDepartment, unsoldPictures } from '../scripts/sans-prix.mjs';
 
 const raw = (code, nom, lon, population = 100) => ({
   code,
@@ -33,4 +34,18 @@ test('département sans prix publiés : loyers et habitants, sans colonne vide',
   const bare = unsoldDepartment('976', 'Mayotte', own.slice(1));
   assert.match(bare, /data-tri="habitants"/);
   assert.ok(!/[Ll]oyer/.test(bare));
+});
+
+test('aperçus des liens : départements, puis communes les plus peuplées, sans prix', () => {
+  const list = [raw('67001', 'Petite', 7, 10), raw('67002', 'Grande', 7, 5000), raw('67003', 'Vide', 7, null)].map(town),
+    far = [town(raw('97608', 'Mamoudzou', 45, 900))],
+    cards = unsoldPictures({ 67: list, 976: far }, { 67: 'Bas-Rhin', 976: 'Mayotte' }, 2);
+  assert.deepEqual(cards.map(([id]) => id), ['67', '976', '67002', '97608']); // prettier-ignore
+  assert.match(cards[2][1].big, /^5\s000 habitants$/);
+  assert.ok(cards[2][1].at && !cards[3][1].at); // Mayotte n'est pas sur le fond de carte
+  assert.ok(!JSON.stringify(cards).includes('€'));
+});
+test('veille : une récolte trop ancienne se voit', () => {
+  const now = Date.parse('2026-12-28');
+  assert.deepEqual(['2026-12-01', '2026-11-01', '2026-10-01', undefined].map((d) => stale(d, now)), [false, false, true, true]); // prettier-ignore
 });

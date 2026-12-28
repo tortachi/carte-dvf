@@ -33,6 +33,9 @@ const get = async (url) => {
     }
   }
 };
+const SITE = 'https://tortachi.github.io/carte-dvf/';
+/** Une date « 2026-12-28 » de plus de 62 jours, ou illisible. */
+export const stale = (date, now = Date.now()) => !(now - Date.parse(date) < 62 * 86400000);
 async function main() {
   const s = services(browserCode());
   let bad = 0;
@@ -54,6 +57,8 @@ async function main() {
     'Base des adresses (copies privées)': 'https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-976.csv.gz',
     'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
     'Risques, catastrophes naturelles': 'https://www.georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=33063&page_size=1',
+    'Risques recensés': 'https://www.georisques.gouv.fr/api/v1/gaspar/risques?code_insee=33063',
+    'Liste des communes': 'https://geo.api.gouv.fr/departements/976/communes?fields=nom,code,codesPostaux,mairie,centre,population',
     'Permis de construire': 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6513f0189d7d312c80ec5b5b',
     Écoles: `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position`,
   };
@@ -68,6 +73,10 @@ async function main() {
         if (r.status !== 206 || (await r.text()) !== 'PMTiles') warn('Carte des sols argileux : lecture partielle impossible');
       })
       .catch((e) => warn(`Carte des sols argileux : ${e.message}`)),
+    // Lus une fois par mois : au-delà de deux mois, la récolte échoue sans bruit.
+    get(`${SITE}data/risques/33.json`)
+      .then((t) => stale(JSON.parse(t).lu) && warn(`Risques par commune : pas relus depuis le ${JSON.parse(t).lu}`))
+      .catch((e) => warn(`Risques par commune : ${e.message}`)),
     ...Object.entries(probes).map(([name, url]) => get(url).catch((e) => warn(`${name} : ${e.message}`))),
   ]);
   console.log(

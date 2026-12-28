@@ -15,3 +15,6 @@ au_moins 18000 prix
 for f in data/stats.json data/stats-com.json data/evolution.json data/communes.json data/qpv.json data/irve.json data/zfe.json data/zfe-cadres.json data/aoc.json data/indicateurs/resume.json data/departements.json sitemap.xml; do
   test -s "$f" || { echo "::error::$f manque"; exit 1; }
 done
+# Ces deux-là ont un repli : on prévient, sans bloquer.
+[ -s data/risques/33.json ] || echo "::warning::Risques par commune absents : la carte interroge Géorisques en direct"
+[ -s prix/pages-67.json ] || echo "::warning::Pages d'Alsace, de Moselle et de Mayotte absentes"
