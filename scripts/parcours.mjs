@@ -41,6 +41,7 @@ const TRIPS = {
     await p.fill('#q', 'xxxx');
     await p.see(/Aucune adresse trouvée/, '#hits');
     await p.key('Escape');
+    await new Promise((ok) => setTimeout(ok, 500)); // la liste ne se rouvre pas toute seule
     assert.ok(await p.eval(() => document.querySelector('#hits').hidden));
     await p.fill('#q', ' ');
     await p.see(/Recherches récentes Ajaccio/, '#hits');
