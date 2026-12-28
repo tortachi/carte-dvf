@@ -28,6 +28,17 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:8080/}
       JOURS: ${JOURS:-30}
       COEURS: ${COEURS:-2}
+      BASES: ${BASES:-oui}
     volumes: ['public:/srv']
+  # Lit les bases d'adresses et de diagnostics. Joignable seulement par « site ».
+  service:
+    build:
+      context: ..
+      dockerfile: serveur/Dockerfile
+    command: ['node', '--no-warnings', 'serveur/api.mjs']
+    restart: unless-stopped
+    init: true
+    logging: *journal
+    volumes: ['public:/srv:ro']
 volumes:
   public:

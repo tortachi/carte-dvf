@@ -48,6 +48,7 @@ async function main() {
     'Recherche d’adresse': `${GEO}geocodage/search?q=bordeaux&limit=1`,
     'Diagnostics ADEME':
       'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
+    'Base des adresses (copies privées)': 'https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-976.csv.gz',
     'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
     'Risques, catastrophes naturelles': 'https://www.georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=33063&page_size=1',
     'Permis de construire': 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6513f0189d7d312c80ec5b5b',

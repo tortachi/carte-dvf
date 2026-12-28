@@ -63,9 +63,10 @@ async function keep(c, request, r) {
 }
 addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  // Un morceau de gros fichier (carte des argiles d'une copie privée) ne se garde pas.
+  // Copie privée : ni les morceaux de gros fichiers, ni les adresses tapées ne se gardent sur l'appareil.
   if (
     e.request.headers.has('range') ||
+    u.pathname.includes('/api/') ||
     e.request.method !== 'GET' ||
     u.origin !== location.origin ||
     !u.href.startsWith(registration.scope)

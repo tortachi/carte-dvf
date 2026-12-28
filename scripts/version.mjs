@@ -39,6 +39,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const f of await readdir(join(dir, 'data/copie')).catch(() => []))
     if (/^[a-z]+\.txt$/.test(f))
       held.push(`${f.slice(0, -4)}=${(await readFile(join(dir, 'data/copie', f), 'utf8')).replace(/[^\d-]/g, '')}`);
+  // Bases du serveur (serveur/api.mjs) : elles donnent leur date avec chaque réponse.
+  if (process.env.BASES === 'oui') held.push('adresses=serveur', 'dpe=serveur');
   if (held.length) {
     const f = join(dir, 'index.html');
     await writeFile(f, (await readFile(f, 'utf8')).replace('name="copie" content=""', `name="copie" content="${held.sort().join(' ')}"`));

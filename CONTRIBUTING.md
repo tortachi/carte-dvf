@@ -38,6 +38,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
 | `serveur/`, `scripts/serveur.sh` | copie privée du site sur un serveur à soi, voir `docs/serveur.md` |
+| `serveur/api.mjs`, `scripts/build-adresses.mjs`, `scripts/build-dpe.mjs` | bases SQLite d'une copie privée et le service qui les lit (`scripts/lire-*.mjs`) |
 | `scripts/build-copie.mjs`, `js/copie.js` | sources gardées sur place par une copie privée ; le site public les interroge en direct |
 | `js/acces.js` | Accès aux services publics, commun aux couches et à la fiche |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |

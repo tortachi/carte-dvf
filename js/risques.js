@@ -1,5 +1,5 @@
 // Risques connus à une adresse et catastrophes passées, lus chez Géorisques.
-import { cap, GEO, json, wfsBox } from './acces.js';
+import { addressAt, cap, json, wfsBox } from './acces.js';
 import { toLine } from './autour.js';
 import { day, h, n0, plural } from './ui.js';
 
@@ -96,12 +96,7 @@ async function powerLine([x, y]) {
 export async function officialRisks(at, id) {
   const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
     town = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
-    code = (
-      town ??
-      json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${at[0]}&lat=${at[1]}`).then((d) => d.features[0]?.properties.citycode)
-    )
-      .then((c) => c && wholeCity(c))
-      .catch(() => null);
+    code = (town ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
   const [report, declared, catnat, line] = await Promise.all([
     insist(`${API}/resultats_rapport_risque?${where}`)
       .then(sortRisks)

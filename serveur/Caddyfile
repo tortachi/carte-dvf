@@ -11,6 +11,10 @@
 		X-Content-Type-Options nosniff
 		-Server
 	}
+	# Bases d'adresses et de diagnostics (api.mjs)
+	handle /api/* {
+		reverse_proxy service:3000
+	}
 	file_server {
 		hide .*
 	}

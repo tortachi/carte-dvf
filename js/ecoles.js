@@ -1,6 +1,6 @@
 // Écoles proches d'une parcelle et collèges de secteur : copie locale si elle existe, sinon Éducation nationale en direct.
 import { distance, tilesIn } from './core.js';
-import { eduUrl, GEO, json, tileLists } from './acces.js';
+import { addressAt, eduUrl, json, tileLists } from './acces.js';
 import { first } from './copie.js';
 import { keyword, sectorOf } from './immeuble.js';
 import { plural } from './ui.js';
@@ -16,8 +16,8 @@ const versus = (v) =>
 const examText = (exam, year, rate, gap) => `${exam} ${String(year).slice(0, 4)} : ${Math.round(rate)} % de réussite${versus(gap)}`;
 
 /** L'adresse vient de l'IGN, le découpage de la carte scolaire. « rows » : tronçons d'une commune, pour une rue. */
-async function sector([lon, lat], rows) {
-  const p = (await json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`)).features[0]?.properties;
+async function sector(at, rows) {
+  const p = await addressAt(at);
   if (!p?.citycode || p.distance > 200) return [];
   const road = p.street || p.name || '';
   return sectorOf(await rows(p.citycode, road), road, p.housenumber);

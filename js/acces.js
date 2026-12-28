@@ -1,5 +1,6 @@
 // Accès aux services publics et aux fichiers par carreaux, communs aux couches de la carte et à la fiche d'une parcelle.
 import { tilesIn } from './core.js';
+import { dated, first } from './copie.js';
 import { n0, plural } from './ui.js';
 
 export const GEO = 'https://data.geopf.fr';
@@ -21,6 +22,27 @@ export const latlon = (s) => {
 };
 export const DPE_FIELDS =
   'etiquette_dpe,etiquette_ges,surface_habitable_logement,type_batiment,periode_construction,date_etablissement_dpe,adresse_ban,cout_total_5_usages,_geopoint';
+
+/** Base du serveur d'une copie privée (serveur/api.mjs). « k » : nom de la copie. */
+export async function base(k, path, query, signal) {
+  const r = await json(`api/${path}?${new URLSearchParams(query)}`, signal ?? AbortSignal.timeout(5000));
+  dated(k, r.copie);
+  return r;
+}
+/** Diagnostics énergétiques : « where » suit la forme de l'ADEME, « local » celle de la base du serveur. */
+export const ratings = (where, local, size, signal) =>
+  first(
+    'dpe',
+    () => base('dpe', 'dpe', { ...local, limite: size }, signal),
+    () => json(`${ADEME}?size=${size}&${where}&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`, signal),
+  );
+/** Adresse la plus proche d'un point : ses propriétés, ou rien. */
+export const addressAt = ([lon, lat]) =>
+  first(
+    'adresses',
+    () => base('adresses', 'lieu', { lon, lat }),
+    () => json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`),
+  ).then((r) => r.features[0]?.properties);
 
 const tileCache = new Map();
 /** Listes rangées par carreaux de 0,2° ; un carreau absent est un carreau vide. */
