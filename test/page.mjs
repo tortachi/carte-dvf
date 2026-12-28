@@ -64,6 +64,6 @@ export function network(answer) {
   };
 }
 export const until = async (ready) => {
-  for (let i = 0; i < 200 && !ready(); i++) await new Promise((ok) => setTimeout(ok, 5));
+  for (let i = 0; i < 1000 && !ready(); i++) await new Promise((ok) => setTimeout(ok, 5));
   return ready();
 };

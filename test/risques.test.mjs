@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+import { network } from './page.mjs';
+import { editions, rents, table, zonesOf } from '../scripts/build-loyers.mjs';
+const { disasters, insist, sortRisks, wholeCity } = await import('../js/risques.js');
+const { rentFor, rentText } = await import('../js/loyers.js');
+const { clayTile, directory, tileId } = await import('../js/argile.js');
+
+test('risques : ce qui touche l’adresse, puis ce qui n’est connu que pour la commune', () => {
+  const r = (libelleStatutAdresse, present = true, libelle = 'Inondation') => ({ present, libelle, libelleStatutAdresse });
+  const { here, town } = sortRisks({
+    risquesNaturels: {
+      seisme: r('Risque Existant - faible', true, 'Séisme'),
+      retraitGonflementArgile: r('Risque Existant - important'),
+      inondation: r('Risque non Connu'),
+      avalanche: r(null, false),
+    },
+    risquesTechnologiques: { icpe: r('Risque non Concerne'), pollutionSols: r('Risque Concerne') },
+  });
+  assert.deepEqual(
+    here.map((x) => [x.name, x.level]),
+    [
+      ['Sols argileux, fissures possibles', 'important'],
+      ['Site ou sol pollué à proximité', ''],
+      ['Séisme', 'faible'],
+    ],
+  );
+  assert.deepEqual(town, [{ name: 'Inondation' }]);
+});
+test('catastrophes : regroupées par type, sans doublon, avec la dernière', () => {
+  const row = (code, date, type) => ({ code_national_catnat: code, date_debut_evt: date, libelle_risque_jo: type });
+  assert.deepEqual(
+    disasters([
+      row('A', '01/07/2003', 'Sécheresse'),
+      row('A', '01/07/2003', 'Sécheresse'),
+      row('B', '01/05/2011', 'Sécheresse'),
+      row('C', '27/02/2010', 'Submersion'),
+    ]),
+    [
+      ['Sécheresse', 2, '2011-05-01'],
+      ['Submersion', 1, '2010-02-27'],
+    ],
+  );
+  assert.deepEqual(['75111', '13201', '69383', '33063'].map(wholeCity), ['75056', '13055', '69123', '33063']);
+});
+test('Géorisques : on insiste, puis on renonce', async () => {
+  let n = 0;
+  network(() => (++n < 3 ? undefined : { ok: 1 }));
+  assert.deepEqual(await insist('https://x', 4, 1), { ok: 1 });
+  network(() => undefined);
+  await assert.rejects(insist('https://x', 2, 1));
+});
+test('loyers : lecture des fichiers des observatoires', () => {
+  const rows = table(
+    'agglomeration;Zone_calcul;Zone_complementaire;Type_habitat;epoque_construction_homogene;anciennete_locataire_homogene;nombre_pieces_local;nombre_pieces_homogene;loyer_1_quartile;loyer_median;loyer_3_quartile;nombre_observations\n' +
+      ';;;;;;;Appart 2P;10;12,5;14;900\n;L1.1.02;;Appartement;;;;;9;11;13;80\n;;;Maison;;;;;8;9;10;12\n;;;;1. Avant 1946;;;Appart 2P;1;2;3;900\n',
+  );
+  assert.deepEqual(rents(rows), { '': { A2: [10, 12.5, 14, 900] }, 2: { A: [9, 11, 13, 80] } });
+  const zones = zonesOf(table('INSEE;LIBCOM;IRIS;ZONE\n33063;B;1;01\n33063;B;2;02\n1004;A;;02\n'));
+  assert.deepEqual(zones, { 33063: '', '01004': '2' });
+  const url = (y) => ({ url: `https://x/Base_OP_${y}_L1.zip` });
+  assert.deepEqual(editions([url(2024), url(2025), { url: 'autre.csv' }])[0][1].map((e) => e[0]), [2025, 2024]); // prettier-ignore
+});
+test('loyers : la bonne taille, sinon le type entier ; rien sans observatoire', () => {
+  const d = { com: { 33063: 'L1', '01004': 'L1-2' }, zones: { L1: { an: 2025, A: [9, 11, 13, 80], A2: [10, 12, 14, 900] }, 'L1-2': { an: 2025, A4: [8, 9, 10, 60, 1] } } }; // prettier-ignore
+  const flat = { kind: 'appartement', rooms: 2, area: 50 };
+  assert.deepEqual([rentFor(d, '33063', flat).mid, rentFor(d, '33063', { ...flat, rooms: 3 }).mid], [12, 11]);
+  assert.equal(rentFor(d, '01004', { ...flat, rooms: 7 }).wide, true);
+  assert.equal(rentFor(d, '33063', { ...flat, kind: 'maison' }), null);
+  assert.equal(rentFor(d, '99999', flat), null);
+  const text = (r) => rentText(r, flat, 144000).map((e) => e.textContent).join(' '); // prettier-ignore
+  assert.match(text(rentFor(d, '33063', flat)), /Autour de 600.*500.*700.*5,0\u00a0% par an/);
+  assert.match(text(null), /Aucun observatoire/);
+});
+test('argiles : numéros de tuiles et lecture partielle du fichier', async () => {
+  assert.deepEqual([tileId(0, 0, 0), tileId(1, 0, 1), tileId(1, 1, 1), tileId(1, 1, 0), tileId(2, 0, 0)], [0, 2, 3, 4, 5]);
+  const dir = Uint8Array.from([2, 1, 2, 1, 1, 30, 25, 1, 0]); // tuiles 1 et 3, à la suite l'une de l'autre
+  assert.deepEqual(directory(dir), [[1, 1, 30, 0], [3, 1, 25, 30]]); // prettier-ignore
+  const tile = gzipSync(Buffer.from('contenu')),
+    root = gzipSync(Buffer.from([1, 1, 1, tile.length, 1])),
+    head = Buffer.alloc(127);
+  head.write('PMTiles', 'latin1');
+  head[7] = 3;
+  [[8, 127], [16, root.length], [40, 0], [48, 0], [56, 127 + root.length]].forEach(([i, v]) => head.writeBigUInt64LE(BigInt(v), i)); // prettier-ignore
+  const file = Buffer.concat([head, root, tile]);
+  let partial = false;
+  globalThis.fetch = async (_, { headers }) => {
+    const [a, b] = headers.Range.match(/\d+/g).map(Number);
+    return new Response(partial ? file.subarray(a, b + 1) : file, { status: partial ? 206 : 200 });
+  };
+  await assert.rejects(clayTile(1, 0, 0), /HTTP 200/); // le fichier entier n'est jamais téléchargé
+  partial = true;
+  assert.equal(Buffer.from(await clayTile(1, 0, 0)).toString(), 'contenu');
+  assert.equal(await clayTile(1, 1, 1), null);
+});

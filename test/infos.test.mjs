@@ -13,6 +13,8 @@ test('mentions : tout service interrogé par le navigateur est annoncé', () => 
   const known = {
       'data.geopf.fr': 'IGN',
       'data.ademe.fr': 'ADEME',
+      'www.georisques.gouv.fr': 'Géorisques',
+      'static.data.gouv.fr': 'data.gouv.fr',
       'data.education.gouv.fr': 'Éducation nationale',
       'data.statistiques.developpement-durable.gouv.fr': 'ministère de la Transition écologique',
     },
@@ -21,7 +23,6 @@ test('mentions : tout service interrogé par le navigateur est annoncé', () => 
     'www.google.com',
     'www.service-public.gouv.fr',
     'www.geoportail.gouv.fr',
-    'www.georisques.gouv.fr',
     'geoservices.ign.fr',
     'github.com',
     'www.data.gouv.fr',

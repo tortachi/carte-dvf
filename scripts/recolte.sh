@@ -2,7 +2,7 @@
 # Lance en même temps la fabrication des familles de données demandées, puis montre leurs journaux l'un après l'autre.
 # Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
 set -u
-declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements)
+declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers)
 declare -A PID
 dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
 for f in "$@"; do

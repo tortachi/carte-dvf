@@ -1,5 +1,12 @@
 // Démarrage.
-import { AttributionControl, GeolocateControl, Map as GLMap, NavigationControl, ScaleControl } from '../vendor/maplibre-gl.mjs';
+import {
+  addProtocol,
+  AttributionControl,
+  GeolocateControl,
+  Map as GLMap,
+  NavigationControl,
+  ScaleControl,
+} from '../vendor/maplibre-gl.mjs';
 import { $, h, untip } from './ui.js';
 import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
 import { communes, firstSales, loadVisible, national, rescan, status } from './donnees.js';
@@ -8,6 +15,13 @@ import { layersPanel, loadLive } from './couches.js';
 import { loadFiche } from './parcelle.js';
 import { render, setSheet } from './panneau.js';
 import { controls } from './commandes.js';
+
+/** Carte des argiles : son lecteur n'est chargé que si la couche est affichée. */
+addProtocol('argile', async ({ url }, { signal }) => {
+  const [z, x, y] = url.slice(9).split('/').map(Number),
+    { clayTile } = await import('./argile.js');
+  return { data: (await clayTile(z, x, y, signal)) ?? new ArrayBuffer(0) };
+});
 
 /** Site installable : le bouton n'apparaît que si le navigateur le permet ; l'iPhone n'offre qu'un menu, expliqué en une phrase. */
 function installHint() {

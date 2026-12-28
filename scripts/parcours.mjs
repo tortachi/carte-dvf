@@ -14,6 +14,7 @@ const SAMPLES = {
   '/data/indicateurs/resume.json': await example('resume'),
   '/data/indicateurs/d-2A.json': await example('d-2A'),
   '/acheter/communes.json': await example('achat'),
+  '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
   '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
   '/data/zfe-cadres.json': '[]',
 };
@@ -47,6 +48,13 @@ function services(url) {
   if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
   if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };
   if (url.includes('VIGINOND')) return { features: [] };
+  if (url.includes('resultats_rapport_risque'))
+    return { risquesNaturels: { feuForet: { present: true, libelleStatutAdresse: 'Risque Existant' } }, risquesTechnologiques: {} };
+  if (url.includes('gaspar/catnat'))
+    return { total_pages: 1, data: [{ code_national_catnat: 'A1', date_debut_evt: '01/07/2003', libelle_risque_jo: 'Sécheresse' }] };
+  if (url.includes('gaspar/risques')) return { data: [{ risques_detail: [{ libelle_risque_long: 'Feu de forêt' }] }] };
+  if (url.includes('ligne_electrique'))
+    return { features: [{ geometry: { type: 'LineString', coordinates: [[8.7, 41.9208, 3], [8.8, 41.9208, 3]] }, properties: { voltage: '225 kV' } }] }; // prettier-ignore
   if (/bdtopo|irve/i.test(url) && url.includes('/wfs')) {
     const properties = {
         toponyme: 'Lieu d’essai',
@@ -207,10 +215,11 @@ const TRIPS = {
     await p.click('.sales button');
     const facts = await p.until('résumés de la fiche', () => {
       const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
-      return l.length === 11 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
+      return l.length === 12 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
     });
     assert.equal(facts.Urbanisme, 'zone UB, 1 servitude');
-    assert.equal(facts['Risques et terrain'], 'rien de cartographié ici');
+    assert.equal(facts['Risques connus'], '1 risque connu');
+    assert.equal(facts['Inondation et pente'], 'rien de cartographié ici');
     assert.equal(facts['Énergie'], '25 % de F ou G alentour');
     assert.equal(facts['Champs et friches'].length > 0, true);
     assert.match(facts['Écoles'], /^école à /);
@@ -303,7 +312,9 @@ const TRIPS = {
     await p.click('texte=Questions à poser à la visite');
     await p.see(/trois dernières assemblées générales/, '#est-out');
     await p.click('texte=Risques et règles à cet endroit');
-    await p.see(/Risques et terrain.*Urbanisme/s, '#est-out .context');
+    await p.see(/Risques connus.*Urbanisme/s, '#est-out .context');
+    await p.click('texte=Combien le louer ?');
+    await p.see(/Autour de 600\s€ par mois.*Rendement avant charges/s, '#est-out');
     await p.eval(() => (window.print = () => {}));
     await p.click('texte=Imprimer');
     assert.match(
@@ -357,9 +368,9 @@ const TRIPS = {
     assert.equal(await p.eval(() => document.documentElement.dataset.theme), 'dark', 'mode sombre gardé');
   },
   async 'points des couches publiques'({ p }) {
-    const ids = 'dpe.ecoles.commerces.copro.velo.accidents.mobile.services.friches.parkings.sante.irve';
+    const ids = 'dpe.ecoles.commerces.copro.velo.accidents.mobile.services.friches.parkings.sante.irve.haute.pylones';
     await p.goto(`${TOWN.replace(',14', ',17')}&l=${ids}`);
-    for (const title of ['Classe', 'École du Port', 'Boulangerie', '2 cours Napoléon', 'Piste cyclable', 'Accident avec blessé hospitalisé', 'Antenne mobile', 'France services', 'Ancienne usine', 'Lieu d’essai'])
+    for (const title of ['Classe', 'École du Port', 'Ligne à haute tension', 'Pylône électrique', 'Boulangerie', '2 cours Napoléon', 'Piste cyclable', 'Accident avec blessé hospitalisé', 'Antenne mobile', 'France services', 'Ancienne usine', 'Lieu d’essai'])
       await p.until(`point « ${title} »`, (t) => {
           const m = window.__map;
           return Object.keys(m.getStyle().sources).some((s) => m.getSource(s).type === 'geojson' && m.querySourceFeatures(s).some((f) => String(f.properties.title || '').startsWith(t)));

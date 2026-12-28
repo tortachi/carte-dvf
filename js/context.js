@@ -348,6 +348,44 @@ export const LAYERS = [
     key: [['#a55eb4', 'Zone à débroussailler']],
   },
   {
+    id: 'argile',
+    group: 'Risques et nature',
+    label: 'Sols argileux (risque de fissures)',
+    solid: true,
+    vector: 'rga',
+    tiles: 'argile://{z}/{x}/{y}',
+    min: 5,
+    max: 12,
+    opacity: 0.45,
+    color: ['match', ['get', 'ALEA'], 'Fort', '#c8321e', 'Moyen', '#f08c1e', '#f6dc5a'],
+    key: [
+      ['#c8321e', 'Fort'],
+      ['#f08c1e', 'Moyen'],
+      ['#f6dc5a', 'Faible'],
+    ],
+    hint: 'L’argile gonfle avec la pluie et se rétracte avec la sécheresse. Édition 2026.',
+  },
+  {
+    id: 'haute',
+    group: 'Risques et nature',
+    label: 'Lignes à haute tension',
+    live: true,
+    line: true,
+    min: 12,
+    key: [
+      ['#8a1c7c', '225 000 volts et plus'],
+      ['#d0569e', 'Moins de 225 000 volts'],
+    ],
+  },
+  {
+    id: 'pylones',
+    group: 'Risques et nature',
+    label: 'Pylônes électriques',
+    live: true,
+    min: 14,
+    key: [['#8a1c7c', 'Pylône']],
+  },
+  {
     id: 'sismique',
     group: 'Risques et nature',
     label: 'Zones sismiques',
@@ -614,6 +652,21 @@ export async function livePoints(id, [w, s, e, n], signal) {
           line2: '',
         }),
       );
+  if (id === 'haute')
+    return (await wfsBox('BDTOPO_V3:ligne_electrique', [w, s, e, n], '', 'geometrie', signal, 'geometrie,voltage')).map((x) => ({
+      type: 'Feature',
+      geometry: x.geometry,
+      properties: {
+        color: parseInt(x.properties.voltage) >= 225 ? '#8a1c7c' : '#d0569e',
+        title: 'Ligne à haute tension',
+        line1: /kV|Hors/.test(x.properties.voltage || '') ? x.properties.voltage : '',
+        line2: '',
+      },
+    }));
+  if (id === 'pylones')
+    return (await wfsBox('BDTOPO_V3:pylone', [w, s, e, n], '', 'geometrie', signal, 'geometrie')).map((x) =>
+      point(centre(x.geometry), { text: 'E', color: '#8a1c7c', ink: '#fff', title: 'Pylône électrique', line1: '', line2: '' }),
+    );
   if (id === 'parkings')
     return (
       await wfsBox(

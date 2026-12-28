@@ -10,6 +10,7 @@ export const FAMILIES = {
   immeubles: 'build-immeubles.mjs',
   autour: 'build-autour.mjs',
   equip: 'build-equipements.mjs',
+  loyers: 'build-loyers.mjs',
 };
 /** Le script et tous les fichiers du projet qu'il importe, de proche en proche. */
 export function sources(url, seen = new Set()) {

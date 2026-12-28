@@ -1,0 +1,173 @@
+// Risques connus à une adresse et catastrophes passées, lus chez Géorisques.
+import { cap, GEO, json, wfsBox } from './acces.js';
+import { toLine } from './autour.js';
+import { day, h, n0, plural } from './ui.js';
+
+const API = 'https://www.georisques.gouv.fr/api/v1';
+/** Le service est parfois en maintenance une fois sur deux : on insiste un peu. */
+export async function insist(url, tries = 4, wait = 700) {
+  for (let i = 1; ; i++)
+    try {
+      return await json(url);
+    } catch (e) {
+      if (i === tries) throw e;
+      await new Promise((ok) => setTimeout(ok, wait));
+    }
+}
+const NAMES = {
+  retraitGonflementArgile: 'Sols argileux, fissures possibles',
+  feuForet: 'Feu de forêt',
+  reculTraitCote: 'Recul de la côte',
+  eruptionVolcanique: 'Volcan',
+  icpe: 'Usine ou installation classée à proximité',
+  canalisationsMatieresDangereuses: 'Canalisation de gaz ou de produits dangereux à proximité',
+  pollutionSols: 'Site ou sol pollué à proximité',
+};
+/** Trie le rapport : ce qui touche l'adresse, et ce qui n'est signalé que pour la commune. */
+export function sortRisks(report) {
+  const here = [],
+    town = [];
+  for (const [k, r] of Object.entries({ ...report.risquesNaturels, ...report.risquesTechnologiques })) {
+    if (!r?.present) continue;
+    const name = NAMES[k] ?? r.libelle,
+      status = r.libelleStatutAdresse || '',
+      level = status.split(' - ')[1] ?? '';
+    if (/^Risque (Existant|Concern)/.test(status)) here.push({ name, level });
+    else if (!/^Risque non Concern/.test(status)) town.push({ name });
+  }
+  const rank = (r) => ['fort', 'important', 'modéré', 'moyen', '', 'faible', 'très faible'].indexOf(r.level);
+  return { here: here.sort((a, b) => rank(a) - rank(b)), town };
+}
+/** Arrêtés de catastrophe naturelle par type, le plus fréquent d'abord : [type, nombre, dernière date]. */
+export function disasters(rows) {
+  const by = new Map(),
+    seen = new Set();
+  for (const r of rows) {
+    const date = r.date_debut_evt?.split('/').reverse().join('-') || '',
+      key = `${r.code_national_catnat}|${r.libelle_risque_jo}|${date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const type = cap(r.libelle_risque_jo.toLowerCase().replace(/ et\/ou /g, ' ou ')),
+      o = by.get(type) ?? [0, ''];
+    by.set(type, [o[0] + 1, date > o[1] ? date : o[1]]);
+  }
+  return [...by].map(([k, [n, last]]) => [k, n, last]).sort((a, b) => b[1] - a[1]);
+}
+/** Paris, Lyon et Marseille sont suivis en entier, pas par arrondissement. */
+export const wholeCity = (code) => (/^751/.test(code) ? '75056' : /^6938/.test(code) ? '69123' : /^132/.test(code) ? '13055' : code);
+
+const list = (items) =>
+  h(
+    'ul',
+    {},
+    items.map((t) => h('li', {}, t)),
+  );
+async function past(code) {
+  const rows = [];
+  for (let page = 1, last = 1; page <= last && page <= 5; page++) {
+    const d = await insist(`${API}/gaspar/catnat?code_insee=${code}&page_size=100&page=${page}`);
+    rows.push(...d.data);
+    last = d.total_pages;
+  }
+  return disasters(rows);
+}
+/** Ligne à haute tension la plus proche, à moins de 500 m : [mètres, tension]. */
+async function powerLine([x, y]) {
+  const d = 0.0045,
+    near = await wfsBox(
+      'BDTOPO_V3:ligne_electrique',
+      [x - d * 1.5, y - d, x + d * 1.5, y + d],
+      '',
+      'geometrie',
+      undefined,
+      'geometrie,voltage',
+    );
+  let best = null;
+  for (const f of near)
+    for (const l of f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates) {
+      const m = toLine(
+        [x, y],
+        l.flatMap((p) => p.slice(0, 2)),
+      );
+      if (m <= 500 && (!best || m < best[0])) best = [m, f.properties.voltage];
+    }
+  return best;
+}
+export async function officialRisks(at, id) {
+  const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
+    town = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
+    code = (
+      town ??
+      json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${at[0]}&lat=${at[1]}`).then((d) => d.features[0]?.properties.citycode)
+    )
+      .then((c) => c && wholeCity(c))
+      .catch(() => null);
+  const [report, declared, catnat, line] = await Promise.all([
+    insist(`${API}/resultats_rapport_risque?${where}`)
+      .then(sortRisks)
+      .catch(() => null),
+    code
+      .then((c) => c && insist(`${API}/gaspar/risques?code_insee=${c}`))
+      .then((d) => d && [...new Set((d.data[0]?.risques_detail ?? []).map((r) => r.libelle_risque_long))])
+      .catch(() => null),
+    code.then((c) => c && past(c)).catch(() => null),
+    powerLine(at).catch(() => undefined),
+  ]);
+  if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
+  const total = catnat?.reduce((s, x) => s + x[1], 0);
+  return [
+    report
+      ? report.here.length
+        ? plural(report.here.length, 'risque connu', 'risques connus')
+        : 'aucun connu à l’adresse'
+      : 'par commune seulement',
+    report && [
+      h('p', {}, h('b', {}, report.here.length ? 'À cette adresse' : 'Aucun risque connu à cette adresse précise.')),
+      report.here.length > 0 && list(report.here.map((r) => r.name + (r.level ? ` : ${r.level}` : ''))),
+      report.town.length > 0 &&
+        h('p', {}, `Signalés dans la commune, sans précision pour l’adresse : ${report.town.map((r) => r.name.toLowerCase()).join(', ')}.`),
+    ],
+    !report && [
+      h('p', {}, 'Le rapport à l’adresse ne répond pas en ce moment.'),
+      declared?.length > 0 && h('p', {}, `Risques recensés dans la commune : ${declared.map((t) => t.toLowerCase()).join(', ')}.`),
+    ],
+    catnat &&
+      h(
+        'p',
+        {},
+        h(
+          'b',
+          {},
+          total
+            ? `${plural(total, 'catastrophe naturelle reconnue', 'catastrophes naturelles reconnues')} dans la commune`
+            : 'Aucune catastrophe naturelle reconnue dans la commune.',
+        ),
+      ),
+    total > 0 && list(catnat.slice(0, 6).map(([k, n, last]) => `${k} : ${n}${last ? `, la dernière en ${last.slice(0, 4)}` : ''}`)),
+    catnat === null && h('p', {}, 'La liste des catastrophes naturelles ne répond pas.'),
+    line &&
+      h(
+        'p',
+        {},
+        h('b', {}, `Ligne électrique aérienne à ${n0(Math.round(line[0] / 10) * 10)}\u00a0m`),
+        /kV/.test(line[1] || '') ? ` (${line[1].replace(' ', '\u00a0')}).` : '.',
+      ),
+    line === null && h('p', {}, 'Aucune ligne électrique à haute tension à moins de 500 m.'),
+    h(
+      'p',
+      { class: 'note' },
+      `Un risque absent de cette liste peut exister. Le vendeur doit remettre un état des risques de moins de six mois. Consulté le ${day(new Date().toLocaleDateString('sv-SE'))}.`,
+    ),
+    h(
+      'p',
+      {},
+      h(
+        'a',
+        { href: 'https://www.georisques.gouv.fr/', target: '_blank', rel: 'noopener noreferrer' },
+        'Obtenir le rapport complet sur Géorisques',
+      ),
+    ),
+  ]
+    .flat()
+    .filter(Boolean);
+}

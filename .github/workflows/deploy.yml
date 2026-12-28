@@ -90,6 +90,13 @@ jobs:
             data/equip
           key: equip-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.equip }}
           restore-keys: equip-
+      - uses: actions/cache/restore@v6
+        id: loyers
+        with:
+          path: |
+            data/loyers.json
+          key: loyers-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.loyers }}
+          restore-keys: loyers-
       # L'INSEE sert ses gros fichiers très lentement : ils sont gardés un mois, même quand nos scripts changent.
       - uses: actions/cache/restore@v6
         id: insee
@@ -101,7 +108,7 @@ jobs:
         id: recolte
         env:
           INSEE_DIR: .insee
-        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }}
+        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }} ${{ steps.loyers.outputs.cache-hit != 'true' && 'loyers' || '' }}
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.recolte.outputs.ventes == '1' }}
@@ -145,6 +152,12 @@ jobs:
           path: |
             data/equip
           key: ${{ steps.equip.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.loyers == '1' }}
+        with:
+          path: |
+            data/loyers.json
+          key: ${{ steps.loyers.outputs.cache-primary-key }}
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.insee.outputs.cache-hit != 'true' && steps.recolte.outputs.communes == '1' && steps.recolte.outputs.equip == '1' }}
         with:
