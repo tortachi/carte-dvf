@@ -195,6 +195,7 @@ export async function runEstimate() {
     return;
   }
   const subject = { ...e }; // la saisie peut changer pendant le calcul ou après
+  state.tab = 'estimer';
   state.estOut = { ok: false, msg: 'Recherche des ventes comparables…' };
   drawTarget();
   render();
@@ -224,10 +225,10 @@ export async function runEstimate() {
   if (!out.ok)
     out.msg = `Seulement ${plural(out.count, 'vente comparable', 'ventes comparables')} dans un rayon de 4 km : c’est trop peu pour estimer ce bien.`;
   state.estOut = out;
-  state.tab = 'estimer';
   drawSales();
   render();
-  if (out.ok)
+  // Parti voir autre chose pendant le calcul, le visiteur n'est pas ramené de force : le résultat l'attend dans l'onglet.
+  if (out.ok && state.tab === 'estimer' && !state.parcel)
     map.easeTo({
       center: e.point,
       offset: [0, -hidden() / 2],

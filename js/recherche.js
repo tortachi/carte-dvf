@@ -31,6 +31,8 @@ export function suggest(input, list, pick, communesToo = true) {
     timer,
     run = 0;
   const close = () => {
+    clearTimeout(timer);
+    run++; // une recherche en route ne doit pas rouvrir la liste
     list.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     sel = -1;
