@@ -64,6 +64,19 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; }
 .link { border: 0; padding: 10px 0; margin: -10px 0; text-decoration: underline; text-underline-offset: 3px; }
 .link:disabled { color: var(--ink-2); text-decoration: none; cursor: default; }
 summary { cursor: pointer; min-height: 44px; line-height: 44px; }
+.folds { margin: 16px 0; border-bottom: 1px solid var(--line); }
+.folds details { border-top: 1px solid var(--line); }
+.folds summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; line-height: 1.35; font-weight: 600; }
+.folds summary::before { content: ''; flex: none; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.folds [open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.folds summary small { margin-left: auto; font-size: 14px; font-weight: 400; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.folds .scroll { margin: 0 0 18px; }
+/* Sur le papier, tout est déplié et les boutons ne servent à rien. */
+@media print {
+  details::details-content { content-visibility: visible; block-size: auto; }
+  summary { break-after: avoid; }
+  .actions { display: none; }
+}
 .reach th small { display: block; }
 .versus thead :is(a, button) { display: block; margin-left: auto; text-align: right; }
 .said { white-space: pre-line; overflow-wrap: anywhere; }

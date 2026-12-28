@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stale } from '../scripts/veille.mjs';
+import { digest, livingSection } from '../scripts/vivre.mjs';
 import { around, town, unsoldBody, unsoldDepartment, unsoldPictures } from '../scripts/sans-prix.mjs';
 
 const raw = (code, nom, lon, population = 100) => ({
@@ -48,4 +49,20 @@ test('aperçus des liens : départements, puis communes les plus peuplées, sans
 test('veille : une récolte trop ancienne se voit', () => {
   const now = Date.parse('2026-12-28');
   assert.deepEqual(['2026-12-01', '2026-11-01', '2026-10-01', undefined].map((d) => stale(d, now)), [false, false, true, true]); // prettier-ignore
+});
+
+test('vivre dans la commune : rubriques repliées, chacune avec son chiffre clé', () => {
+  const row = (group, label, value, france = '') => ({ group, label, value, france });
+  const rows = [
+    row('Marché', 'Logements vacants', '7,8 %'),
+    row('Marché', 'Loyer des maisons', '15,5 €/m²', '10,6 €/m²'),
+    row('Autre', 'Chômage', '12 %'),
+  ];
+  const html = livingSection({ rows, abc: null }, 'à X');
+  assert.match(html, /<summary>Marché<small>Loyer 15,5\u00a0€\/m²<\/small>/);
+  assert.match(html, /<summary>Autre<small>1 chiffre<\/small>/);
+  assert.equal(html.match(/<details>/g).length, 2); // fermées à l'arrivée
+  assert.match(html, /10,6 €\/m²/);
+  assert.equal(digest([row('H', 'Habitants', '1')]), '1 habitant');
+  assert.equal(livingSection({ rows: [] }, 'à X'), '');
 });
