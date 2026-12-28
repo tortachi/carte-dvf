@@ -26,3 +26,5 @@ jobs:
       - run: npm run data -- 2A
       - run: npm run pages -- 2A && npm run infos
       - run: npm run essai -- . 41.92,8.735
+      # Les gestes d'un visiteur, un par un, avec des réponses fixes à la place des services publics.
+      - run: npm run parcours

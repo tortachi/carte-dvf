@@ -1,0 +1,523 @@
+// Refait dans Chrome les gestes d'un visiteur et vérifie que chacun fait ce qu'il promet.
+// Usage : node scripts/parcours.mjs [dossier] [nom d'un parcours] ; il faut le site préparé avec la Corse-du-Sud (npm run data -- 2A, npm run pages -- 2A).
+// Les services publics sont remplacés par des réponses fixes : leurs pannes sont l'affaire de scripts/veille.mjs, pas de ce contrôle.
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { openBrowser, serve } from './navigateur.mjs';
+
+const [dir = '.', only] = process.argv.slice(2);
+const TOWN = '#c=41.92,8.735,14',
+  LOWEST = 50; // part minimale des fonctions de chaque fichier que les parcours doivent exécuter, en %, s'il n'a pas de test à lui
+const example = (name) => readFile(new URL(`../test/exemples/${name}.json`, import.meta.url));
+/** Fichiers que la récolte d'un seul département ne fabrique pas. */
+const SAMPLES = {
+  '/data/indicateurs/resume.json': await example('resume'),
+  '/data/indicateurs/d-2A.json': await example('d-2A'),
+  '/acheter/communes.json': await example('achat'),
+  '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
+  '/data/zfe-cadres.json': '[]',
+};
+/** Un exemple de chaque liste rangée par carreaux : le même dans tous les carreaux, près de la mairie d'Ajaccio. */
+const TILES = {
+  equip: [['pain', 8.7351, 41.9201, '']],
+  copro: [[8.7352, 41.9202, '2 cours Napoléon', 12, 20, '1961 à 1974', 1980, 'bénévole', []]],
+  mobile: [['Opérateur', 8.7353, 41.9203, 5]],
+  accidents: [[8.7354, 41.9204, 2023, 1]],
+  lieux: [
+    ['fs', 8.7355, 41.9205, 'France services', 'Mairie'],
+    ['friche', 8.7356, 41.9206, 'Ancienne usine', 'sans projet'],
+  ],
+  velo: [[1, 8.7357, 41.9207, 8.7367, 41.9207]],
+  qpv: [],
+};
+
+const address = (label, type, at) => ({
+  geometry: { coordinates: at },
+  properties: { label, type, city: 'Ajaccio', context: '2A, Corse-du-Sud' },
+});
+/** Réponses des services publics ; ce qui n'est pas prévu ici est une panne. */
+function services(url) {
+  if (url.includes('/geocodage/search')) {
+    if (/q=xxx/.test(url)) return { features: [] };
+    return {
+      features: [address('Ajaccio', 'municipality', [8.7369, 41.9267]), address('Cours Napoléon, Ajaccio', 'street', [8.7373, 41.9225])],
+    };
+  }
+  if (url.includes('zone_urba')) return { features: [{ properties: { libelle: 'UB', typezone: 'U' } }] };
+  if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
+  if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };
+  if (url.includes('VIGINOND')) return { features: [] };
+  if (/bdtopo|irve/i.test(url) && url.includes('/wfs')) {
+    const properties = {
+        toponyme: 'Lieu d’essai',
+        nature: 'Hôpital',
+        puissance_nominale: 22,
+        date_d_apparition: '1965-01-01',
+        nombre_de_logements: 12,
+      },
+      geometry = url.includes('batiment')
+        ? { type: 'Polygon', coordinates: [[[8, 41], [9, 41], [9, 42], [8, 42], [8, 41]]] } // prettier-ignore
+        : { type: 'Point', coordinates: [8.7358, 41.9208] };
+    return { features: [{ type: 'Feature', geometry, properties }] };
+  }
+  if (url.includes('carreaux_200m')) return { features: [{ properties: { ind_snv_div_ind: 21000, ind: 80, men_prop_div_men: 40 } }] };
+  if (url.includes('/geocodage/reverse'))
+    return { features: [{ properties: { citycode: '2A004', street: 'Cours Napoléon', housenumber: '2', distance: 5 } }] };
+  if (url.includes('carte-scolaire'))
+    return {
+      results: [
+        { type_et_libelle: 'CRS NAPOLEON', n_de_voie_debut: 1, n_de_voie_fin: 99, parite: 'PI', code_rne: 'COL1', secteur_unique: 'N' },
+      ],
+    };
+  if (url.includes('annuaire-education')) {
+    const school = (uai, nom, type) => ({
+        uai,
+        nom,
+        type,
+        statut: 'Public',
+        nom_etablissement: nom,
+        type_etablissement: type,
+        position: { lon: 8.736, lat: 41.921 },
+      }),
+      list = [school('ECO1', 'École du Port', 'Ecole'), school('COL1', 'Collège Fesch', 'Collège')];
+    return url.includes('/exports/') ? list : { results: list };
+  }
+  if (url.includes('fr-en-ips')) return { results: [{ uai: 'COL1', ips: '101.4', rentree_scolaire: '2024-2025' }] };
+  if (url.includes('valeur-ajoutee-colleges')) return { results: [{ uai: 'COL1', an: '2025', n: 90, taux: 88, va: 2 }] };
+  if (url.includes('resultat-des-lycees')) return { results: [] };
+  if (url.includes('isochrone'))
+    return { geometry: { type: 'Polygon', coordinates: [[[8.73, 41.91], [8.75, 41.91], [8.75, 41.93], [8.73, 41.93], [8.73, 41.91]]] } }; // prettier-ignore
+  if (url.includes('dpe03existant')) {
+    const dpe = (letter, at) => ({
+      etiquette_dpe: letter,
+      _geopoint: at,
+      adresse_ban: `1 rue ${letter}`,
+      type_batiment: 'appartement',
+      surface_habitable_logement: 50,
+      date_etablissement_dpe: '2025-01-10',
+    });
+    return {
+      total: 4,
+      results: [dpe('C', '41.92,8.735'), dpe('D', '41.9201,8.7351'), dpe('D', '41.9202,8.7352'), dpe('G', '41.9203,8.7353')],
+    };
+  }
+}
+const number = (text) => +text.replace(/\D/g, '');
+/** Attend les prix de la ville : panneau complet, plus de calcul en attente. */
+const town = (p) => p.until('prix de la ville', () => !document.querySelector('#view.stale') && !!document.querySelector('#view .hero'));
+const sales = (p) => p.see(/Prix médian de [\d\s]+ ventes?/).then((t) => number(t.match(/Prix médian de ([\d\s]+) vente/)[1]));
+/** Demande à la carte de se déplacer, comme le ferait une main ; la suite attend l'affichage. */
+const move = (p, center, zoom) => p.eval((c, z) => void window.__map.jumpTo({ center: c, zoom: z }), center, zoom);
+
+/** Chaque parcours reçoit un onglet neuf et un serveur à lui, dont il peut couper ou retenir des fichiers. */
+const TRIPS = {
+  async 'carte de France'({ p }) {
+    await p.goto('');
+    const all = await p.see(/par département/);
+    assert.match(all, /Corse-du-Sud/);
+    await p.click('texte=Corse-du-Sud');
+    await p.until('zoom sur le département', () => window.__map.getZoom() > 8);
+    await p.see(/par commune/, '#legend');
+    await p.choose('#theme-select', 'loyA');
+    await p.see(/Loyer des appartements par département/);
+    assert.equal(await p.param('t'), 'loyA');
+    await p.click('#home');
+    await p.until('retour à la France', () => window.__map.getZoom() < 7);
+  },
+  async 'recherche au clavier'({ p }) {
+    await p.goto('');
+    await p.see(/par département/);
+    await p.fill('#q', 'ajaccio');
+    await p.see(/Cours Napoléon/, '#hits');
+    await p.key('Enter');
+    await town(p);
+    await p.fill('#q', 'xxxx');
+    await p.see(/Aucune adresse trouvée/, '#hits');
+    await p.key('Escape');
+    assert.ok(await p.eval(() => document.querySelector('#hits').hidden));
+    await p.fill('#q', ' ');
+    await p.see(/Recherches récentes Ajaccio/, '#hits');
+  },
+  async 'filtres et types de biens'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    const before = await sales(p);
+    await p.click('texte=Appartements');
+    await p.until('type dans l’adresse', () => location.hash.includes('type=appartement'));
+    const flats = await sales(p);
+    assert.ok(flats < before, `${flats} appartements sur ${before} logements`);
+    await p.key('ArrowRight');
+    await p.until('flèche du clavier', () => location.hash.includes('type=terrain'));
+    await p.click('texte=Appartements');
+    await p.click('texte=Filtres');
+    await p.fill('#fgrid input', '200000');
+    await p.eval(() => document.activeElement.blur());
+    await p.see(/Dès 200/, '#chips');
+    assert.ok((await sales(p)) < flats);
+    await p.click('#chips button');
+    await p.until('filtre retiré', () => !document.querySelector('#chips button'));
+    assert.equal(await sales(p), flats);
+    await p.eval(() => {
+      const [low] = document.querySelectorAll('.brush input');
+      low.value = 10;
+      for (const type of ['input', 'change']) low.dispatchEvent(new Event(type));
+    });
+    await p.until('échelle des prix', () => location.hash.includes('ppmMin='));
+    await p.click('texte=Tout afficher');
+    await p.until('échelle remise', () => !location.hash.includes('ppmMin='));
+  },
+  async 'liste des ventes, puis fiche et retour'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.choose('#view select', 'bas');
+    const prices = await p.eval(() =>
+      [...document.querySelectorAll('.sales b:nth-child(2)')].map((e) => +e.textContent.replace(/\D/g, '')),
+    );
+    assert.ok(prices.length >= 20);
+    assert.deepEqual(
+      prices,
+      [...prices].sort((a, b) => a - b),
+      'ventes du moins cher au plus cher',
+    );
+    const more = await p.eval(() => document.querySelectorAll('.sales li').length);
+    await p.click('texte=Afficher plus de ventes');
+    assert.ok((await p.eval(() => document.querySelectorAll('.sales li').length)) > more);
+    const file = await p.eval(async () => {
+      const { createObjectURL } = URL;
+      const got = new Promise((ok) => {
+        URL.createObjectURL = (b) => (ok(b.text()), createObjectURL.call(URL, b));
+      });
+      [...document.querySelectorAll('button')].find((b) => b.textContent.includes('CSV')).click();
+      return (await got).slice(0, 200);
+    });
+    assert.match(file, /date/i);
+    const parcel = await p.eval(() => document.querySelector('.sales button').dataset.parcel);
+    await p.click('.sales button');
+    await p.see(/Référence/);
+    assert.equal(await p.param('p'), parcel);
+    await p.click('texte=Résultats');
+    await p.until('retour à la liste', () => !location.hash.includes('p=') && document.querySelectorAll('.sales li').length > 0);
+    assert.equal(await p.param('o'), 'ventes');
+  },
+  async 'fiche d’une parcelle'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    const facts = await p.until('résumés de la fiche', () => {
+      const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
+      return l.length === 11 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
+    });
+    assert.equal(facts.Urbanisme, 'zone UB, 1 servitude');
+    assert.equal(facts['Risques et terrain'], 'rien de cartographié ici');
+    assert.equal(facts['Énergie'], '25 % de F ou G alentour');
+    assert.equal(facts['Champs et friches'].length > 0, true);
+    assert.match(facts['Écoles'], /^école à /);
+    assert.equal(facts['Bâtiment'], 'vers 1965');
+    await p.click('texte=Écoles');
+    await p.see(/Collège public de secteur : Collège Fesch\..*brevet 2025 : 88 % de réussite, 2 points au-dessus/, '.context');
+    await p.click('texte=Permis de construire');
+    await p.see(/Ce service public ne répond pas/, '.context'); // non prévu ici : une panne est annoncée sans gêner le reste
+    await p.click('texte=Urbanisme');
+    await p.see(/Zone urbaine, constructible sous conditions/, '.context');
+    await p.click('texte=Déplacements');
+    await p.click('texte=À pied');
+    await p.see(/Zone dessinée sur la carte : [\d,]+ km²/, '.context');
+    await p.click('texte=Enregistrer');
+    await p.see(/Enregistré/);
+    await p.reload();
+    await p.see(/Enregistré/);
+    await p.click('texte=Estimer ici');
+    await p.see(/Surface habitable/);
+    await p.click('.sales button, #tabs button');
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.key('Escape');
+    await p.until('fiche refermée', () => !document.querySelector('.ficheTop'));
+    await p.click('#home');
+    await p.see(/Vos biens enregistrés/);
+    await p.click('texte=Retirer');
+    await p.until('bien retiré', () => !/Vos biens enregistrés/.test(document.querySelector('#view').innerText));
+  },
+  async 'zone dessinée'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    const all = await sales(p);
+    await p.click('#t-draw');
+    for (const [x, y] of [[600, 250], [1000, 250], [1000, 600], [600, 600], [600, 250]]) await p.mouse(x, y); // prettier-ignore
+    await p.see(/Zone dessinée/);
+    const n = await sales(p);
+    assert.ok(n > 0 && n < all);
+    assert.ok(await p.param('z'));
+    await move(p, [9.16, 41.59], 14); // Porto-Vecchio
+    await p.see(/Revenir à la zone/);
+    await town(p);
+    assert.equal(await sales(p), n, 'la zone garde ses chiffres au loin');
+    await p.reload();
+    await p.see(/Revenir à la zone/);
+    await town(p);
+    assert.equal(await sales(p), n, 'le lien partagé rend la même zone');
+    await p.click('texte=Revenir à la zone');
+    await p.until('zone de nouveau visible', () => !/Revenir/.test(document.querySelector('#view').innerText));
+    await p.click('texte=Effacer la zone');
+    await p.until('zone effacée', () => !location.hash.includes('z='));
+    await p.click('#t-draw');
+    await p.key('Escape');
+    await p.until('dessin abandonné', () => document.querySelector('#t-draw').getAttribute('aria-pressed') === 'false');
+  },
+  async 'portrait de commune'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Commune');
+    const text = await p.see(/L’essentiel pour un achat/);
+    assert.match(text, /Ajaccio/);
+    assert.equal(await p.eval(() => document.querySelector('.profile tbody').rows.length), 6);
+    await p.click('texte=Habitants');
+    await p.see(/Taux de pauvreté/);
+    await p.reload();
+    await p.see(/L’essentiel pour un achat/);
+  },
+  async 'estimation et rapport'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Estimer');
+    await p.fill('.est input[type=search]', 'cours napoleon');
+    await p.see(/Cours Napoléon/, '#est-hits');
+    await p.key('ArrowDown');
+    await p.key('Enter');
+    await p.fill('.est input[required]', '60');
+    await p.click('texte=Estimer le prix');
+    const text = await p.see(/l’écart habituel avec le prix réel/);
+    const [low, high] = await p.eval(() => [...document.querySelectorAll('.ends span')].map((e) => +e.textContent.replace(/\D/g, '')));
+    const mid = number(await p.text('#est-out .hero'));
+    assert.ok(low < mid && mid < high && mid > 60000 && mid < 1000000, `${low} < ${mid} < ${high}`);
+    assert.match(text, /Fiabilité (bonne|moyenne|faible)/);
+    await p.eval(() => (window.print = () => {}));
+    await p.click('texte=Imprimer');
+    assert.match(await p.eval(() => document.querySelector('#report').textContent), /Les 12 ventes les plus comparables/);
+    await p.fill('.est input[required]', '80');
+    await p.until('ancien résultat retiré', () => !document.querySelector('#est-out .range'));
+    await p.click('texte=Placer le bien sur la carte');
+    await p.key('Escape');
+    await p.until('placement abandonné', () => document.querySelector('#status').hidden);
+    await p.click('texte=Placer le bien sur la carte');
+    await p.mouse(800, 400);
+    await p.see(/Fiabilité/);
+    await p.choose('.est select', 'maison');
+    await p.see(/Terrain \(m²\)/);
+  },
+  async 'saisie gardée pendant le chargement'({ p, hold }) {
+    const release = hold(/^\/data\/ventes\//);
+    await p.goto(TOWN);
+    await p.click('texte=Estimer');
+    await p.fill('.est input[required]', '8');
+    release();
+    await p.until('ventes arrivées', () => document.querySelector('#progress').hidden);
+    await new Promise((ok) => setTimeout(ok, 500));
+    await p.type('0');
+    assert.equal(await p.eval(() => document.querySelector('.est input[required]').value), '80');
+  },
+  async 'couches de la carte'({ p }) {
+    await p.goto(TOWN.replace(',14', ',16'));
+    await town(p);
+    await p.click('#t-layers');
+    await p.see(/Les plus utiles.*Toutes les autres/, '#layers');
+    await p.fill('#ly-find', 'zzz');
+    await p.see(/Aucune couche de ce nom/, '#layers');
+    await p.fill('#ly-find', 'diagnostic');
+    await p.click('texte=Diagnostics énergétiques');
+    await p.until('points sur la carte', () => window.__map.isStyleLoaded() && location.hash.includes('l=dpe'));
+    await p.fill('#ly-find', ' ');
+    await p.click('texte=Vue aérienne');
+    assert.equal(await p.param('v'), 'aerienne');
+    await p.click('texte=Mode sombre');
+    assert.equal(await p.eval(() => document.documentElement.dataset.theme), 'dark');
+    await p.click('texte=Tout retirer');
+    assert.equal(await p.param('l'), null);
+    await p.key('Escape');
+    assert.ok(await p.eval(() => document.querySelector('#layers').hidden));
+    await p.reload();
+    await town(p);
+    assert.equal(await p.eval(() => document.documentElement.dataset.theme), 'dark', 'mode sombre gardé');
+  },
+  async 'points des couches publiques'({ p }) {
+    const ids = 'dpe.ecoles.commerces.copro.velo.accidents.mobile.services.friches.parkings.sante.irve';
+    await p.goto(`${TOWN.replace(',14', ',17')}&l=${ids}`);
+    for (const title of ['Classe', 'École du Port', 'Boulangerie', '2 cours Napoléon', 'Piste cyclable', 'Accident avec blessé hospitalisé', 'Antenne mobile', 'France services', 'Ancienne usine', 'Lieu d’essai'])
+      await p.until(`point « ${title} »`, (t) => {
+          const m = window.__map;
+          return Object.keys(m.getStyle().sources).some((s) => m.getSource(s).type === 'geojson' && m.querySourceFeatures(s).some((f) => String(f.properties.title || '').startsWith(t)));
+        }, title); // prettier-ignore
+  },
+  async 'survol et clic sur la carte'({ p }) {
+    await p.goto(TOWN.replace(',14', ',16'));
+    await town(p);
+    const [x, y] = await p.until('une vente au milieu de la carte', () => {
+      const m = window.__map;
+      if (!m.getLayer('sales')) return null;
+      const f = m.queryRenderedFeatures([[500, 150], [1150, 700]], { layers: ['sales'] })[0]; // prettier-ignore
+      const q = f && m.project(f.geometry.coordinates);
+      return q && [q.x, q.y];
+    });
+    await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 1, y });
+    await p.see(/€|ventes/, '#tip');
+    await p.mouse(x, y);
+    await p.see(/Référence/);
+  },
+  async 'panne, puis nouvel essai'({ p, cut }) {
+    const repair = cut(/^\/data\/stats\.json$/);
+    await p.goto('');
+    await p.see(/ne répondent pas/, '#status');
+    repair();
+    await p.click('texte=Réessayer');
+    await p.see(/Corse-du-Sud/);
+  },
+  async 'ventes indisponibles'({ p, cut }) {
+    const repair = cut(/^\/data\/ventes\//, 503);
+    await p.goto(TOWN);
+    await p.see(/n’ont pas pu être chargées/, '#status');
+    repair();
+    await p.click('texte=Réessayer');
+    await town(p);
+  },
+  async 'sur téléphone'({ p }) {
+    await p.goto(TOWN);
+    await p.see(/€\/m²/, '#summary');
+    await p.click('#grip');
+    await town(p);
+    for (const tab of ['Ventes', 'Commune', 'Estimer', 'Marché']) {
+      await p.click(`texte=${tab}`);
+      const extra = await p.eval(() => {
+        const box = document.querySelector('#panel');
+        return Math.max(box.scrollWidth - box.clientWidth, box.getBoundingClientRect().right - innerWidth);
+      });
+      assert.ok(extra <= 0, `${tab} déborde de ${extra} px`);
+    }
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.see(/Référence/);
+    assert.equal(await p.eval(() => document.querySelector('#view h2').getAttribute('aria-level')), '1');
+  },
+  phone: ['sur téléphone'],
+  async 'préparer un achat'({ p }) {
+    await p.goto('acheter/#autour=2A004');
+    const pay = number(await p.see(/€ par mois/, '#pret .hero'));
+    await p.fill('#f-prix', '300000');
+    await p.until('mensualité plus élevée', (n) => +document.querySelector('#pret .hero').textContent.replace(/\D/g, '') > n, pay);
+    await p.until('prix dans l’adresse', () => location.hash.includes('prix=300000'));
+    await p.see(/communes où 300/, '#ou');
+    await p.choose('#f-tri', 'surface');
+    await p.until('tri dans l’adresse', () => location.hash.includes('tri=surface'));
+    // La première de ce tri n'a pas d'indicateurs dans les exemples : la comparaison doit quand même s'afficher.
+    await p.until('grandes surfaces d’abord', () => {
+      const l = [...document.querySelectorAll('#ou tbody tr')].map((r) => +r.cells[2].textContent.replace(/\D/g, ''));
+      return l.length > 1 && l.every((v, i) => !i || v <= l[i - 1]);
+    });
+    await p.click('texte=Comparer');
+    await p.see(/Prix des maisons/, '#comparer');
+    await p.fill('#f-ajout', 'ajaccio');
+    await p.key('Enter');
+    await p.see(/Ajaccio Retirer/, '#comparer');
+    await p.click('texte=Partir plutôt de vos revenus');
+    await p.fill('#revenus input', '4000');
+    await p.see(/Prix maximal/, '#max');
+    assert.ok(!(await p.eval(() => location.href)).includes('4000'), 'les revenus ne sont jamais dans l’adresse');
+    await p.click('texte=Utiliser ce prix');
+    await p.click('texte=Retirer');
+  },
+  async 'pages par commune'({ p }) {
+    const [dep] = (await readdir(`${dir}/prix`, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name === 'corse-du-sud');
+    await p.goto(`prix/${dep.name}/`);
+    await p.fill('.tools input', 'ajac');
+    await p.until('une seule commune', () => [...document.querySelectorAll('.list tbody tr')].filter((r) => !r.hidden).length === 1);
+    await p.fill('.tools input', 'zzz');
+    await p.see(/Aucune commune de ce nom/, 'body');
+    await p.fill('.tools input', ' ');
+    await p.choose('.tools select', 'cher');
+    await p.choose('.tools select', 'bas');
+    await p.choose('.tools select', 'n');
+    await p.choose('.tools select', 'cher');
+    const top = await p.eval(() =>
+      [...document.querySelectorAll('.list tbody tr')].slice(0, 5).map((r) => +r.cells[1].textContent.replace(/\D/g, '')),
+    );
+    assert.deepEqual(
+      top,
+      [...top].sort((a, b) => b - a),
+    );
+    await p.goto('prix/');
+    await p.fill('.tools input', 'ajaccio');
+    await p.see(/Ajaccio/, '.found');
+    await p.key('Enter');
+    await p.see(/Prix au m² à Ajaccio/, 'h1');
+  },
+};
+const phones = new Set(TRIPS.phone);
+delete TRIPS.phone;
+
+const browser = await openBrowser(),
+  names = Object.keys(TRIPS).filter((n) => !only || n.includes(only)),
+  queue = [...names];
+let failed = 0;
+async function run(name) {
+  let rules = [];
+  const site = await serve(dir, async (path) => {
+    for (const r of rules) if (r.re.test(path)) return r.answer();
+    const list = TILES[path.match(/^\/data\/(\w+)\//)?.[1]];
+    return SAMPLES[path] ?? (list && JSON.stringify(list));
+  });
+  const add = (re, answer) => {
+    const rule = { re, answer };
+    rules.push(rule);
+    return () => {
+      rules = rules.filter((r) => r !== rule);
+    };
+  };
+  const hold = (re) => {
+    let open;
+    const gate = new Promise((ok) => (open = ok));
+    const forget = add(re, () => gate);
+    return () => (forget(), open());
+  };
+  const p = await browser.open(site.base, { phone: phones.has(name), services }),
+    start = Date.now();
+  let problem = '';
+  try {
+    await TRIPS[name]({ p, hold, cut: (re, code = 500) => add(re, () => code) });
+  } catch (e) {
+    problem = e.message;
+  }
+  problem = [problem, ...p.errors].filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 700);
+  if (problem) failed++;
+  console.log(problem ? `::error::${name} : ${problem}` : `${name} : réussi en ${((Date.now() - start) / 1000).toFixed(1)} s`);
+  await p.close();
+  site.close();
+}
+try {
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      while (queue.length) await run(queue.shift());
+    }),
+  );
+} finally {
+  await browser.close();
+}
+if (!only) {
+  console.log('\nFonctions exécutées par les parcours :');
+  const tests = new URL('../test/', import.meta.url),
+    units = (
+      await Promise.all((await readdir(tests)).filter((f) => f.endsWith('.test.mjs')).map((f) => readFile(new URL(f, tests), 'utf8')))
+    ).join('\n');
+  for (const f of (await readdir(new URL('../js/', import.meta.url))).sort()) {
+    const list = [...(browser.used.get(`js/${f}`)?.values() || [])];
+    if (f === 'worker.js') continue; // il tourne à part, hors de cette mesure ; sans lui, aucune vente ne s'afficherait
+    const part = list.length ? Math.round((list.filter((x) => x.run).length / list.length) * 100) : 0;
+    const never = list.filter((x) => !x.run && x.name).map((x) => x.name);
+    console.log(`${String(part).padStart(4)} % ${f}${never.length ? ` ; jamais : ${[...new Set(never)].join(', ')}` : ''}`);
+    if (part < LOWEST && !units.includes(`js/${f}'`)) {
+      failed++;
+      console.log(`::error::${f} n'est exécuté qu'à ${part} % : ajoutez un parcours`);
+    }
+  }
+}
+if (failed) process.exitCode = 1;

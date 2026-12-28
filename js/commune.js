@@ -1,0 +1,107 @@
+// Portrait d'une commune : l'essentiel, puis le détail.
+import { h, plural } from './ui.js';
+import { grouped, THEMES } from './indicators.js';
+import { depOf, pagePath } from './pages.js';
+import { state } from './etat.js';
+import { deps, indic, national, portrait } from './donnees.js';
+
+const unfolded = new Set(); // rubriques dépliées, gardées d'une commune à l'autre
+const profileTable = (list) =>
+  h(
+    'table',
+    { class: 'profile' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
+    h(
+      'tbody',
+      {},
+      list.map((r) =>
+        h(
+          'tr',
+          { title: r.note },
+          h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''),
+          h('td', {}, h('b', {}, r.value)),
+          h('td', {}, r.france),
+        ),
+      ),
+    ),
+  );
+export function communeView() {
+  const p = state.place;
+  national();
+  const ready = p ? portrait(p.code) : null;
+  if (!ready)
+    return h(
+      'div',
+      {},
+      h('h2', {}, 'Portrait de la commune'),
+      h('p', { class: 'sub' }, ready === null ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'),
+    );
+  const { rows, abc, radon, small, page, wines } = indic.profile(p.code),
+    dep = deps?.[depOf(p.code)]?.name;
+  return h(
+    'div',
+    {},
+    h('h2', {}, p.name),
+    h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
+    dep &&
+      page &&
+      h(
+        'p',
+        {},
+        h(
+          'a',
+          { href: pagePath(p.code, p.name, dep) },
+          `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`,
+        ),
+      ),
+    h('h3', {}, 'L’essentiel pour un achat'),
+    profileTable(rows.filter((r) => r.key >= 0).sort((a, b) => a.key - b.key)),
+    h('h3', {}, 'Tout le détail'),
+    h(
+      'div',
+      { class: 'folds' },
+      grouped(rows).map(([g, list]) =>
+        h(
+          'details',
+          { open: unfolded.has(g), ontoggle: (e) => unfolded[e.target.open ? 'add' : 'delete'](g) },
+          h('summary', {}, h('span', {}, g), h('small', {}, plural(list.length, 'chiffre'))),
+          profileTable(list),
+        ),
+      ),
+    ),
+    small && h('p', {}, h('b', {}, 'Petite ville de demain. '), 'L’État aide la commune à rénover son centre.'),
+    wines.length > 0 &&
+      h(
+        'details',
+        {},
+        h('summary', {}, `${plural(wines.length, 'appellation')} d’origine`),
+        h('p', {}, wines.join(', ')),
+        h('p', { class: 'src' }, 'Source : INAO, vins, fromages et autres produits.'),
+      ),
+    dep && page && h('p', {}, h('a', { href: `acheter/#c=${p.code}` }, 'Comparer avec d’autres communes')),
+    radon &&
+      h(
+        'p',
+        {},
+        h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `),
+        'Gaz naturel du sous-sol, classement officiel par commune.',
+      ),
+    h(
+      'p',
+      { class: 'note' },
+      'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.',
+    ),
+    h(
+      'details',
+      {},
+      h('summary', {}, 'Comprendre ces chiffres'),
+      h(
+        'ul',
+        { class: 'defs' },
+        Object.values(THEMES)
+          .filter((t) => t.note)
+          .map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)),
+      ),
+    ),
+  );
+}

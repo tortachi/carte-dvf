@@ -5,7 +5,8 @@ import { $, day, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
 import { all, loadVisible, status, visible } from './donnees.js';
 import { drawSales, drawTarget, hidden, selectParcel, stopPick, tap } from './carte.js';
-import { openSheet, render, saleRow } from './panneau.js';
+import { openSheet, render } from './panneau.js';
+import { saleRow } from './ventes.js';
 import { geocode, suggest } from './recherche.js';
 import { basis, LIMITS, printReport, rangeBar, roundPrice } from './rapport.js';
 

@@ -272,9 +272,9 @@ export class Indicators {
       i = this.ix[key];
     if (row && i !== undefined) return row[i] ?? null;
     if (this.columns[key]) return this.columns[key][code] ?? null;
-    if (key === 'tend') return this.stats?.evo?.com[code] ?? null;
+    if (key === 'tend') return this.stats?.evo?.com?.[code] ?? null;
     if (key === 'rendement') {
-      const s = this.stats?.com[code],
+      const s = this.stats?.com?.[code],
         l = this.value('loyA', code);
       return l && s && s[5] >= 30 ? (l * 12 * 100) / s[2] : null;
     }

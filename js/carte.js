@@ -1,5 +1,5 @@
 // Dessin de la carte et réponses aux gestes.
-import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, usable } from './core.js';
+import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, readZone, usable, writeZone } from './core.js';
 import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
@@ -554,7 +554,7 @@ export function drawHint() {
   else status((touch() ? 'Touchez à nouveau' : 'Recliquez sur') + ' le premier point pour fermer la zone.', 'Terminer', closeZone);
 }
 function closeZone() {
-  state.zone = state.drawing;
+  state.zone = readZone(writeZone(state.drawing)) || state.drawing; // arrondie comme dans l'adresse : le lien partagé rend les mêmes ventes
   stopDraw();
   state.shown = 40;
   render(true);
