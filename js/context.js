@@ -550,18 +550,16 @@ export async function livePoints(id, [w, s, e, n], signal) {
   }
   const within = (x) => x[0] >= w && x[0] <= e && x[1] >= s && x[1] <= n;
   if (id === 'copro')
-    return (await coproTiles([w, s, e, n]))
-      .filter(within)
-      .map((c) =>
-        point([c[0], c[1]], {
-          text: 'C',
-          color: '#6b4a1f',
-          ink: '#fff',
-          title: c[2] || 'Copropriété',
-          line1: coproText(c),
-          line2: managerText(c),
-        }),
-      );
+    return (await coproTiles([w, s, e, n])).filter(within).map((c) =>
+      point([c[0], c[1]], {
+        text: 'C',
+        color: '#6b4a1f',
+        ink: '#fff',
+        title: c[2] || 'Copropriété',
+        line1: coproText(c),
+        line2: managerText(c),
+      }),
+    );
   if (id === 'mobile') {
     const spots = new Map();
     for (const [op, lon, lat, gen] of await tileLists('mobile', tilesIn([w, s, e, n])).then((l) => l.flat()))

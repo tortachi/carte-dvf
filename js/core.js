@@ -1,5 +1,5 @@
 // Logique pure (sans DOM) de l'affichage : partagée par le navigateur, le worker, les pages et les tests.
-import { BOUNDS, distance, KIND_IDS, median, quantile, usable } from './base.js';
+import { BOUNDS, KIND_IDS, median, quantile } from './base.js';
 
 export * from './base.js';
 export const KINDS = {
@@ -292,59 +292,6 @@ export const lastMonth = (sales) => {
   const d = sales.reduce((m, s) => (s.date > m ? s.date : m), '');
   return d && `${d.slice(0, 7)}-31`;
 };
-
-function weightedQuantile(list, q) {
-  const v = [...list].sort((a, b) => a.v - b.v),
-    total = v.reduce((a, b) => a + b.w, 0);
-  let acc = 0;
-  for (const x of v) {
-    acc += x.w;
-    if (acc >= total * q) return x.v;
-  }
-  return v.at(-1).v;
-}
-
-/** Estimation par ventes comparables : proches, de surface voisine, récentes. */
-export function estimate(sales, t) {
-  const last = sales.reduce((m, s) => (s.date > m ? s.date : m), '');
-  const pool = [];
-  for (const s of sales) {
-    if (s.kind !== t.kind || !usable(s) || s.lon === null) continue;
-    const ratio = s.area / t.area;
-    if (ratio < 0.65 || ratio > 1.5) continue;
-    if (t.rooms && s.rooms && Math.abs(s.rooms - t.rooms) > 2) continue;
-    pool.push({ s, d: distance(t.lon, t.lat, s.lon, s.lat), age: (new Date(last) - new Date(s.date)) / 31557600000, ratio });
-  }
-  let near = [],
-    radius = 0;
-  for (radius of [250, 500, 1000, 2000, 4000]) {
-    near = pool.filter((p) => p.d <= radius);
-    if (near.length >= 15) break;
-  }
-  if (near.length < 5) return { ok: false, count: near.length, radius };
-  for (const p of near) {
-    let w = Math.exp(-p.d / (radius / 2)) * Math.exp(-p.age / 2) * Math.exp(-Math.abs(Math.log(p.ratio)) / 0.25);
-    if (t.kind === 'maison' && t.land && p.s.land) w *= Math.exp(-Math.abs(Math.log(p.s.land / t.land)) / 0.8);
-    p.w = w;
-  }
-  near.sort((a, b) => b.w - a.w);
-  const top = near.slice(0, 40),
-    list = top.map((p) => ({ v: p.s.ppm2, w: p.w }));
-  const [low, mid, high] = [0.12, 0.5, 0.88].map((q) => weightedQuantile(list, q));
-  const spread = (high - low) / mid;
-  const confidence = top.length >= 20 && radius <= 1000 && spread < 0.5 ? 'bonne' : top.length >= 10 && spread < 0.8 ? 'moyenne' : 'faible';
-  return {
-    ok: true,
-    ppm2: mid,
-    low: low * t.area,
-    mid: mid * t.area,
-    high: high * t.area,
-    radius,
-    confidence,
-    comps: top.map((p) => ({ sale: p.s, d: p.d })),
-  };
-}
-
 export function toCsv(sales) {
   const cols = [
     ['date', 'date'],

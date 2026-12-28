@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Mise en forme : « npx prettier@3.10.3 --write . » la refait.
+      - run: npx --yes prettier@3.10.3 --check .
       # Le vrai site, avec un seul département, ouvert dans un navigateur.
       - run: npm run data -- 2A
       - run: npm run pages -- 2A && npm run infos

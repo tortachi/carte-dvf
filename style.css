@@ -175,8 +175,12 @@ footer p { margin: 0 0 8px; }
 .grey { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--ink-2); }
 .grey i { width: 10px; height: 10px; border-radius: 50%; background: var(--none); }
 .save[aria-pressed=true] { background: var(--ink); color: var(--paper); }
-.context > details { border-top: 1px solid var(--line); padding: 8px 0; }
-.context summary { width: 100%; padding: 6px 0; }
+:is(.context, .folds) > details { border-top: 1px solid var(--line); padding: 5px 0; }
+.context > details:last-child, .folds > details:last-child { border-bottom: 1px solid var(--line); }
+:is(.context, .folds) > details > summary { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 0; }
+:is(.context, .folds) > details > summary::before { content: ''; flex: none; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+:is(.context, .folds) > details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+:is(.context, .folds) > details > summary small { margin-left: auto; font-size: 13.5px; font-weight: 400; text-align: right; color: var(--ink-2); }
 .context .body { padding-bottom: 6px; }
 .context ul:not(.mini) { padding-left: 18px; margin: 6px 0; }
 .src { color: var(--ink-2); font-size: 13px; }
@@ -191,11 +195,11 @@ footer p { margin: 0 0 8px; }
 #layers .head { position: sticky; top: 0; background: var(--paper); display: flex; justify-content: space-between; align-items: center; padding: 12px 0 6px; }
 #layers h2 { margin: 0; font-size: 18px; }
 #ly-find { margin: 2px 0 8px; }
+#layers .more-layers { margin: 16px 0 0; font-weight: 650; }
 #layers details { border-top: 1px solid var(--line); margin-top: 10px; }
 #layers summary { padding: 10px 0 4px; font-weight: 600; cursor: pointer; }
 #layers summary small { font-weight: 400; color: var(--ink-2); }
 #layers details fieldset { margin-top: 0; }
-.profile .rubrique th { text-align: left; padding-top: 16px; font-size: 15px; color: var(--ink); }
 .context .actions .btn[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 fieldset { border: 0; padding: 0; margin: 12px 0 0; }
 legend { padding: 0 0 2px; font-weight: 650; }

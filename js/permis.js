@@ -102,8 +102,9 @@ export async function permitsAround(at, id) {
   const list = permits(await section(id), id),
     here = list.filter((p) => p.here).length,
     SHOWN = 6;
-  if (!list.length) return [h('p', {}, 'Aucune autorisation depuis 2013 dans cette section du cadastre.')];
+  if (!list.length) return ['aucun depuis 2013', h('p', {}, 'Aucune autorisation depuis 2013 dans cette section du cadastre.')];
   return [
+    here ? `${here} sur cette parcelle` : 'aucun sur cette parcelle',
     h(
       'p',
       {},

@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { network, until } from './page.mjs';
+
+console.warn = () => {}; // les pannes simulées sont attendues
+const { parcelContext } = await import('../js/fiche.js');
+const { NUM_KEYS, readHash, setMap, state, store, writeHash } = await import('../js/etat.js');
+const { basis } = await import('../js/rapport.js');
+const { suggest } = await import('../js/recherche.js');
+
+const facts = (el) =>
+  Object.fromEntries(
+    el.all('summary').map((s) =>
+      s
+        .all('span')
+        .concat(s.all('small'))
+        .map((x) => x.textContent),
+    ),
+  );
+
+test('fiche : quand tous les services sont en panne, chaque rubrique le dit et propose de réessayer', async () => {
+  network(() => undefined);
+  const el = parcelContext('33514000AA0001', [-1.12, 45.51]);
+  await until(() => !Object.values(facts(el)).includes('…'));
+  const f = facts(el);
+  assert.equal(Object.keys(f).length, 11);
+  assert.equal(f['Permis de construire'], 'à ouvrir');
+  assert.equal(f['Écoles'], 'ne répond pas');
+  assert.ok(el.all('button').some((b) => b.textContent === 'Réessayer'));
+});
+test('fiche : la panne d’un service n’empêche pas les autres de répondre', async () => {
+  network((url) => {
+    if (url.includes('zone_urba')) return { features: [{ properties: { libelle: 'UB', typezone: 'U' } }] };
+    if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
+    if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };
+    if (url.includes('VIGINOND')) return { features: [{ properties: { lbstationhydro: 'Pont', hauteurstation: 5200 } }] };
+    if (url.includes('data/mobile/')) return [['Opérateur', -1.121, 45.51, 5]];
+  });
+  const el = parcelContext('33514000AA0002', [-1.12, 45.51]);
+  await until(() => !Object.values(facts(el)).includes('…'));
+  const f = facts(el);
+  assert.equal(f.Urbanisme, 'zone UB, 1 servitude');
+  assert.equal(f['Risques et terrain'], 'zone inondable');
+  assert.match(f['Réseau mobile'], /^5G à 80/);
+  assert.equal(f['Énergie'], 'ne répond pas');
+  assert.match(el.textContent, /à partir de 5,2\u00a0m à la station Pont/);
+});
+test('fiche : la même parcelle rouverte n’est pas redemandée', () => {
+  network(() => assert.fail('aucune requête attendue'));
+  assert.equal(parcelContext('33514000AA0002', [-1.12, 45.51]), parcelContext('33514000AA0002', [-1.12, 45.51]));
+});
+test('adresse de la page : ce qui est écrit se relit à l’identique', () => {
+  setMap({ getCenter: () => ({ lat: 44.84, lng: -0.575 }), getZoom: () => 15 });
+  Object.assign(state, { tab: 'commune', parcel: '33063000KJ0034', sat: true, zone: [[-0.57, 44.84], [-0.56, 44.84], [-0.56, 44.85]] }); // prettier-ignore
+  state.f = { type: 'maison', priceMin: 100000, priceMax: 300000 };
+  state.layers = new Set(['plu', 'dpe']);
+  writeHash();
+  const { hash } = location,
+    before = structuredClone(state);
+  Object.assign(state, { tab: 'marche', parcel: null, sat: false, zone: null, f: { type: 'logement' }, layers: new Set() });
+  const at = readHash();
+  assert.deepEqual(structuredClone(state), before);
+  assert.deepEqual([at.center, at.zoom], [[-0.575, 44.84], 15]);
+  writeHash();
+  assert.equal(location.hash, hash);
+});
+test('adresse de la page : une valeur inventée est ignorée', () => {
+  Object.assign(state, { tab: 'marche', parcel: null, zone: null, sat: false, theme: 'prix', f: { type: 'logement' }, layers: new Set() });
+  location.hash = '#type=<b>&p=xx&o=inconnu&t=rien&l=plu.faux&priceMin=abc&z=1,2';
+  assert.equal(readHash(), null);
+  assert.deepEqual(
+    [state.f, state.tab, state.parcel, state.theme, [...state.layers]],
+    [{ type: 'logement' }, 'marche', null, 'prix', ['plu']],
+  );
+  assert.ok(!state.zone && NUM_KEYS.every((k) => state.f[k] === undefined));
+});
+test('mémoire locale : contenu abîmé ou refusé par le navigateur', () => {
+  localStorage.setItem('saved', '{abîmé');
+  assert.deepEqual(store.get('saved'), []);
+  assert.ok(store.set('saved', [{ id: 'a' }]) && store.get('saved')[0].id === 'a');
+  const { setItem } = localStorage;
+  localStorage.setItem = () => {
+    throw new Error('plein');
+  };
+  assert.equal(store.set('saved', []), false);
+  localStorage.setItem = setItem;
+});
+test('estimation : l’écart habituel est annoncé avec la fiabilité', () => {
+  const text = basis({ ppm2: 4402, comps: Array(60).fill({}), radius: 1000, confidence: 'moyenne', error: 13 }).textContent;
+  assert.match(text, /60 ventes comparables à moins de 1 km\. Fiabilité moyenne : .*environ 13 %/);
+});
+test('recherche : liste des adresses, choix au clavier', async () => {
+  network(() => ({
+    features: [
+      { geometry: { coordinates: [-1.12, 45.51] }, properties: { type: 'municipality', label: 'Soulac-sur-Mer', context: '33, Gironde' } },
+      { geometry: { coordinates: [2, 48] }, properties: { type: 'street', label: 'Rue de Soulac', context: '75, Paris' } },
+    ],
+  }));
+  const input = document.createElement('input'),
+    list = document.createElement('ul');
+  let picked = null;
+  suggest(input, list, (x) => (picked = x));
+  input.value = 'soulac';
+  await input.fire('keydown', { key: 'Enter' });
+  assert.deepEqual([picked.label, picked.zoom], ['Soulac-sur-Mer', 13]);
+  await input.fire('keydown', { key: 'ArrowDown' });
+  assert.equal(list.hidden, true);
+});

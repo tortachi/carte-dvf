@@ -9,9 +9,9 @@ const GEO = 'https://data.geopf.fr/';
 export function services(src) {
   const all = (re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))];
   return {
-    wmts: [...all(/\bwmts\('([^']+)'/g), ...all(/\binsee\('([^']+)'\)/g).map((l) => `INSEE.FILOSOFI.${l}.SECRET`)],
-    wms: all(/\bwms\('([^']+)'/g),
-    wfs: all(/\bwfs(?:Box)?\('([^']+)'/g),
+    wmts: [...all(/\bwmts\(\s*'([^']+)'/g), ...all(/\binsee\('([^']+)'\)/g).map((l) => `INSEE.FILOSOFI.${l}.SECRET`)],
+    wms: all(/\bwms\(\s*'([^']+)'/g),
+    wfs: all(/\bwfs(?:Box)?\(\s*'([^']+)'/g),
     images: all(/\$\{GEO\}\/(annexes\/[^`$]+\.png)`/g),
   };
 }

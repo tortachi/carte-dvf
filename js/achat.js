@@ -369,34 +369,32 @@ async function showWhere() {
         h(
           'tbody',
           {},
-          all
-            .slice(0, shown)
-            .map((r) =>
+          all.slice(0, shown).map((r) =>
+            h(
+              'tr',
+              {},
+              h('th', { scope: 'row' }, link(d, r.c), r.d < 1 ? '' : h('small', {}, `${n0(r.d)} km`)),
+              h('td', {}, eurm2(r.ppm2), r.recent ? '' : ' *'),
+              h('td', {}, m2(Math.floor(r.surface))),
               h(
-                'tr',
+                'td',
                 {},
-                h('th', { scope: 'row' }, link(d, r.c), r.d < 1 ? '' : h('small', {}, `${n0(r.d)} km`)),
-                h('td', {}, eurm2(r.ppm2), r.recent ? '' : ' *'),
-                h('td', {}, m2(Math.floor(r.surface))),
-                h(
-                  'td',
-                  {},
-                  compared.includes(r.c[1])
-                    ? 'Comparée'
-                    : h(
-                        'button',
-                        {
-                          type: 'button',
-                          class: 'link',
-                          disabled: compared.length >= LAST,
-                          'aria-label': `Comparer ${nice(r.c)}`,
-                          onclick: () => add(r.c[1]),
-                        },
-                        'Comparer',
-                      ),
-                ),
+                compared.includes(r.c[1])
+                  ? 'Comparée'
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        class: 'link',
+                        disabled: compared.length >= LAST,
+                        'aria-label': `Comparer ${nice(r.c)}`,
+                        onclick: () => add(r.c[1]),
+                      },
+                      'Comparer',
+                    ),
               ),
             ),
+          ),
         ),
       ),
     ),

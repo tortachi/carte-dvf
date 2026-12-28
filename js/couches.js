@@ -100,7 +100,8 @@ export function liveAt(pt) {
       )[0]
     : null;
 }
-const open = new Set(['Logement et énergie']); // rubriques dépliées
+const open = new Set(); // rubriques dépliées
+const COMMON = ['plu', 'dpe', 'ecoles', 'gares', 'commerces', 'copro']; // proposées d'emblée
 const legendKey = (l) =>
   l.image
     ? h('img', { src: l.image, alt: `Légende : ${l.label}`, loading: 'lazy', width: 240 })
@@ -189,7 +190,8 @@ const searchList = (list) => [
     : h('p', { class: 'note', role: 'status' }, 'Aucune couche de ce nom.'),
 ];
 function fullList() {
-  const groups = [...new Set(LAYERS.map((l) => l.group))].map((g) => [g, LAYERS.filter((l) => l.group === g)]);
+  const rest = LAYERS.filter((l) => !COMMON.includes(l.id)),
+    groups = [...new Set(rest.map((l) => l.group))].map((g) => [g, rest.filter((l) => l.group === g)]);
   return [
     h(
       'fieldset',
@@ -198,6 +200,13 @@ function fullList() {
       option('bg-sat', 'Vue aérienne', state.sat, toggleSat),
       option('bg-dark', 'Mode sombre', dark(), toggleTheme),
     ),
+    h(
+      'fieldset',
+      {},
+      h('legend', {}, 'Les plus utiles'),
+      COMMON.map((id) => layerOption(LAYERS.find((l) => l.id === id))),
+    ),
+    h('p', { class: 'more-layers' }, 'Toutes les autres'),
     ...groups.map(([g, list]) =>
       h(
         'details',

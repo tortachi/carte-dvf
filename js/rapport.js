@@ -8,11 +8,20 @@ export const roundPrice = (x) => {
 };
 export const radius = (r) => (r < 1000 ? `${r} m` : `${r / 1000} km`);
 export const LIMITS =
-  'Lors de nos tests sur des ventes de 2025, environ sept prix réels sur dix tombaient dans la fourchette. L’état du bien, l’étage et la vue ne figurent pas dans les données : cette indication ne remplace pas l’avis d’un professionnel.';
+  'Lors de nos tests sur des ventes de 2025, environ huit prix réels sur dix tombaient dans la fourchette. L’état du bien, l’étage et la vue ne figurent pas dans les données : cette indication ne remplace pas l’avis d’un professionnel.';
 export const rangeBar = (o) => [
   h('div', { class: 'range' }, h('i', { style: `left:${o.high > o.low ? ((o.mid - o.low) / (o.high - o.low)) * 100 : 50}%` })),
   h('div', { class: 'ends' }, h('span', {}, eur(roundPrice(o.low))), h('span', {}, eur(roundPrice(o.high)))),
 ];
+/** Sur quoi l'estimation repose, et de combien elle se trompe d'habitude. */
+export const basis = (o) =>
+  h(
+    'p',
+    {},
+    `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${radius(o.radius)}. `,
+    h('b', {}, `Fiabilité ${o.confidence}`),
+    ` : dans ce cas, l’écart habituel avec le prix réel est d’environ ${o.error} %.`,
+  );
 
 function report(o) {
   const b = o.subject,
@@ -31,11 +40,7 @@ function report(o) {
     h('p', {}, `${facts}.`),
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
     ...rangeBar(o),
-    h(
-      'p',
-      {},
-      `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${radius(o.radius)}. Fiabilité ${o.confidence}.`,
-    ),
+    basis(o),
     h('h2', {}, o.comps.length > 12 ? 'Les 12 ventes les plus comparables' : 'Les ventes comparables'),
     h(
       'table',
@@ -74,7 +79,7 @@ function report(o) {
     h(
       'p',
       {},
-      'Le prix est une médiane des ventes de même type, où comptent davantage les plus proches par la distance, la surface et la date.',
+      'Chaque vente de même type est ramenée à la surface, au terrain et à la date de ce bien. Le prix retenu est le prix central, où comptent davantage les ventes les plus proches et les plus ressemblantes.',
     ),
     h(
       'p',

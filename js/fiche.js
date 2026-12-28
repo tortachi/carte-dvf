@@ -77,6 +77,7 @@ const urbanism = async (at) => {
   const seen = new Map(sups.map((s) => [String(s.suptype).toLowerCase(), s]));
   const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))];
   return [
+    zones.length ? `zone ${zones[0].libelle}${labels.length ? `, ${plural(labels.length, 'servitude')}` : ''}` : 'pas de plan numérisé',
     zones.length
       ? zones.map((z) =>
           h(
@@ -134,6 +135,8 @@ const estate = async (at, id) => {
       ['Murs', b.walls.join(' et ')],
     ].filter(([, v]) => v);
   return [
+    [b?.year && `vers ${b.year}`, co?.list.length > 0 && 'copropriété'].filter(Boolean).join(', ') ||
+      (rows?.length ? 'logements' : 'non décrit'),
     rows?.length
       ? h(
           'table',
@@ -171,8 +174,10 @@ const estate = async (at, id) => {
 
 const phones = async (at) => {
   const list = antennas((await tileLists('mobile', tilesIn([at[0] - 0.2, at[1] - 0.14, at[0] + 0.2, at[1] + 0.14]))).flat(), at);
-  if (!list.length) return [h('p', {}, 'Aucune antenne à moins de 15 km.')];
+  if (!list.length) return ['aucune antenne proche', h('p', {}, 'Aucune antenne à moins de 15 km.')];
+  const g5 = Math.min(...list.map((a) => a[2]));
   return [
+    g5 < Infinity ? `5G à ${far(g5)}` : `4G à ${far(list[0][1])}`,
     h(
       'table',
       {},
@@ -202,10 +207,11 @@ const energy = async (at) => {
     `${ADEME}?size=500&geo_distance=${at[0]},${at[1]},300&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`,
   );
   const all = results.filter((r) => DPE[r.etiquette_dpe] && r._geopoint).map((r) => ({ ...r, d: distance(...at, ...latlon(r._geopoint)) }));
-  if (!all.length) return [h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
+  if (!all.length) return ['aucun diagnostic voisin', h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
   const count = Object.keys(DPE).map((k) => [k, all.filter((r) => r.etiquette_dpe === k).length]);
   const fg = (count[5][1] + count[6][1]) / all.length;
   return [
+    `${Math.round(fg * 100)} % de F ou G alentour`,
     h(
       'p',
       {},
@@ -273,7 +279,7 @@ async function priority(at) {
 const area = async (at) => {
   const [[c], q] = await Promise.all([wfs('INSEE.FILOSOFI.INDICATORS:carreaux_200m', 'geom', at, 1), priority(at).catch(() => null)]);
   const qpv = q && h('p', {}, h('b', {}, `Quartier prioritaire : ${q}.`), ' Des aides et une TVA réduite peuvent s’y appliquer.');
-  if (!c) return [qpv || '', h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
+  if (!c) return [q ? 'quartier prioritaire' : 'inhabité', qpv || '', h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
   const rows = [
     ['Niveau de vie moyen', `${eur(c.ind_snv_div_ind)} par an`],
     ['Ménages propriétaires', c.men_prop_div_men],
@@ -283,6 +289,7 @@ const area = async (at) => {
     ['Logements d’avant 1945', c.part_log_av45_div_men],
   ];
   return [
+    q ? 'quartier prioritaire' : `${eur(c.ind_snv_div_ind)} par an et par personne`,
     qpv || '',
     h(
       'table',
@@ -393,6 +400,13 @@ const moving = async (at, id) => {
   const near = paths && [1, 2].map((k) => Math.min(...paths.filter((p) => p[0] === k).map((p) => toLine(at, p.slice(1))), Infinity)),
     rule = zones && lowEmission(zones, at, today);
   return [
+    rule?.length
+      ? 'zone à faibles émissions'
+      : all === null
+        ? 'trajets en 15 minutes'
+        : all
+          ? `${plural(all, 'accident')} à 200 m`
+          : 'aucun accident à 200 m',
     ...reach(at),
     all === null
       ? h('p', {}, 'Les accidents ne sont pas disponibles.')
@@ -453,6 +467,7 @@ const land = async (at) => {
   if (!list && !wasted) throw new Error('aucune réponse');
   const names = [...new Set((wine || []).map((p) => p.denom).filter(Boolean))];
   return [
+    list?.length ? 'champs à moins de 150 m' : wasted?.length ? plural(wasted.length, 'friche') : 'aucun champ voisin',
     list &&
       h(
         'p',
@@ -506,7 +521,10 @@ const nearby = async (at) => {
     const d = distance(...at, lon, lat);
     if (!best[k] || d < best[k].d) best[k] = { d, name };
   }
+  const kinds = [...Object.keys(EQUIP), 'fs', 'dechet'],
+    close = kinds.filter((k) => best[k]?.d <= 1000).length;
   return [
+    close ? `${close} sur ${kinds.length} à moins de 1 km` : 'aucun à moins de 1 km',
     h(
       'ul',
       { class: 'mini' },
@@ -613,7 +631,7 @@ const schools = async (at) => {
         .filter((r) => r.position && r.type === 'Collège')
         .map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) })),
     );
-  if (!near.length) return [h('p', {}, 'Aucun établissement à moins de 5 km.')];
+  if (!near.length) return ['aucune à moins de 5 km', h('p', {}, 'Aucun établissement à moins de 5 km.')];
   const ips = new Map(),
     ids = near.map((r) => `"${r.uai}"`).join(',');
   const marks = exams(ids);
@@ -630,6 +648,7 @@ const schools = async (at) => {
   const exam = await marks,
     own = near.filter((r) => mine?.includes(r.uai));
   return [
+    `${{ Ecole: 'école', Collège: 'collège', Lycée: 'lycée' }[near[0].type]} à ${far(near[0].d)}`,
     own.length
       ? h(
           'p',
@@ -696,6 +715,13 @@ const risks = async (at) => {
     tilt = alt?.elevations?.length === 5 ? slope(alt.elevations.slice(1)) : null,
     pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
   return [
+    flood?.length
+      ? 'zone inondable'
+      : pm.size
+        ? 'plan de prévention'
+        : flood
+          ? 'rien de cartographié ici'
+          : 'cartes en partie indisponibles',
     z > -1000 &&
       h(
         'p',
@@ -732,42 +758,49 @@ const risks = async (at) => {
   ].filter(Boolean);
 };
 
-/** Rubriques de la fiche. « open » : dépliée d'emblée ; « later » : service lent, interrogé seulement quand on la déplie. */
+/**
+ * Rubriques de la fiche, de la plus utile à un acheteur à la plus rare. Toutes sont repliées : l'essentiel se lit sur leur titre.
+ * Chaque fonction rend d'abord ce résumé, puis le détail. « later » : service lent, interrogé seulement quand on déplie.
+ */
 const SECTIONS = [
-  { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism, open: true },
-  { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, later: true },
-  { title: 'Bâtiment et copropriété', src: 'IGN et DGFiP, Anah', fn: estate },
-  { title: 'Énergie', src: 'ADEME', fn: energy, open: true },
-  { title: 'Voisinage', src: 'INSEE', fn: area },
-  { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
-  { title: 'Commerces et services', src: 'INSEE, ANCT, ADEME', fn: nearby },
+  { title: 'Risques et terrain', src: 'Vigicrues, IGN, Géoportail de l’urbanisme', fn: risks },
+  { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism },
+  { title: 'Énergie', src: 'ADEME', fn: energy },
+  { title: 'Bâtiment', src: 'IGN et DGFiP, Anah', fn: estate },
   { title: 'Écoles', src: 'Éducation nationale', fn: schools },
+  { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
+  { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
+  { title: 'Niveau de vie', src: 'INSEE', fn: area },
   { title: 'Réseau mobile', src: 'Arcep', fn: phones },
   { title: 'Champs et friches', src: 'IGN, INAO, Cerema (Cartofriches)', fn: land },
-  { title: 'Risques et terrain', src: 'Vigicrues, IGN, Géoportail de l’urbanisme', fn: risks },
+  { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, later: true },
 ];
 const cache = new Map();
 /** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
 export function parcelContext(id, at) {
   if (cache.has(id)) return cache.get(id);
   const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
-  for (const { title, src, fn, open, later } of SECTIONS) {
-    const body = h('div', { class: 'body' });
+  for (const { title, src, fn, later } of SECTIONS) {
+    const body = h('div', { class: 'body' }),
+      fact = h('small', {}, later ? 'à ouvrir' : '…');
     const run = async () => {
       body.replaceChildren(
         h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
       );
       try {
-        body.replaceChildren(...(await fn(at, id)).flat(), h('p', { class: 'src' }, `Source : ${src}`));
+        const [main, ...rest] = await fn(at, id);
+        fact.textContent = main;
+        body.replaceChildren(...rest.flat().filter(Boolean), h('p', { class: 'src' }, `Source : ${src}`));
       } catch (e) {
         console.warn(title, e);
+        fact.textContent = 'ne répond pas';
         body.replaceChildren(
           h('p', { class: 'sub' }, 'Ce service public ne répond pas. '),
           h('button', { class: 'link', onclick: run }, 'Réessayer'),
         );
       }
     };
-    const box = h('details', { open: !!open }, h('summary', {}, title), body);
+    const box = h('details', {}, h('summary', {}, h('span', {}, title), fact), body);
     if (later) box.addEventListener('toggle', run, { once: true });
     else run();
     el.append(box);

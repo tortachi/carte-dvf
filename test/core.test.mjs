@@ -1,7 +1,7 @@
 import test from 'node:test';
+import { estimate } from '../js/estimer.js';
 import assert from 'node:assert/strict';
 import {
-  estimate,
   breaks,
   histogram,
   trend,

@@ -1,12 +1,13 @@
 // Estimation à partir des ventes voisines.
-import { estimate, KIND_LABEL } from './core.js';
-import { $, day, eurm2, h, n0, plural } from './ui.js';
+import { KIND_LABEL } from './core.js';
+import { estimate } from './estimer.js';
+import { $, day, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
 import { all, loadVisible, status, visible } from './donnees.js';
 import { drawSales, drawTarget, hidden, selectParcel, stopPick, tap } from './carte.js';
 import { openSheet, render, saleRow } from './panneau.js';
 import { geocode, suggest } from './recherche.js';
-import { LIMITS, printReport, radius, rangeBar, roundPrice } from './rapport.js';
+import { basis, LIMITS, printReport, rangeBar, roundPrice } from './rapport.js';
 
 /* ---------- Estimation ---------- */
 let estRun = 0;
@@ -208,11 +209,7 @@ function estimateResult(o) {
     {},
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
     ...rangeBar(o),
-    h(
-      'p',
-      {},
-      `${eurm2(o.ppm2)} d’après ${plural(o.comps.length, 'vente comparable', 'ventes comparables')} à moins de ${radius(o.radius)}. Fiabilité ${o.confidence}.`,
-    ),
+    basis(o),
     h(
       'p',
       { class: 'actions' },

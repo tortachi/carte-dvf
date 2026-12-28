@@ -219,6 +219,8 @@ export const PROFILE = {
   'Risques naturels': ['argile', 'inond', 'submer'],
   Sécurité: ['camb'],
 };
+/** Ce qu'un acheteur regarde d'abord ; le reste est rangé par rubrique. */
+const KEY = ['tend', 'loyA', 'tfb', 'camb', 'med', 'inond'];
 export const EXTRA = {
   pop: { label: 'Habitants', f: n0, solo: true },
   pauv: { label: 'Taux de pauvreté', f: pc },
@@ -335,6 +337,7 @@ export class Indicators {
           ? null
           : {
               group,
+              key: KEY.indexOf(k),
               label: t.label,
               value: k === 'tend' ? trendText(v) : t.f(v),
               france: t.solo ? '' : t.f(this.france(k)),

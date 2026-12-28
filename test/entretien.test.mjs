@@ -29,7 +29,8 @@ test('veille : les couches de la carte sont toutes trouvées dans le code', () =
   const src = read('js/context.js') + read('js/fiche.js'),
     s = services(src);
   assert.equal(s.wmts.length + s.wms.length, src.match(/tiles: wm(?:s|ts)\('|\.\.\.insee\(/g).length);
-  assert.ok(s.wfs.length >= 5 && s.images.length >= 2);
+  assert.equal(s.wfs.length, new Set(src.match(/'[\w.-]+:[\w.-]+'(?=,\s)/g)).size);
+  assert.ok(s.images.length >= 4);
 });
 test('téléchargement : une connexion coupée en route est reprise, une panne durable est signalée', async () => {
   let calls = 0,

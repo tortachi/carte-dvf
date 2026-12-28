@@ -27,11 +27,25 @@ Le calcul ne corrige pas les autres différences entre les biens vendus : état,
 
 ## Estimation
 
-L'estimation retient des ventes comparables proches, puis donne une médiane et une fourchette.
+1. On retient les ventes du même type, de surface voisine, dans un rayon qui s'élargit quand elles sont rares (4 km au plus).
+2. Chacune est ramenée à la surface, au terrain et à la date du bien, d'après ce que montrent les ventes du quartier.
+3. Le prix est la valeur centrale. Les ventes les plus proches et les plus ressemblantes comptent davantage, celles du même immeuble plus encore ; les prix très à part comptent peu.
+4. La fourchette s'élargit quand les prix voisins sont dispersés ou peu nombreux.
 
-Test sur 883 ventes de 2025 (Bordeaux, Nice, Brest, Soulac-sur-Mer), estimées avec les seules ventes antérieures : l'erreur médiane va de 14 à 22 % selon la ville et le type de bien, et 66 à 82 % des prix réels tombent dans la fourchette.
+Mesure sur 3 205 ventes de 2025 dans 24 communes, de Paris à la Lozère, estimées avec les seules ventes antérieures. Ces communes n'ont pas servi à régler le calcul.
 
-L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une indication, pas une expertise.
+| | Ventes | Écart médian avec le prix réel | Prix réel dans la fourchette |
+|---|---|---|---|
+| Toutes | 3 205 | 14,0 % | 80 % |
+| Maisons | 1 525 | 17,4 % | 79 % |
+| Appartements | 1 680 | 11,9 % | 81 % |
+| Fiabilité « bonne » | 124 | 7,4 % | 87 % |
+| Fiabilité « moyenne » | 1 705 | 12,6 % | 78 % |
+| Fiabilité « faible » | 1 376 | 17,8 % | 82 % |
+
+L'ancien calcul donnait 15,4 % d'écart et 73 % dans la fourchette, qui était un peu plus étroite. `npm run mesure` refait la mesure.
+
+L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une indication, pas une expertise. Un bien à rénover se vend en général moins cher que ses voisins.
 
 ## Indicateurs communaux
 

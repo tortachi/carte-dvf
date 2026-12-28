@@ -567,6 +567,26 @@ function parcelView() {
   return out;
 }
 
+const unfolded = new Set(); // rubriques dépliées, gardées d'une commune à l'autre
+const profileTable = (list) =>
+  h(
+    'table',
+    { class: 'profile' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
+    h(
+      'tbody',
+      {},
+      list.map((r) =>
+        h(
+          'tr',
+          { title: r.note },
+          h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''),
+          h('td', {}, h('b', {}, r.value)),
+          h('td', {}, r.france),
+        ),
+      ),
+    ),
+  );
 function communeView() {
   const p = state.place;
   national();
@@ -596,24 +616,18 @@ function communeView() {
           `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`,
         ),
       ),
+    h('h3', {}, 'L’essentiel pour un achat'),
+    profileTable(rows.filter((r) => r.key >= 0).sort((a, b) => a.key - b.key)),
+    h('h3', {}, 'Tout le détail'),
     h(
-      'table',
-      { class: 'profile' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
+      'div',
+      { class: 'folds' },
       grouped(rows).map(([g, list]) =>
         h(
-          'tbody',
-          {},
-          h('tr', { class: 'rubrique' }, h('th', { colspan: 3, scope: 'colgroup' }, g)),
-          list.map((r) =>
-            h(
-              'tr',
-              { title: r.note },
-              h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''),
-              h('td', {}, h('b', {}, r.value)),
-              h('td', {}, r.france),
-            ),
-          ),
+          'details',
+          { open: unfolded.has(g), ontoggle: (e) => unfolded[e.target.open ? 'add' : 'delete'](g) },
+          h('summary', {}, h('span', {}, g), h('small', {}, plural(list.length, 'chiffre'))),
+          profileTable(list),
         ),
       ),
     ),
