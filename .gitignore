@@ -28,5 +28,6 @@ data/indicateurs/
 data/loyers.json
 /comparer/
 /explorer/
+/deviner/
 data/copie/
 serveur/.env

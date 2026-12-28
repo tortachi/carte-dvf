@@ -550,6 +550,36 @@ const TRIPS = {
     await p.reload();
     await p.until('même ville relue dans l’adresse', (n) => document.querySelector('#ville h3')?.innerText.replace(/\s+/g, ' ').trim() === n, name.replace(/\s+/g, ' ').trim()); // prettier-ignore
   },
+  async 'deviner le prix'({ p }) {
+    await p.goto('deviner/');
+    for (let i = 1; i <= 5; i++) {
+      await p.see(new RegExp(`Commune ${i} sur 5`), '#jeu');
+      await p.eval(() => {
+        const r = document.querySelector('#prix');
+        r.value = 60;
+        r.dispatchEvent(new Event('input'));
+      });
+      await p.see(/Votre prix : 4\s000\s€/, '#jeu');
+      await p.click('texte=Valider mon prix');
+      await p.see(/point.*Le prix médian est de .*vente/, '.answer');
+      await p.click(i < 5 ? 'texte=Commune suivante' : 'texte=Voir mon score');
+    }
+    await p.see(/Votre score : .*sur 5\s000.*premier score/, '#jeu');
+    const towns = await p.eval(() =>
+      [...document.querySelectorAll('.ranks a')].map((a) => a.getAttribute('href').match(/(\w{5})\.html/)[1]).join('.'),
+    );
+    const name = await p.text('.ranks a');
+    // Le lien de défi redonne les mêmes communes, et le record reste.
+    await p.goto(`deviner/#villes=${towns}`);
+    await p.reload();
+    await p.see(/Commune 1 sur 5/, '#jeu');
+    const first = await p.eval(() => document.querySelector('#jeu h2').firstChild.textContent);
+    if (first !== name) throw new Error(`défi : ${first} au lieu de ${name}`);
+    if (!(await p.eval(() => +localStorage.getItem('record') > 0))) throw new Error('record non gardé');
+    await p.goto('deviner/#villes=1.2.3.4.5');
+    await p.reload();
+    await p.see(/Ce défi n’est plus disponible.*Commune 1 sur 5/, '#jeu');
+  },
   async 'pages par commune'({ p }) {
     const [dep] = (await readdir(`${dir}/prix`, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name === 'corse-du-sud');
     await p.goto(`prix/${dep.name}/`);

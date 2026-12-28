@@ -1,7 +1,7 @@
 // Page « Comparer des données » : deux données croisées, puis les biens enregistrés côte à côte.
 import { readPacked, salesUrl, unpackSales, usable } from './core.js';
 import { department, failed, indicators, json, link, names, nice, once, picker, resume } from './communes.js';
-import { store } from './etat.js';
+import { store } from './memoire.js';
 import { EXTRA, PROFILE, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
 import { middle, outliers, relation, span, strength, ticks } from './relation.js';

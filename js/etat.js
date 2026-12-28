@@ -3,6 +3,8 @@ import { KINDS, LOCAL_ZOOM, readPosition, readZone, writeZone } from './core.js'
 import { THEMES } from './indicators.js';
 import { LAYERS } from './context.js';
 
+export * from './memoire.js';
+
 export const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export const NUM_KEYS = [
@@ -84,22 +86,3 @@ export function writeHash(push) {
   if (push) history.pushState({ fiche: true }, '', url);
   else history.replaceState(history.state, '', url);
 }
-/* ---------- Mémoire locale : biens enregistrés et recherches ---------- */
-export const store = {
-  get(k) {
-    try {
-      return JSON.parse(localStorage.getItem(k)) || [];
-    } catch {
-      return [];
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(k, JSON.stringify(v));
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
-export const isSaved = (id) => store.get('saved').some((x) => x.id === id);
