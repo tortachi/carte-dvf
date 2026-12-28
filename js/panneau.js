@@ -129,6 +129,13 @@ const NOTES = {
   groupee: 'Plusieurs biens vendus pour un prix unique : elle ne compte pas dans les médianes.',
   atypique: 'Prix au m² très inhabituel : elle ne compte pas dans les médianes.',
 };
+/** Prix médian au m² de la commune pour ce type de bien, s'il repose sur dix ventes au moins. */
+function cityMedian({ com, kind }) {
+  const cut = communes.get(com)?.cut;
+  if (cut) return cut.m[kind] ?? null; // commune lue par quartiers : calculé d'avance
+  const l = all.filter((o) => o.kind === kind && o.com === com && usable(o));
+  return l.length >= 10 ? median(l.map((o) => o.ppm2)) : null;
+}
 function parcelView() {
   const id = state.parcel, sales = all.filter((s) => s.parcels.includes(id)).sort(SORTS.date[1]);
   const code = id.slice(0, 5), c = communes.get(code), s0 = sales[0];
@@ -151,8 +158,7 @@ function parcelView() {
   // Revente du même bien : même type et même surface.
   sales.forEach((s, i) => {
     const prev = usable(s) && sales.slice(i + 1).find((o) => usable(o) && o.kind === s.kind && o.area === s.area && o.rooms === s.rooms && s.kind === 'maison');
-    const { ppm2 } = s, local = usable(s) && all.filter((o) => o.kind === s.kind && o.com === s.com && usable(o)).map((o) => o.ppm2);
-    const gap = local && local.length >= 10 ? ppm2 / median(local) - 1 : null;
+    const { ppm2 } = s, mid = usable(s) ? cityMedian(s) : null, gap = mid ? ppm2 / mid - 1 : null;
     const items = new Map();
     for (const it of s.items) { const k = [KIND_LABEL[it.type], it.area ? m2(it.area) : '', it.rooms ? plural(it.rooms, 'pièce') : ''].filter(Boolean).join(', '); items.set(k, (items.get(k) || 0) + 1); }
     // Un seul logement et ses dépendances : une phrase suffit, pas de liste.

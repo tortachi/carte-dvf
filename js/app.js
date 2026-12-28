@@ -2,7 +2,7 @@
 import { AttributionControl, GeolocateControl, Map as GLMap, NavigationControl, ScaleControl } from '../vendor/maplibre-gl.mjs';
 import { $, h, untip } from './ui.js';
 import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
-import { firstSales, loadVisible, national, rescan, status } from './donnees.js';
+import { communes, firstSales, loadVisible, national, rescan, status } from './donnees.js';
 import { onClick, onMove, paintNational, paintParcels, setBase } from './carte.js';
 import { layersPanel, loadLive } from './couches.js';
 import { render, setSheet } from './panneau.js';
@@ -43,7 +43,10 @@ async function start() {
   controls(); render();
   loadVisible();
   // Préparer le fond de carte occupe longtemps un téléphone : les prix passent d'abord, s'ils sont déjà là.
-  if (isLocal()) await Promise.race([firstSales, new Promise((ok) => setTimeout(ok, 700))]);
+  if (isLocal()) {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    await Promise.race([firstSales, wait(700).then(() => [...communes.values()].some((c) => c.sales.length) && wait(700))]);
+  }
   setBase();
 }
 start();

@@ -40,9 +40,10 @@ export async function runEstimate() {
   const subject = { ...e }; // la saisie peut changer pendant le calcul ou après
   state.estOut = { ok: false, msg: 'Recherche des ventes comparables…' };
   drawTarget(); render(); openSheet(true);
-  // Le niveau 13 couvre le rayon de recherche et charge les communes voisines.
+  // Le niveau 13 charge les communes voisines, et leurs quartiers dans tout le rayon de recherche.
   map.jumpTo({ center: e.point, zoom: 13 });
-  await loadVisible();
+  const [lon, lat] = e.point, dy = 0.037, dx = dy / Math.cos((lat * Math.PI) / 180);
+  await loadVisible([lon - dx, lat - dy, lon + dx, lat + dy]);
   const limit = Date.now() + 45000;
   while (visible().some((c) => c.status === 'loading') && Date.now() < limit) await new Promise((r) => setTimeout(r, 150));
   await new Promise((r) => setTimeout(r, 120));

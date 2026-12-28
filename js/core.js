@@ -51,15 +51,22 @@ export function frameOf([lon, lat], zoom, w, hh) {
   const deg = 360 / (512 * 2 ** zoom), dx = (w / 2) * deg, dy = (hh / 2) * deg * Math.cos((lat * Math.PI) / 180);
   return [lon - dx, lat - dy, lon + dx, lat + dy];
 }
-export const salesUrl = (code, root) => new URL(`data/ventes/${code.slice(0, code.startsWith('97') ? 3 : 2)}/${code}.json.gz?v=2`, root).href;
+/** Fichier d'une commune, ou d'un de ses quartiers (« v-n »). */
+export const salesUrl = (code, part, root) => new URL(`data/ventes/${code.slice(0, code.startsWith('97') ? 3 : 2)}/${part ? `${code}-${part}` : code}.json.gz?v=2`, root).href;
+/** Quartiers d'une commune à lire pour un cadre et une parcelle ; [''] désigne le fichier entier d'une commune non découpée. */
+export function partsIn(code, cut, [w, s, e, n], parcel) {
+  if (!cut) return [''];
+  const section = parcel && (parcel.startsWith(code) ? parcel.slice(5, 10) : parcel.slice(0, 10));
+  return cut.p.flatMap(([a, b, c, d, list], i) => ((a <= e * 1e4 && c >= w * 1e4 && b <= n * 1e4 && d >= s * 1e4) || (section && list.split(' ').includes(section)) ? [`${cut.v}-${i}`] : []));
+}
 /** Communes ayant des ventes dans le cadre, de la plus proche du centre à la plus lointaine. */
 export function communesIn(tiles, [w, s, e, n]) {
   const cx = (w + e) / 2, cy = (s + n) / 2, k = Math.cos((cy * Math.PI) / 180), best = new Map();
-  for (const tile of tiles) for (const [code, [name, cells]] of Object.entries(tile)) for (const c of cells) {
+  for (const tile of tiles) for (const [code, [name, cells, cut]] of Object.entries(tile)) for (const c of cells) {
     const [x, y] = c.split(',').map((v) => v / 100);
     if (x > e || x + 0.01 < w || y > n || y + 0.01 < s) continue;
     const d = Math.hypot((x + 0.005 - cx) * k, y + 0.005 - cy);
-    if (!best.has(code) || d < best.get(code).d) best.set(code, { code, name, d });
+    if (!best.has(code) || d < best.get(code).d) best.set(code, { code, name, cut, d });
   }
   return [...best.values()].sort((a, b) => a.d - b.d);
 }
