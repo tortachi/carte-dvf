@@ -15,6 +15,7 @@ npm run data:autour         # accidents, pistes cyclables, friches, services, en
 npm start                   # http://localhost:8000
 npm test
 npm run essai               # ouvre chaque écran dans Chrome, après npm run pages
+npm run parcours            # refait les gestes d'un visiteur dans Chrome (il faut la Corse-du-Sud : npm run data -- 2A, npm run pages -- 2A)
 ```
 
 ## Organisation
@@ -26,7 +27,8 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/etat.js` | État partagé, adresse de la page, mémoire locale |
 | `js/donnees.js` | Chargement des ventes et des données nationales |
 | `js/carte.js`, `js/couches.js` | Dessin et gestes ; couches publiques et leur menu |
-| `js/panneau.js` | Marché, ventes, commune, fiche de parcelle |
+| `js/panneau.js` | Tiroir, onglets, filtres actifs, légende |
+| `js/national.js`, `ventes.js`, `commune.js`, `parcelle.js` | Les vues du panneau : accueil, marché et ventes, commune, parcelle |
 | `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
 | `js/rapport.js` | Rapport d'estimation à imprimer |
 | `js/context.js` | Couches publiques de la carte |
@@ -43,7 +45,7 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `js/pret.js`, `js/achat.js` | Page « Préparer un achat » : calculs testés, puis affichage |
-| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site ; `essai.mjs` ouvre le site dans Chrome ; `veille.mjs` contrôle les services lus en direct |
+| `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site ; `essai.mjs` ouvre le site dans Chrome ; `parcours.mjs` y refait les gestes d'un visiteur et dit quelle part de chaque fichier ils exécutent ; `veille.mjs` contrôle les services lus en direct |
 
 ## Vitesse d'affichage
 
@@ -63,7 +65,8 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 - Seulement des données de producteurs publics, avec leur source et leur année affichées.
 - Aucun texte externe inséré comme HTML, aucun traceur.
 - Les pages par commune sont indexables : jamais de vente, d'adresse ni de parcelle, et au moins dix ventes derrière chaque prix.
-- `npm test` et `npx prettier@3.10.3 --check .` doivent passer.
+- `npm test`, `npm run parcours` et `npx prettier@3.10.3 --check .` doivent passer.
+- Un nouveau geste ou un nouvel écran vient avec son parcours, dans `scripts/parcours.mjs`.
 
 Un nouveau service interrogé par le navigateur doit être annoncé dans `scripts/build-infos.mjs` (mentions légales).
 

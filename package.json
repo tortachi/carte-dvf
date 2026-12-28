@@ -15,6 +15,7 @@
     "infos": "node scripts/build-infos.mjs",
     "nouveautes": "node scripts/build-nouveautes.mjs",
     "essai": "node scripts/essai.mjs",
+    "parcours": "node scripts/parcours.mjs",
     "mesure": "node scripts/mesure.mjs",
     "veille": "node scripts/veille.mjs",
     "start": "python3 -m http.server 8000"

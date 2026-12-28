@@ -5,7 +5,8 @@ import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
 import { communes, firstSales, loadVisible, national, rescan, status } from './donnees.js';
 import { onClick, onMove, paintNational, paintParcels, setBase } from './carte.js';
 import { layersPanel, loadLive } from './couches.js';
-import { loadFiche, render, setSheet } from './panneau.js';
+import { loadFiche } from './parcelle.js';
+import { render, setSheet } from './panneau.js';
 import { controls } from './commandes.js';
 
 /** Site installable : le bouton n'apparaît que si le navigateur le permet ; l'iPhone n'offre qu'un menu, expliqué en une phrase. */
