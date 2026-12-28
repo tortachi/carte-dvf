@@ -69,6 +69,7 @@ export const guessPage = (deps) => ({
     ['Devinez le prix', null],
   ],
   script: 'jeu.js',
+  picture: 'partage/deviner.jpg',
   data: ['explorer/communes.json', 'explorer/carte.json'],
   body: `<h1>Devinez le prix</h1><p>Cinq communes, quelques indices : à combien s’y vend le mètre carré ?</p><noscript><p>Ce jeu a besoin de JavaScript.</p></noscript>
 <script type="application/json" id="deps">${JSON.stringify(deps).replace(/</g, '\\u003c')}</script>

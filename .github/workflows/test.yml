@@ -24,7 +24,7 @@ jobs:
       - run: npx --yes prettier@3.10.3 --check .
       # Le vrai site, avec un seul département, ouvert dans un navigateur.
       - run: npm run data -- 2A
-      - run: npm run pages -- 2A && npm run infos
+      - run: npm run pages -- 2A && npm run partage && npm run infos
       - run: npm run essai -- . 41.92,8.735
       # Les gestes d'un visiteur, un par un, avec des réponses fixes à la place des services publics.
       - run: npm run parcours

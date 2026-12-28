@@ -2,6 +2,7 @@
 import { h, plural } from './ui.js';
 import { grouped, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
+import { imageButton, townImage } from './partager.js';
 import { state } from './etat.js';
 import { deps, indic, national, portrait } from './donnees.js';
 
@@ -25,6 +26,19 @@ const profileTable = (list) =>
       ),
     ),
   );
+let picture = null; // { code, kids } : le bouton garde sa réponse quand le panneau se redessine
+function pictureOf(code, url) {
+  if (picture?.code !== code)
+    picture = {
+      code,
+      kids: imageButton(async () => {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return townImage(new DOMParser().parseFromString(await r.text(), 'text/html'));
+      }),
+    };
+  return picture.kids;
+}
 export function communeView() {
   const p = state.place;
   national();
@@ -54,6 +68,7 @@ export function communeView() {
           `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`,
         ),
       ),
+    dep && page && pictureOf(p.code, pagePath(p.code, p.name, dep)),
     h('h3', {}, 'L’essentiel pour un achat'),
     profileTable(rows.filter((r) => r.key >= 0).sort((a, b) => a.key - b.key)),
     h('h3', {}, 'Tout le détail'),

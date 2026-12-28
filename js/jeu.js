@@ -1,10 +1,11 @@
 // Jeu « Devinez le prix » : cinq communes, une carte, des indices et un curseur.
 import { failed, indicators, json, nice, once } from './communes.js';
 import { CODE, DEP, LAT, LON, NAME, PEOPLE, PRICE, SALES } from './decouvrir.js';
-import { address, imageButton, spot } from './image.js';
+import { address, spot } from './image.js';
 import { EXTRA, THEMES } from './indicators.js';
 import { store } from './memoire.js';
 import { pagePath } from './pages.js';
+import { imageButton } from './partager.js';
 import { draw, LEVELS, points, priceAt, replay, ROUNDS, TOP, word } from './partie.js';
 import { eurm2, h, n0, pct, plural, s } from './ui.js';
 

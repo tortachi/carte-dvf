@@ -15,6 +15,7 @@
     "data:immeubles": "node scripts/build-immeubles.mjs",
     "data:autour": "node scripts/build-autour.mjs",
     "pages": "node scripts/build-pages.mjs",
+    "partage": "node scripts/build-partage.mjs",
     "infos": "node scripts/build-infos.mjs",
     "nouveautes": "node scripts/build-nouveautes.mjs",
     "essai": "node scripts/essai.mjs",

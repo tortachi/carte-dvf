@@ -523,6 +523,19 @@ const TRIPS = {
     await p.reload();
     await p.see(/Ce défi n’est plus disponible.*Commune 1 sur 5/, '#jeu');
   },
+  async 'image d’une commune'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Commune');
+    await p.click('texte=Partager une image');
+    await p.see(/Image enregistrée/, '#view');
+    const page = await p.eval(() =>
+      [...document.querySelectorAll('#view a')].find((a) => /Ouvrir la page/.test(a.textContent)).getAttribute('href'),
+    );
+    await p.goto(page);
+    await p.click('texte=Partager une image');
+    await p.see(/Image enregistrée/, 'main');
+  },
   async 'pages par commune'({ p }) {
     const [dep] = (await readdir(`${dir}/prix`, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name === 'corse-du-sud');
     await p.goto(`prix/${dep.name}/`);
