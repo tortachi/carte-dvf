@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { network } from './page.mjs';
 import { editions, rents, table, zonesOf } from '../scripts/build-loyers.mjs';
-const { disasters, insist, lastGood, sortRisks, wholeCity } = await import('../js/risques.js');
+import { pack } from '../scripts/build-risques.mjs';
+import { disasters, townRisks, wholeCity } from '../js/catnat.js';
+const { insist, lastGood, sortRisks } = await import('../js/risques.js');
 const { rentFor, rentText } = await import('../js/loyers.js');
 const { clayTile, directory, tileId } = await import('../js/argile.js');
 
@@ -117,4 +119,21 @@ test('risques : la dernière bonne réponse sert quand le service échoue, avec 
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: had });
   }
+});
+
+test('risques préparés : noms écrits une fois, relus par commune, arrondissement compris', () => {
+  const row = { code_national_catnat: 'A', date_debut_evt: '01/07/2003', libelle_risque_jo: 'Inondations et/ou Coulées de Boue' };
+  const file = pack(
+    ['13055', '13001'],
+    new Map([['13055', ['Séisme', 'Séisme', 'Radon']]]),
+    new Map([['13055', [row, row]]]),
+    '2026-12-01',
+  );
+  assert.deepEqual(townRisks(file, '13208'), {
+    risks: ['Séisme', 'Radon'],
+    disasters: [['Inondations ou coulées de boue', 1, '2003']],
+    date: '2026-12-01',
+  });
+  assert.deepEqual(townRisks(file, '13001').disasters, []);
+  assert.equal(townRisks(file, '13999'), undefined);
 });

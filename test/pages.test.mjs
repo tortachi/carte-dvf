@@ -73,7 +73,7 @@ test('situer une commune : la phrase ne force jamais le trait, la courbe s’int
   assert.equal(trend(y(1000, null, 1100)), '');
   const cut = trend(y(1000, 1050, null, 1100, 1200));
   assert.equal(cut.match(/M\d/g).length, 2);
-  assert.equal(cut.match(/<b /g).length, 4);
+  assert.equal(cut.match(/<b[ >]/g).length, 4);
   // Prix presque stables : la ligne reste presque plate.
   const tops = [...trend(y(1000, 1010, 1005)).matchAll(/top:([\d.]+)%/g)].map((m) => +m[1]);
   assert.ok(Math.max(...tops) - Math.min(...tops) < 5);

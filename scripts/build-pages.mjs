@@ -185,7 +185,11 @@ function communePage(c, { depName, depMed, near, indic, span, picture, prices })
       : `Prix médian des logements vendus ${span}, d’après ${plural(c.n, 'vente')}.`;
   const facts = [
     c.evo?.net && `${pct(c.evo.change)} en deux ans.`,
-    depMed && c.name !== depName && `Sur toute la période, ${span}\u00a0: ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`,
+    depMed &&
+      c.name !== depName &&
+      (c.recent === null
+        ? `Dans le département\u00a0: ${eurm2(depMed)}.`
+        : `Sur toute la période, ${span}\u00a0: ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`),
   ].filter(Boolean);
   const place = standing(c.all, prices, { paris: depName === 'Paris', district: / arrondissement$/.test(name) });
   const body = `<h1>Prix au m² ${esc(at(name))}${c.zip ? ` <span>${c.zip}</span>` : ''}</h1>
