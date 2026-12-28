@@ -5,7 +5,7 @@ import { uncovered } from './couverture.js';
 import { depOf, of, pagePath } from './pages.js';
 import { imageButton, townImage } from './partager.js';
 import { state } from './etat.js';
-import { deps, indic, national, portrait } from './donnees.js';
+import { deps, indic, national, portrait, waiting } from './donnees.js';
 
 const unfolded = new Set(); // rubriques dépliées, gardées d'une commune à l'autre
 const profileTable = (list) =>
@@ -43,6 +43,13 @@ function pictureOf(code, url) {
 export function communeView() {
   const p = state.place;
   national();
+  if (!p && !waiting())
+    return h(
+      'div',
+      {},
+      h('h2', {}, 'Portrait de la commune'),
+      h('p', { class: 'sub' }, 'Aucune commune au centre de la carte. Déplacez-la.'),
+    );
   const ready = p ? portrait(p.code) : null;
   if (!ready)
     return h(
@@ -53,7 +60,7 @@ export function communeView() {
     );
   const { rows, abc, radon, small, page: has, wines } = indic.profile(p.code),
     dep = deps?.[depOf(p.code)]?.name,
-    page = has && !p.unsold;
+    page = has;
   return h(
     'div',
     {},
@@ -61,7 +68,7 @@ export function communeView() {
     p.unsold && h('p', {}, uncovered('ventes', p.code)),
     h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
     dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${of(p.name)}`)),
-    dep && page && pictureOf(p.code, pagePath(p.code, p.name, dep)),
+    dep && page && !p.unsold && pictureOf(p.code, pagePath(p.code, p.name, dep)),
     h('h3', {}, 'L’essentiel pour un achat'),
     profileTable(rows.filter((r) => r.key >= 0).sort((a, b) => a.key - b.key)),
     h('h3', {}, 'Tout le détail'),

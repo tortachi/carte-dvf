@@ -10,14 +10,16 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
-import { grouped, Indicators } from '../js/indicators.js';
+import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
 import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
+import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldTowns } from './sans-prix.mjs';
 import { byYear, standing } from './situer.mjs';
+import { livingSection } from './vivre.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
@@ -179,7 +181,6 @@ function communePage(c, { depName, depMed, near, indic, span, picture, prices, r
     main = c.recent ?? c.all,
     path = pagePath(c.code, c.name, depName);
   const map = c.lon === null ? '../../' : `../../#c=${c.lat.toFixed(4)},${c.lon.toFixed(4)},13.5`;
-  const { rows, abc } = indic ? indic.profile(c.code) : { rows: [] };
   const lead =
     c.recent !== null
       ? `Prix médian des logements vendus sur un an, jusqu’en ${since(c.last)}, d’après ${plural(c.nRecent, 'vente')}.`
@@ -222,19 +223,7 @@ ${
       )}<p class="note">Logements vendus ${span}.</p>`
     : ''
 }
-${
-  rows.length
-    ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${grouped(rows)
-        .map(
-          ([g, list]) =>
-            `<h3>${esc(g)}</h3>${table(
-              ['Indicateur', 'Ici', 'France'],
-              list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]),
-            )}`,
-        )
-        .join('')}<p class="note">La colonne France donne la commune où vit le Français médian.</p>`
-    : ''
-}
+${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)))}
 ${risksSection(risks, c.code, esc(at(name)), map)}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
@@ -324,8 +313,15 @@ async function main() {
     indic = raw && new Indicators(raw, { ...stats, com: coms });
   const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
   const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
-  const deps = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep),
+  const asked = process.argv.slice(2),
+    deps = asked.length ? asked.filter((d) => !UNSOLD.includes(d)) : Object.keys(stats.dep),
     list = [];
+  const unsold = indic
+    ? await unsoldTowns(
+        UNSOLD.filter((d) => !asked.length || asked.includes(d)),
+        `${root}data/sans-prix.json`,
+      )
+    : {};
   const evo = { dep: {}, com: {} },
     whole = {}; // chiffres de chaque département
   (
@@ -346,7 +342,7 @@ async function main() {
     indic.stats.evo = evo;
     await rm(`${root}data/indicateurs`, { recursive: true, force: true });
     await mkdir(`${root}data/indicateurs`);
-    const paged = new Set(list.map((c) => c.code));
+    const paged = new Set([...list, ...Object.values(unsold).flat()].map((c) => c.code));
     await Promise.all(
       Object.entries(slices(indic, (c) => paged.has(c), await json('aoc.json').catch(() => null))).map(([k, v]) =>
         writeFile(`${root}data/indicateurs/${k}.json`, JSON.stringify(v)),
@@ -380,6 +376,7 @@ async function main() {
     };
   await mkdir(`${root}prix`, { recursive: true });
   const priced = deps.filter((d) => list.some((c) => c.dep === d)).sort((a, b) => names[a].localeCompare(names[b], 'fr'));
+  const quiet = Object.keys(unsold).sort((a, b) => names[a].localeCompare(names[b], 'fr'));
   await put(
     'prix/index.html',
     shell({
@@ -397,12 +394,21 @@ async function main() {
           n0(stats.dep[d][3]),
         ]),
         'list',
-      )}<p class="note">Le Bas-Rhin, le Haut-Rhin, la Moselle et Mayotte sont absents de la source.</p>`,
+      )}${
+        quiet.length
+          ? `<h2>Départements sans prix publiés</h2><ul class="near">${quiet.map((d) => `<li><a href="${slug(names[d])}/">${esc(names[d])}</a><span>${plural(unsold[d].length, 'commune')}</span></li>`).join('')}</ul>`
+          : ''
+      }<p class="note">L’État ne publie pas les ventes du Bas-Rhin, du Haut-Rhin, de la Moselle et de Mayotte.</p>`,
     }),
   );
   await writeFile(
     `${root}prix/communes.json`,
-    JSON.stringify({ deps: priced.map((d) => names[d]), communes: list.map((c) => [c.name, c.code, priced.indexOf(c.dep)]) }),
+    JSON.stringify({
+      deps: [...priced, ...quiet].map((d) => names[d]),
+      communes: list.map((c) => [c.name, c.code, priced.indexOf(c.dep)]),
+      // À part : la page « Comparer » lit aussi ce fichier, et n'a rien à comparer sans prix.
+      sans: quiet.flatMap((d, i) => unsold[d].map((c) => [c.name, c.code, priced.length + i])),
+    }),
   );
   // Page « Préparer un achat » : pour chaque type, [prix au m², sur un an ou non, ventes], jamais sous MIN ventes.
   const cost = (r) => (r ? [Math.round(r.now ?? r.all), r.now === null ? 0 : 1, r.n] : null),
@@ -532,12 +538,61 @@ async function main() {
       await put(path, html);
     }
   }
+  const alone = Object.values(unsold).flat();
+  for (const d of quiet) {
+    const dir = `prix/${slug(names[d])}/`,
+      file = (c) => pagePath(c.code, c.name, names[c.dep]),
+      own = unsold[d].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })),
+      risks = await json(`risques/${d}.json`).catch(() => null),
+      crumbs = [
+        ['Départements', 'prix/index.html'],
+        [names[d], `${dir}index.html`],
+      ];
+    await mkdir(root + dir, { recursive: true });
+    await put(
+      `${dir}index.html`,
+      shell({
+        title: `${names[d]} (${d}) : loyers, impôts et vie dans chaque commune`,
+        description: `${names[d]} : loyers, taxe foncière, services et risques dans ${plural(own.length, 'commune')}. Les prix de vente n’y sont pas publiés par l’État.`,
+        path: `${dir}index.html`,
+        depth: 2,
+        crumbs: [crumbs[0], [names[d], null]],
+        script: 'listes.js',
+        body: unsoldDepartment(
+          d,
+          names[d],
+          own.map((c) => ({ ...c, file: file(c).split('/').pop(), rent: indic.value('loyA', c.code) })),
+        ),
+      }),
+    );
+    await writeFile(
+      `${root}prix/pages-${d}.json`,
+      JSON.stringify({
+        dir: slug(names[d]),
+        sans: true,
+        pages: Object.fromEntries(own.map((c) => [c.code, file(c).split('/').pop().slice(0, -5)])),
+      }),
+    );
+    for (const c of own) {
+      const near = around(c, alone).map((o) => ({ ...o, href: `../../${file(o)}` })),
+        html = shell({
+          title: `Vivre ${at(c.name)} (${c.zip || names[d]}) : loyers, impôts, services, risques`,
+          description: `Loyers, taxe foncière, services, risques et vie quotidienne ${at(c.name)}, d’après les données publiques. Les prix de vente n’y sont pas publiés par l’État.`,
+          path: file(c),
+          depth: 2,
+          crumbs: [...crumbs, [c.name, null]],
+          body: unsoldBody(c, { title: esc(at(c.name)), profile: indic.profile(c.code), risks, near }),
+        });
+      bytes += Buffer.byteLength(html);
+      await put(file(c), html);
+    }
+  }
   await writeFile(
     `${root}sitemap.xml`,
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`,
   );
   if (urls.length > 50000) throw new Error('Plan du site : plus de 50 000 adresses, à découper');
-  console.log(`${list.length} communes, ${priced.length} départements, ${(bytes / 1e6).toFixed(0)} Mo`);
+  console.log(`${list.length} communes, ${priced.length} départements, ${alone.length} communes sans prix, ${(bytes / 1e6).toFixed(0)} Mo`);
 }
 if (!isMainThread) serve(survey);
 else if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

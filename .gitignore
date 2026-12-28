@@ -26,6 +26,7 @@ data/zfe-cadres.json
 data/indicateurs/
 .insee/
 data/loyers.json
+data/sans-prix.json
 data/risques/
 /comparer/
 /explorer/
