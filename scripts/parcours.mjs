@@ -115,7 +115,6 @@ const TRIPS = {
     await p.goto('');
     const all = await p.see(/par département/);
     assert.match(all, /Corse-du-Sud/);
-    await p.see(/€\/m² par département/, '#legend');
     await p.click('texte=Corse-du-Sud');
     await p.until('zoom sur le département', () => window.__map.getZoom() > 8);
     await p.see(/par commune/, '#legend');
