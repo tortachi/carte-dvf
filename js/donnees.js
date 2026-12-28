@@ -18,6 +18,8 @@ import {
 import { getJson, worker } from './depart.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
+import { addressAt } from './acces.js';
+import { unsoldAt } from './couverture.js';
 import { depOf } from './pages.js';
 import { isLocal, map, state } from './etat.js';
 import { drawSales, paintNational } from './carte.js';
@@ -117,6 +119,8 @@ export function prepare(center, zoom) {
     .then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c, box)))
     .catch(() => {});
 }
+export let unread = false; // la liste des communes affichées n'a pas pu être lue
+let outlines = []; // contours des départements
 let active = [],
   zoned = [],
   scan = 0,
@@ -143,13 +147,14 @@ export async function loadVisible(reach) {
   } catch (e) {
     console.warn(e);
     if (run !== scan) return;
-    scanned = true;
+    scanned = unread = true;
     status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => {
       status(null);
       loadVisible();
     });
     return render();
   }
+  unread = false;
   more = found.length > MAX_COMMUNES;
   const codes = found.slice(0, MAX_COMMUNES),
     before = active.join();
@@ -168,6 +173,25 @@ export async function loadVisible(reach) {
   // L'échelle de couleurs ne porte que sur les communes affichées, et sur leurs quartiers déjà lus.
   if (active.join() !== before) refreshData();
   else if (state.tab !== 'estimer') render();
+  if (!found.length) beyondSales(run);
+}
+/** Département d'un point où les ventes ne sont pas publiées ; null ailleurs. */
+export const unsoldDep = async (at) => {
+  await national();
+  return unsoldAt(at, outlines);
+};
+/** Alsace, Moselle, Mayotte : aucune vente ne nomme la commune affichée, on la demande à l'IGN. */
+async function beyondSales(run) {
+  const { lng, lat } = map.getCenter(),
+    at = [lng, lat],
+    dep = await unsoldDep(at);
+  if (!dep || run !== scan) return;
+  state.place = { code: dep, name: deps[dep].name, unsold: true };
+  render();
+  const p = await addressAt(at).catch(() => null);
+  if (!p?.citycode?.startsWith(dep) || run !== scan) return;
+  state.place = { code: p.citycode, name: p.city, unsold: true };
+  render();
 }
 export const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
 function reportLoading() {
@@ -302,7 +326,8 @@ export const national = once(async () => {
     YEARS = st.years;
     controls.grid();
   }
-  if (dg)
+  if (dg) {
+    outlines = dg.features;
     deps = Object.fromEntries(
       dg.features.map((f) => {
         const [w, s, e, n] = boxOf(f.geometry.coordinates);
@@ -318,6 +343,7 @@ export const national = once(async () => {
         ];
       }),
     );
+  }
   repaint();
 });
 export const towns = once(async () => {

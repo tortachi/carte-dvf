@@ -1,6 +1,7 @@
 // Portrait d'une commune : l'essentiel, puis le détail.
 import { h, plural } from './ui.js';
 import { grouped, THEMES } from './indicators.js';
+import { uncovered } from './couverture.js';
 import { depOf, of, pagePath } from './pages.js';
 import { imageButton, townImage } from './partager.js';
 import { state } from './etat.js';
@@ -50,12 +51,14 @@ export function communeView() {
       h('h2', {}, 'Portrait de la commune'),
       h('p', { class: 'sub' }, ready === null ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'),
     );
-  const { rows, abc, radon, small, page, wines } = indic.profile(p.code),
-    dep = deps?.[depOf(p.code)]?.name;
+  const { rows, abc, radon, small, page: has, wines } = indic.profile(p.code),
+    dep = deps?.[depOf(p.code)]?.name,
+    page = has && !p.unsold;
   return h(
     'div',
     {},
     h('h2', {}, p.name),
+    p.unsold && h('p', {}, uncovered('ventes', p.code)),
     h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
     dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${of(p.name)}`)),
     dep && page && pictureOf(p.code, pagePath(p.code, p.name, dep)),

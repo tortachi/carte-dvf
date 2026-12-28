@@ -43,6 +43,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |
 | `js/image.js`, `js/partager.js`, `js/ville.js` | images à partager, dessinées sur l'appareil ; leur bouton ; celui des pages de communes |
 | `scripts/situer.mjs`, `scripts/departement.mjs`, `scripts/html.mjs` | pages de communes et de départements : courbe des prix, place parmi les autres ; corps d'une page de département ; tableaux |
+| `js/couverture.js` | où chaque source s'arrête : « non publié ici » plutôt que « aucun » |
 | `js/entrees.js` | les trois entrées de l'accueil : ma ville, explorer, jouer |
 | `scripts/build-partage.mjs` | aperçus des liens : départements et 1 000 communes, dessinés dans Chrome à la publication |
 | `js/zone.js` | zone dessinée à la main |

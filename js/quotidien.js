@@ -53,6 +53,8 @@ export const nearby = async (at, id, mark) => {
   const more = (await tileLists('lieux', tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09])).catch(() => []))
     .flat()
     .filter((x) => x[0] !== 'friche');
+  // Pas un seul équipement à 10 km à la ronde : la base ne couvre pas ce territoire (Mayotte).
+  if (!list.length) return ['non recensés ici', h('p', {}, 'L’INSEE ne situe pas les commerces et services de ce territoire.')];
   const best = {};
   for (const [k, lon, lat, name] of [...list, ...more]) {
     const d = distance(...at, lon, lat);

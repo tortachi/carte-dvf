@@ -3,8 +3,9 @@ import { KIND_LABEL, median, usable } from './core.js';
 import { day, eur, eurm2, h, m2, pct, plural } from './ui.js';
 import { parcelPoint } from './acces.js';
 import { sheet } from './avance.js';
+import { uncovered } from './couverture.js';
 import { isSaved, state, store } from './etat.js';
-import { all, communes, status } from './donnees.js';
+import { all, communes, status, unread, waiting } from './donnees.js';
 import { phone, selectParcel } from './carte.js';
 import { estimateFrom } from './estimation.js';
 import { render } from './panneau.js';
@@ -139,7 +140,9 @@ export function parcelView() {
         }
       });
   }
-  const loading = !c || c.status === 'loading';
+  // Une commune sans aucune vente n'est jamais chargée : l'attente s'arrête avec celle de la carte.
+  const loading = c ? c.status === 'loading' : waiting(),
+    failed = c ? c.status === 'error' : unread;
   const area = state.parcelInfo?.contenance;
   const out = [
     h(
@@ -192,9 +195,9 @@ export function parcelView() {
         { class: 'flag' },
         loading
           ? 'Chargement des ventes…'
-          : c.status === 'error'
+          : failed
             ? 'Les ventes de cette commune n’ont pas pu être chargées.'
-            : 'Aucune vente publiée pour cette parcelle sur la période disponible.',
+            : (uncovered('ventes', id) ?? 'Aucune vente publiée pour cette parcelle sur la période disponible.'),
       ),
     );
   // Revente du même bien : même type et même surface.

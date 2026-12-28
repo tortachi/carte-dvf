@@ -393,6 +393,13 @@ const TRIPS = {
     await p.click('texte=Réessayer');
     await town(p);
   },
+  async 'là où les ventes ne sont pas publiées'({ p }) {
+    await p.goto('#c=48.5818,7.751,16');
+    await p.see(/ne publie pas les ventes/, '#view');
+    await p.click('texte=Ventes');
+    await p.see(/ne publie pas les ventes/, '#view');
+    assert.ok(!/élargissez les filtres/.test(await p.text('#view')));
+  },
   async 'sur téléphone'({ p }) {
     await p.goto(TOWN);
     await p.see(/€\/m²/, '#summary');
