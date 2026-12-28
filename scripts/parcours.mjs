@@ -293,9 +293,23 @@ const TRIPS = {
     const mid = number(await p.text('#est-out .hero'));
     assert.ok(low < mid && mid < high && mid > 60000 && mid < 1000000, `${low} < ${mid} < ${high}`);
     assert.match(text, /Fiabilité (bonne|moyenne|faible)/);
+    await p.fill('.est fieldset input', String(high * 2));
+    await p.see(/Prix demandé : très élevé.*Presque aucune/s, '#verdict');
+    await p.fill('.est fieldset input', String(mid));
+    await p.see(/Prix demandé : dans les prix voisins/, '#verdict');
+    await p.fill('.est fieldset label + label input', '500000');
+    await p.see(/avec 500\s000\s€ de travaux/, '#verdict');
+    assert.equal(number(await p.text('#est-out .hero')), mid, 'le prix demandé ne change pas l’estimation');
+    await p.click('texte=Questions à poser à la visite');
+    await p.see(/trois dernières assemblées générales/, '#est-out');
+    await p.click('texte=Risques et règles à cet endroit');
+    await p.see(/Risques et terrain.*Urbanisme/s, '#est-out .context');
     await p.eval(() => (window.print = () => {}));
     await p.click('texte=Imprimer');
-    assert.match(await p.eval(() => document.querySelector('#report').textContent), /Les 12 ventes les plus comparables/);
+    assert.match(
+      await p.eval(() => document.querySelector('#report').textContent),
+      /Prix demandé : très élevé.*Les 12 ventes les plus comparables.*À demander avant de signer/s,
+    );
     await p.fill('.est input[required]', '80');
     await p.until('ancien résultat retiré', () => !document.querySelector('#est-out .range'));
     await p.click('texte=Placer le bien sur la carte');
@@ -306,6 +320,7 @@ const TRIPS = {
     await p.see(/Fiabilité/);
     await p.choose('.est select', 'maison');
     await p.see(/Terrain \(m²\)/);
+    await p.choose('.est label:nth-of-type(2) ~ label select', 'F');
   },
   async 'saisie gardée pendant le chargement'({ p, hold }) {
     const release = hold(/^\/data\/ventes\//);

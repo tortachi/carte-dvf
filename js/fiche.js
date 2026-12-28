@@ -776,11 +776,14 @@ const SECTIONS = [
   { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, later: true },
 ];
 const cache = new Map();
+export const parcelContext = (id, at) => context(id, at, 'Autour de cette parcelle', SECTIONS);
+/** Ce qu'un acheteur doit vérifier à une adresse, sans connaître la parcelle. */
+export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0, 2));
 /** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
-export function parcelContext(id, at) {
+function context(id, at, heading, sections) {
   if (cache.has(id)) return cache.get(id);
-  const el = h('section', { class: 'context' }, h('h3', {}, 'Autour de cette parcelle'));
-  for (const { title, src, fn, later } of SECTIONS) {
+  const el = h('section', { class: 'context' }, heading && h('h3', {}, heading));
+  for (const { title, src, fn, later } of sections) {
     const body = h('div', { class: 'body' }),
       fact = h('small', {}, later ? 'à ouvrir' : '…');
     const run = async () => {

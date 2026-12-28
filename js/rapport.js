@@ -1,5 +1,6 @@
 // Rapport d'estimation : une à deux pages à imprimer ou à enregistrer en PDF, préparées sur l'appareil.
 import { KIND_LABEL } from './core.js';
+import { checklist, verdict } from './visite.js';
 import { day, eur, eurm2, h, m2, n0, plural } from './ui.js';
 
 export const roundPrice = (x) => {
@@ -31,6 +32,7 @@ function report(o) {
     m2(+b.area),
     +b.rooms && plural(+b.rooms, 'pièce'),
     b.kind === 'maison' && +b.land && `terrain de ${m2(+b.land)}`,
+    b.kind === 'maison' && b.energy && `classe énergie ${b.energy}`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -41,6 +43,7 @@ function report(o) {
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
     ...rangeBar(o),
     basis(o),
+    verdict(o),
     h('h2', {}, o.comps.length > 12 ? 'Les 12 ventes les plus comparables' : 'Les ventes comparables'),
     h(
       'table',
@@ -74,6 +77,7 @@ function report(o) {
         ),
       ),
     ),
+    +b.asked > 0 && h('section', { class: 'ask' }, h('h2', {}, 'À demander avant de signer'), ...checklist(b)),
     h('h2', {}, 'Comment lire cette estimation'),
     h('p', {}, LIMITS),
     h(
@@ -92,7 +96,7 @@ function report(o) {
 export function printReport(o) {
   const box = document.getElementById('report'),
     title = document.title;
-  box.replaceChildren(...report(o));
+  box.replaceChildren(...report(o).filter(Boolean));
   document.body.classList.add('report');
   document.title = `Estimation ${o.subject.label}`.replace(/[\\/:*?"<>|]/g, ' '); // nom proposé pour le PDF
   const done = () => {

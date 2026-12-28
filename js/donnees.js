@@ -12,6 +12,7 @@ import {
   partsIn,
   salesUrl,
   tilesIn,
+  unpackSales,
   usable,
 } from './core.js';
 import { getJson, worker } from './depart.js';
@@ -38,11 +39,15 @@ export const themed = () => (state.theme === 'tend' ? !!stats?.evo : state.theme
 worker.onmessage = ({ data }) => {
   const c = communes.get(data.key);
   if (!c?.parts.has(data.part)) return;
-  if (data.error) {
-    settle(c, data.part, 'error');
-    console.warn(data.key, data.error);
-  } else if (data.sales) settle(c, data.part, 'ready', data.sales);
-  else {
+  if (data.pack || data.error) {
+    try {
+      if (data.error) throw new Error(data.error);
+      settle(c, data.part, 'ready', data.pack.none ? [] : unpackSales(data.pack));
+    } catch (e) {
+      settle(c, data.part, 'error');
+      console.warn(data.key, e);
+    }
+  } else {
     c.cut = null;
     c.parts.clear();
     ask(data.key, c, '');

@@ -1,6 +1,6 @@
 // Estimation à partir des ventes voisines.
 import { KIND_LABEL } from './core.js';
-import { estimate } from './estimer.js';
+import { ENERGY, estimate } from './estimer.js';
 import { $, day, h, n0, plural } from './ui.js';
 import { map, state } from './etat.js';
 import { all, loadVisible, status, visible } from './donnees.js';
@@ -9,6 +9,8 @@ import { openSheet, render } from './panneau.js';
 import { saleRow } from './ventes.js';
 import { geocode, suggest } from './recherche.js';
 import { basis, LIMITS, printReport, rangeBar, roundPrice } from './rapport.js';
+import { budget, checklist, verdict } from './visite.js';
+import { loadFiche } from './parcelle.js';
 
 /* ---------- Estimation ---------- */
 let estRun = 0;
@@ -26,6 +28,9 @@ export function estimateFrom(s, at) {
     area: s?.area || '',
     rooms: s?.rooms || '',
     land: s?.kind === 'maison' ? s.land || '' : '',
+    energy: '',
+    asked: '',
+    works: '',
     point: at,
     label: s?.addr ? `${s.addr}, ${s.city}` : 'Parcelle choisie',
   };
@@ -51,7 +56,8 @@ export function estimateView() {
           value: e[key],
           oninput: (ev) => {
             e[key] = ev.target.value;
-            outdated();
+            if (key === 'asked' || key === 'works') judgeAgain(key);
+            else outdated();
           },
           ...attrs,
         }),
@@ -113,6 +119,30 @@ export function estimateView() {
     field('Surface habitable (m²)', 'area', { required: true, min: 9, max: 1000 }),
     field('Pièces', 'rooms', { max: 30 }),
     e.kind === 'maison' ? field('Terrain (m²)', 'land') : null,
+    e.kind === 'maison'
+      ? h(
+          'label',
+          {},
+          'Classe énergie',
+          h(
+            'select',
+            {
+              onchange: (ev) => {
+                e.energy = ev.target.value;
+                outdated();
+              },
+            },
+            ['', ...Object.keys(ENERGY)].map((k) => h('option', { value: k, selected: k === e.energy }, k || 'Inconnue')),
+          ),
+        )
+      : null,
+    h(
+      'fieldset',
+      { class: 'wide' },
+      h('legend', {}, 'Vous avez vu une annonce ? (facultatif)'),
+      field('Prix demandé (€)', 'asked'),
+      field('Travaux à prévoir (€)', 'works'),
+    ),
     h('div', { class: 'wide' }, h('button', { class: 'btn main' }, 'Estimer le prix')),
   );
   suggest(
@@ -136,7 +166,7 @@ export function estimateView() {
   return h(
     'div',
     {},
-    h('h2', {}, 'Estimer un bien à partir des ventes voisines'),
+    h('h2', {}, 'Estimer un bien, ou vérifier un prix'),
     form,
     state.estOut && h('div', { id: 'est-out' }, estimateResult(state.estOut)),
   );
@@ -188,6 +218,7 @@ export async function runEstimate() {
     land: +subject.land || 0,
     lon: subject.point[0],
     lat: subject.point[1],
+    energy: subject.energy,
   });
   out.subject = subject;
   if (!out.ok)
@@ -203,6 +234,32 @@ export async function runEstimate() {
       zoom: { 250: 16, 500: 15.3, 1000: 14.3, 2000: 13.4, 4000: 12.5 }[out.radius],
     });
 }
+/** Le prix demandé ou les travaux changent : seul l'avis est refait, l'estimation reste. */
+function judgeAgain(key) {
+  const o = state.estOut;
+  if (!o?.ok) return;
+  o.subject[key] = state.est[key];
+  $('verdict').replaceChildren(verdict(o) ?? '');
+  $('est-loan').href = `acheter/#prix=${budget(o)}`;
+}
+/** Risques, urbanisme et bâtiment à cet endroit, lus à l'ouverture. */
+function place(o) {
+  const body = h('div', {}, h('p', { class: 'sub' }, 'Chargement…')),
+    at = o.subject.point;
+  const box = h('details', {}, h('summary', {}, h('span', {}, 'Risques et règles à cet endroit')), body);
+  box.addEventListener('toggle', () => {
+    if (!box.open || body.dataset.ready) return;
+    body.dataset.ready = '1';
+    loadFiche().then(
+      (m) => body.replaceChildren(m.placeContext(at)),
+      () => {
+        delete body.dataset.ready;
+        body.replaceChildren(h('p', { class: 'sub' }, 'Les environs n’ont pas pu être chargés. Refermez puis rouvrez cette rubrique.'));
+      },
+    );
+  });
+  return box;
+}
 function estimateResult(o) {
   if (!o.ok) return h('p', { class: 'flag', role: 'status' }, o.msg);
   return h(
@@ -211,13 +268,20 @@ function estimateResult(o) {
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
     ...rangeBar(o),
     basis(o),
+    h('div', { id: 'verdict', 'aria-live': 'polite' }, verdict(o)),
     h(
       'p',
       { class: 'actions' },
       h('button', { class: 'btn', onclick: () => printReport(o) }, 'Imprimer ou enregistrer en PDF'),
-      h('a', { class: 'btn', href: `acheter/#prix=${roundPrice(o.mid)}` }, 'Simuler le prêt'),
+      h('a', { class: 'btn', id: 'est-loan', href: `acheter/#prix=${budget(o)}` }, 'Simuler le prêt'),
     ),
     h('p', { class: 'note' }, LIMITS),
+    h(
+      'div',
+      { class: 'folds' },
+      h('details', {}, h('summary', {}, h('span', {}, 'Questions à poser à la visite')), ...checklist(o.subject)),
+      place(o),
+    ),
     h('h3', {}, 'Les ventes les plus comparables'),
     h(
       'ul',

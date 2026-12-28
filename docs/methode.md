@@ -45,6 +45,10 @@ Mesure sur 3 205 ventes de 2025 dans 24 communes, de Paris à la Lozère, estim�
 
 L'ancien calcul donnait 15,4 % d'écart et 73 % dans la fourchette, qui était un peu plus étroite. `npm run mesure` refait la mesure.
 
+**Classe énergie.** Pour une maison, la classe indiquée déplace l'estimation : + 7 % en A, + 5 % en B, + 4 % en C, rien en D, − 4 % en E, − 8 % en F et G. Ces effets viennent de ventes rapprochées des diagnostics de l'ADEME (même type, à moins de 35 m, surface à 5 % près) dans 16 communes. Dans 25 autres communes, sur 1 449 maisons, l'écart médian passe de 14,2 à 13,3 %. Pour 2 565 appartements, le gain (12,1 à 11,9 %) est trop faible pour être sûr : la classe n'est pas demandée. L'époque de construction et l'étage n'apportent rien de mesurable.
+
+**Prix demandé.** Le prix, travaux compris, est comparé à la fourchette et aux ventes semblables ramenées au bien. En deçà de l'écart habituel du calcul, le site dit « dans les prix voisins » : il ne sait pas faire mieux. Il n'enregistre ni n'envoie ce prix.
+
 L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une indication, pas une expertise. Un bien à rénover se vend en général moins cher que ses voisins.
 
 ## Indicateurs communaux

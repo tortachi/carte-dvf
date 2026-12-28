@@ -29,7 +29,7 @@ export const state = {
   drawing: null,
   parcel: null,
   parcelInfo: null,
-  est: { kind: 'appartement', area: '', rooms: '', land: '', point: null, label: '' },
+  est: { kind: 'appartement', area: '', rooms: '', land: '', energy: '', asked: '', works: '', point: null, label: '' },
   estOut: null,
   picking: false,
   sat: false,

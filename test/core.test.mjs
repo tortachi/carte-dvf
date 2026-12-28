@@ -93,7 +93,7 @@ test('format compact : aller-retour sans perte, doublons entre communes écarté
   );
   const back = unpackSales(JSON.parse(JSON.stringify(packSales(list))));
   assert.deepEqual(
-    back,
+    back.map((s) => ({ ...s, items: s.items })),
     list.sort((a, b) => (a.id < b.id ? -1 : 1)),
   );
   assert.equal(mergeSales([list, back]).length, 3);
