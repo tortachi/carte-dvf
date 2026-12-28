@@ -1,4 +1,5 @@
 // Premier script exécuté : il demande les données de l'écran d'arrivée sans attendre que la carte soit prête.
+import { sheet } from './avance.js';
 import { frameOf, LOCAL_ZOOM, readPosition } from './core.js';
 
 export const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -12,6 +13,7 @@ export function getJson(url) {
 
 const p = new URLSearchParams(location.hash.slice(1)),
   at = readPosition(p.get('c'));
+if (p.get('p')) sheet().catch(() => {}); // la fiche redemandera ce qui a manqué
 if (at?.zoom >= LOCAL_ZOOM) {
   const { clientWidth, clientHeight } = document.getElementById('map');
   worker.postMessage({ box: frameOf(at.center, at.zoom, clientWidth, clientHeight), root: document.baseURI });

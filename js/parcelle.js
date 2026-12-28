@@ -2,6 +2,7 @@
 import { KIND_LABEL, median, usable } from './core.js';
 import { day, eur, eurm2, h, m2, pct, plural } from './ui.js';
 import { parcelPoint } from './acces.js';
+import { sheet } from './avance.js';
 import { isSaved, state, store } from './etat.js';
 import { all, communes, status } from './donnees.js';
 import { phone, selectParcel } from './carte.js';
@@ -25,7 +26,7 @@ function cityMedian({ com, kind }) {
 }
 let fiche = null; // module des environs, lu à la première fiche
 export const loadFiche = () =>
-  (fiche ??= import('./fiche.js').catch((e) => {
+  (fiche ??= sheet().catch((e) => {
     fiche = null;
     throw e;
   }));

@@ -546,6 +546,8 @@ const TRIPS = {
     await p.until('choix dans l’adresse', () => location.hash === '#budget=500000&tri=cher&ou=2A');
     await p.click('texte=Emmenez-moi quelque part');
     await p.see(/€\/m², prix médian.*Ouvrir sa page/, '#ville');
+    await p.click('#ville .actions button');
+    await p.see(/Image enregistrée/, '#ville');
     const name = await p.text('#ville h3');
     await p.reload();
     await p.until('même ville relue dans l’adresse', (n) => document.querySelector('#ville h3')?.innerText.replace(/\s+/g, ' ').trim() === n, name.replace(/\s+/g, ' ').trim()); // prettier-ignore
@@ -568,6 +570,8 @@ const TRIPS = {
     const towns = await p.eval(() =>
       [...document.querySelectorAll('.ranks a')].map((a) => a.getAttribute('href').match(/(\w{5})\.html/)[1]).join('.'),
     );
+    await p.click('texte=Partager une image');
+    await p.see(/Image enregistrée/, '#jeu');
     const name = await p.text('.ranks a');
     // Le lien de défi redonne les mêmes communes, et le record reste.
     await p.goto(`deviner/#villes=${towns}`);

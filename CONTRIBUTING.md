@@ -41,6 +41,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |
+| `js/image.js` | images à partager, dessinées sur l'appareil |
+| `js/avance.js` | demande d'un coup tous les fichiers de la fiche d'une parcelle |
 | `js/memoire.js` | ce qui reste sur l'appareil ; sans dépendance |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
 | `serveur/`, `scripts/serveur.sh` | copie privée du site sur un serveur à soi, voir `docs/serveur.md` |
