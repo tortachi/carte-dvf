@@ -148,6 +148,8 @@ export async function loadVisible(reach) {
     console.warn(e);
     if (run !== scan) return;
     scanned = unread = true;
+    // Pendant un tracé, la consigne et son bouton « Terminer » restent : le chargement reprend une fois la zone fermée.
+    if (state.drawing || state.picking) return render();
     status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => {
       status(null);
       loadVisible();

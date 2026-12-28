@@ -353,7 +353,7 @@ export function drawTarget() {
 let styleRun = 0;
 export async function setBase() {
   const run = ++styleRun,
-    style = await basemap(dark());
+    style = await basemap(dark(), () => run === styleRun && setBase()); // arrivé en retard, le plan remplace le fond uni
   if (run !== styleRun) return;
   natDone = {};
   const chosen = () => [...state.layers, state.sat, state.parcel].join(),
@@ -439,8 +439,8 @@ export function onMove(e) {
   }
 }
 export function onClick(e) {
-  if (!map.getLayer('target')) return;
   const p = [e.lngLat.lng, e.lngLat.lat];
+  // Tracer ou placer un point n'attend pas le fond de carte : sur une connexion lente, ces clics étaient perdus.
   if (state.drawing) return addVertex(p, e.point);
   if (state.picking) {
     stopPick();
@@ -449,6 +449,7 @@ export function onClick(e) {
     drawTarget();
     return runEstimate();
   }
+  if (!map.getLayer('target')) return;
   const live = liveAt(e.point);
   if (live) return onMove(e);
   untip();

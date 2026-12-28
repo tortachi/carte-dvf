@@ -3,17 +3,28 @@ export const WMTS_ORTHO = `${IGN}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.
 export const TILES = (layer) => `${IGN}/tms/1.0.0/${layer}/{z}/{x}/{y}.pbf`;
 
 let source;
-/** Plan IGN gris ; en mode sombre, la clarté de chaque couleur est inversée. */
-export async function basemap(dark) {
+const PATIENCE = 8000; // au-delà, les ventes s'affichent sur un fond uni
+/** Plan IGN gris ; en mode sombre, la clarté de chaque couleur est inversée. S'il tarde, rend un fond uni et appelle « late » à son arrivée. */
+export async function basemap(dark, late) {
   source ??= fetch(`${IGN}/annexes/ressources/vectorTiles/styles/PLAN.IGN/gris.json`).then((r) => {
     if (!r.ok) throw new Error(`Fond IGN : ${r.status}`);
     return r.json();
   });
-  let style;
+  const asked = source;
+  let style, timer, slow;
   try {
-    style = structuredClone(await source);
+    const wait = new Promise((ok, no) => {
+      timer = setTimeout(() => no((slow = new Error('Fond IGN : trop lent'))), PATIENCE);
+    });
+    style = structuredClone(await Promise.race([asked, wait]));
+    clearTimeout(timer);
   } catch (e) {
-    source = undefined;
+    clearTimeout(timer);
+    if (slow)
+      asked.then(late, () => {
+        source = undefined;
+      });
+    else source = undefined;
     console.warn(e);
     return {
       version: 8,
