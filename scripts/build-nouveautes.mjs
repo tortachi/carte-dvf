@@ -3,7 +3,8 @@
 // Usage : node scripts/build-nouveautes.mjs   (après build-pages, qui écrit le plan du site)
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { esc, shell, SITE } from './build-pages.mjs';
+import { shell, SITE } from './build-pages.mjs';
+import { esc } from './html.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY || 'tortachi/carte-dvf';
 const clean = (s) => s.replace(/<!--[\s\S]*?-->/g, '').trim();

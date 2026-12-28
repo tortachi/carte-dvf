@@ -1,5 +1,6 @@
-// Pages par commune : la courbe des prix et la phrase qui situe la commune dans son département.
+// Pages des communes et des départements : la courbe des prix, et la phrase qui situe le lieu parmi les autres.
 import { eurm2, n0 } from '../js/ui.js';
+import { cell, table } from './html.mjs';
 
 /**
  * Prix médian de chaque année. La ligne s'étire avec la page, les chiffres gardent leur taille : ils sont écrits en HTML.
@@ -21,6 +22,16 @@ export function trend(years) {
     .join('')}${years.map((p, i) => `<span style="left:${x(i)}%">${p.y}</span>`).join('')}</div>`;
 }
 
+/** La courbe, et le tableau replié dessous ; le tableau seul quand il manque des années. */
+export function byYear(years, min) {
+  const curve = trend(years),
+    rows = table(
+      ['Année', 'Prix médian au m²', 'Ventes'],
+      years.map((y) => [y.y, cell(y.med, eurm2), y.n < min ? `moins de ${min}` : n0(y.n)]),
+    );
+  return curve ? `${curve}<details><summary>Prix et ventes de chaque année</summary>${rows}</details>` : rows;
+}
+
 const OTHERS = 10; // en dessous, « sur 10 » n'aurait pas de sens
 /** « Plus chère que 8 communes sur 10 du département. » : « prices » sont les prix de toutes ses communes, celle-ci comprise. */
 export function standing(price, prices, { paris = false, district = false } = {}) {
@@ -38,4 +49,12 @@ export function standing(price, prices, { paris = false, district = false } = {}
   if (tenths(below) >= 6) return `Plus ${dear} que ${tenths(below)} ${many} sur 10 ${paris ? 'à Paris' : 'dans le département'}.`;
   if (tenths(above) >= 6) return `Moins ${dear} que ${tenths(above)} ${many} sur 10 ${paris ? 'à Paris' : 'dans le département'}.`;
   return `Dans la moyenne des ${many} ${where}.`;
+}
+/** « Le 8e département le plus cher de France. » : « prices » sont les prix de tous les départements, celui-ci compris. */
+export function placing(price, prices) {
+  if (prices.length <= OTHERS) return '';
+  const above = prices.filter((p) => p > price).length + 1,
+    below = prices.filter((p) => p < price).length + 1,
+    rank = (n) => (n === 1 ? 'Le département' : `Le ${n}e département`);
+  return above <= below ? `${rank(above)} le plus cher de France.` : `${rank(below)} le moins cher de France.`;
 }

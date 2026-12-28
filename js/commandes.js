@@ -120,6 +120,7 @@ export function controls() {
   };
   $('search').onsubmit = (e) => e.preventDefault();
   suggest($('q'), $('hits'), (x) => {
+    if (x.page) return location.assign(x.page);
     store.set('recent', [x, ...store.get('recent').filter((y) => y.label !== x.label)].slice(0, 5));
     $('q').value = x.label;
     $('q').blur();

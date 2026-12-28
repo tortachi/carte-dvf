@@ -1,7 +1,7 @@
 // Portrait d'une commune : l'essentiel, puis le détail.
 import { h, plural } from './ui.js';
 import { grouped, THEMES } from './indicators.js';
-import { depOf, pagePath } from './pages.js';
+import { depOf, of, pagePath } from './pages.js';
 import { imageButton, townImage } from './partager.js';
 import { state } from './etat.js';
 import { deps, indic, national, portrait } from './donnees.js';
@@ -57,17 +57,7 @@ export function communeView() {
     {},
     h('h2', {}, p.name),
     h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
-    dep &&
-      page &&
-      h(
-        'p',
-        {},
-        h(
-          'a',
-          { href: pagePath(p.code, p.name, dep) },
-          `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`,
-        ),
-      ),
+    dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${of(p.name)}`)),
     dep && page && pictureOf(p.code, pagePath(p.code, p.name, dep)),
     h('h3', {}, 'L’essentiel pour un achat'),
     profileTable(rows.filter((r) => r.key >= 0).sort((a, b) => a.key - b.key)),

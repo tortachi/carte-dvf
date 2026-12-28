@@ -523,6 +523,16 @@ const TRIPS = {
     await p.reload();
     await p.see(/Ce défi n’est plus disponible.*Commune 1 sur 5/, '#jeu');
   },
+  async 'de la recherche à la page d’une commune'({ p }) {
+    await p.goto('');
+    await p.fill('#q', 'Ajaccio');
+    await p.see(/La page d’Ajaccio/, '#hits');
+    // Au clavier, deuxième choix, ou dernier si l'adresse de la page a tardé.
+    const at = await p.eval(() => [...document.querySelectorAll('#hits li')].findIndex((x) => /La page/.test(x.textContent)));
+    for (let i = 0; i <= at; i++) await p.key('ArrowDown');
+    await p.key('Enter');
+    await p.see(/Prix au m² à Ajaccio/, 'h1');
+  },
   async 'entrées de l’accueil'({ p }) {
     await p.goto('');
     await p.click('texte=Ma ville');

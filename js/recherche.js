@@ -4,6 +4,8 @@ import { base, json, parcelPoint } from './acces.js';
 import { first } from './copie.js';
 import { map, store } from './etat.js';
 import { status } from './donnees.js';
+import { getJson } from './depart.js';
+import { depOf, of } from './pages.js';
 
 const GEOCODE = 'https://data.geopf.fr/geocodage/search';
 /* ---------- Recherche ---------- */
@@ -22,9 +24,23 @@ export async function geocode(q, index = 'address') {
     center: geometry.coordinates,
     label: p.label || p.city,
     sub: p.type === 'municipality' ? `Commune, ${p.context}` : p.context || '',
+    code: p.type === 'municipality' ? p.citycode : undefined,
     zoom: { municipality: 13, housenumber: 17.5, street: 16, locality: 15 }[p.type] || 14,
   }));
 }
+const books = new Map(); // adresses des pages, par département
+/** Choix « La page de… » pour la première commune trouvée ; rien si elle a trop peu de ventes pour en avoir une. */
+async function townPage(hits) {
+  const town = hits.find((x) => x.code);
+  if (!town) return null;
+  const d = depOf(town.code);
+  if (!books.has(d)) books.set(d, getJson(`prix/pages-${d}.json`));
+  const book = await books.get(d);
+  if (!book) books.delete(d);
+  const file = book?.pages[town.code];
+  return file ? { label: `La page ${of(town.label)}`, sub: 'Prix, évolution, vie sur place', page: `prix/${book.dir}/${file}.html` } : null;
+}
+const soon = (work, ms) => Promise.race([work, new Promise((ok) => setTimeout(ok, ms, null))]);
 export function suggest(input, list, pick, communesToo = true) {
   let hits = [],
     sel = -1,
@@ -83,6 +99,19 @@ export function suggest(input, list, pick, communesToo = true) {
         const res = await geocode(q);
         if (me !== run) return;
         hits = communesToo ? res : res.filter((x) => x.zoom !== 13);
+        if (communesToo) {
+          // Attendu un court instant, pour figurer sous la commune ; plus tard, en fin de liste : rien ne bouge sous le doigt.
+          const work = townPage(res),
+            page = await soon(work, 400);
+          if (me !== run) return;
+          if (page) hits.splice(hits.findIndex((x) => x.code) + 1, 0, page);
+          else
+            work.then((late) => {
+              if (!late || me !== run || list.hidden) return;
+              hits.push(late);
+              show();
+            });
+        }
       } catch {
         if (me === run) status('La recherche d’adresse ne répond pas. Réessayez dans un instant.');
         return;
@@ -120,4 +149,5 @@ export function suggest(input, list, pick, communesToo = true) {
       }
     }
   });
+  if (document.activeElement === input && input.value.trim()) search(); // tapé avant que la page ait fini de démarrer
 }
