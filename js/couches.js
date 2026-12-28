@@ -3,7 +3,7 @@ import { $, h } from './ui.js';
 import { LAYERS, livePoints } from './context.js';
 import { LOCAL_ZOOM } from './core.js';
 import { css, dark, map, state, writeHash } from './etat.js';
-import { status } from './donnees.js';
+import { frame, status } from './donnees.js';
 import { setBase, syncTools } from './carte.js';
 import { render } from './panneau.js';
 
@@ -44,7 +44,7 @@ let liveRun = null;
 /** Recharge les points visibles ; un déplacement annule la demande précédente. */
 export async function loadLive() {
   liveRun?.abort();
-  const run = (liveRun = new AbortController()), b = map.getBounds(), box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  const run = (liveRun = new AbortController()), box = frame();
   await Promise.all(LIVE.filter((l) => state.layers.has(l.id) && map.getZoom() >= l.min).map(async (l) => {
     try { const features = await livePoints(l.id, box, run.signal); if (!run.signal.aborted) map.getSource('live-' + l.id)?.setData({ type: 'FeatureCollection', features }); }
     catch (e) { if (!run.signal.aborted) { console.warn(l.id, e); status(`La couche « ${l.label} » ne répond pas.`, 'Réessayer', () => { status(null); loadLive(); }); } }
@@ -56,21 +56,49 @@ export function liveAt(pt) {
 }
 const open = new Set(['Logement et énergie']); // rubriques dépliées
 const legendKey = (l) => (l.image ? h('img', { src: l.image, alt: `Légende : ${l.label}`, loading: 'lazy', width: 240 }) : h('ul', { class: 'key' }, l.key.map(([c, t]) => h('li', {}, h('i', { style: `background:${c}` }), t))));
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Tous les mots cherchés figurent dans le nom de la couche, sa rubrique ou sa légende. */
+const found = (words) => LAYERS.filter((l) => { const text = plain([l.label, l.group, ...(l.key || []).map((k) => k[1])].join(' ')); return words.every((w) => text.includes(w)); });
+let find, clear, body; // le champ de recherche reste en place quand la liste est redessinée
 export function layersPanel() {
-  const box = $('layers'), z = map.getZoom(), focused = document.activeElement?.id;
+  const box = $('layers'), focused = document.activeElement?.id;
   if (box.hidden) return;
-  const top = box.scrollTop, groups = Object.groupBy ? Object.groupBy(LAYERS, (l) => l.group) : LAYERS.reduce((a, l) => ((a[l.group] ??= []).push(l), a), {});
-  const toggle = (id, label, on, fn, extra) => h('div', { class: 'opt' }, h('label', {}, h('input', { type: 'checkbox', id, checked: on, onchange: fn }), label), extra);
-  box.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Couches de la carte'), h('span', {}, state.layers.size > 0 && h('button', { class: 'link', onclick: () => [...state.layers].forEach(toggleLayer) }, 'Tout retirer'), h('button', { class: 'link', onclick: closeLayers }, 'Fermer'))),
-    h('fieldset', {}, h('legend', {}, 'Fond'), toggle('bg-sat', 'Vue aérienne', state.sat, toggleSat), toggle('bg-dark', 'Mode sombre', dark(), toggleTheme)),
-    ...Object.entries(groups).map(([g, list]) => h('details', { open: open.has(g) || list.some((l) => state.layers.has(l.id)), ontoggle: (e) => { if (e.target.open) open.add(g); else open.delete(g); } }, h('summary', {}, g, h('small', {}, ` ${list.length}`)), h('fieldset', { 'aria-label': g }, list.map((l) => {
-      const on = state.layers.has(l.id);
-      return toggle('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' }, z < l.min ? h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher') : null, legendKey(l), l.hint && h('p', { class: 'note' }, l.hint)));
-    })))),
-    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, ANCT, INAO, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr.'));
+  if (!body) {
+    find = h('input', { type: 'search', id: 'ly-find', placeholder: 'Chercher une couche', 'aria-label': 'Chercher une couche', autocomplete: 'off', oninput: layersPanel });
+    clear = h('button', { class: 'link', onclick: () => { [...state.layers].forEach(toggleLayer); find.focus(); } }, 'Tout retirer');
+    body = h('div', {});
+    box.replaceChildren(h('div', { class: 'head' }, h('h2', {}, 'Couches'), h('span', {}, clear, h('button', { class: 'link', onclick: closeLayers }, 'Fermer'))), find, body);
+  }
+  const top = box.scrollTop, words = plain(find.value).split(/\s+/).filter(Boolean);
+  clear.hidden = !state.layers.size;
+  body.replaceChildren(...(words.length ? searchList(found(words)) : fullList()));
   box.scrollTop = top;
-  if (focused) $(focused)?.focus({ preventScroll: true });
+  if (focused && focused !== 'ly-find') $(focused)?.focus({ preventScroll: true });
+}
+const option = (id, label, on, fn, extra) => h('div', { class: 'opt' }, h('label', {}, h('input', { type: 'checkbox', id, checked: on, onchange: fn }), label), extra);
+function layerOption(l) {
+  const on = state.layers.has(l.id);
+  return option('ly-' + l.id, l.label, on, () => toggleLayer(l.id), on && h('div', { class: 'more' },
+    map.getZoom() < l.min && h('button', { class: 'link', onclick: () => map.easeTo({ zoom: l.min + 0.2 }) }, 'Zoomer pour l’afficher'),
+    legendKey(l), l.hint && h('p', { class: 'note' }, l.hint)));
+}
+const searchList = (list) => [list.length ? h('fieldset', { 'aria-label': 'Couches trouvées' }, list.map(layerOption)) : h('p', { class: 'note', role: 'status' }, 'Aucune couche de ce nom.')];
+function fullList() {
+  const groups = [...new Set(LAYERS.map((l) => l.group))].map((g) => [g, LAYERS.filter((l) => l.group === g)]);
+  return [
+    h('fieldset', {}, h('legend', {}, 'Fond'), option('bg-sat', 'Vue aérienne', state.sat, toggleSat), option('bg-dark', 'Mode sombre', dark(), toggleTheme)),
+    ...groups.map(([g, list]) => h('details', { open: open.has(g) || list.some((l) => state.layers.has(l.id)), ontoggle: (e) => { if (e.target.open) open.add(g); else open.delete(g); } },
+      h('summary', {}, g, h('small', {}, ` ${list.length}`)), h('fieldset', { 'aria-label': g }, list.map(layerOption)))),
+    h('p', { class: 'note' }, 'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, ANCT, INAO, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr.'),
+  ];
 }
 export function closeLayers() { $('layers').hidden = true; $('t-layers').setAttribute('aria-expanded', 'false'); $('t-layers').focus(); }
-function toggleSat() { state.sat = !state.sat; if (map.getLayer('ortho')) { map.setLayoutProperty('ortho', 'visibility', state.sat ? 'visible' : 'none'); map.setPaintProperty('pci-line', 'line-color', state.sat ? '#ffffff' : css('--ink')); } syncTools(); }
+function toggleSat() {
+  state.sat = !state.sat;
+  if (map.getLayer('ortho')) {
+    map.setLayoutProperty('ortho', 'visibility', state.sat ? 'visible' : 'none');
+    map.setPaintProperty('pci-line', 'line-color', state.sat ? '#ffffff' : css('--ink'));
+  }
+  syncTools(); writeHash();
+}
 function toggleTheme() { const v = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = v; try { localStorage.setItem('theme', v); } catch {} setBase(); render(); }

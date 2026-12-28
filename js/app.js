@@ -5,7 +5,7 @@ import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
 import { communes, firstSales, loadVisible, national, rescan, status } from './donnees.js';
 import { onClick, onMove, paintNational, paintParcels, setBase } from './carte.js';
 import { layersPanel, loadLive } from './couches.js';
-import { render, setSheet } from './panneau.js';
+import { loadFiche, render, setSheet } from './panneau.js';
 import { controls } from './commandes.js';
 
 /** Site installable : le bouton n'apparaît que si le navigateur le permet ; l'iPhone n'offre qu'un menu, expliqué en une phrase. */
@@ -22,7 +22,10 @@ async function start() {
   let map;
   try { if (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'; } catch {}
   try {
-    map = new GLMap({ container: 'map', style: { version: 8, sources: {}, layers: [] }, ...(at || { bounds: [[-5.2, 41.3], [9.6, 51.1]] }), minZoom: 4, maxZoom: 19.5, locale: { 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'GeolocateControl.FindMyLocation': 'Me localiser', 'GeolocateControl.LocationNotAvailable': 'Position indisponible', 'AttributionControl.ToggleAttribution': 'Sources de la carte', 'Map.Title': 'Carte des ventes' }, dragRotate: false, pitchWithRotate: false, attributionControl: false });
+    map = new GLMap({ container: 'map', style: { version: 8, sources: {}, layers: [] }, ...(at || { bounds: [[-5.2, 41.3], [9.6, 51.1]] }), minZoom: 4, maxZoom: 19.5,
+        locale: { 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'GeolocateControl.FindMyLocation': 'Me localiser',
+            'GeolocateControl.LocationNotAvailable': 'Position indisponible', 'AttributionControl.ToggleAttribution': 'Sources de la carte', 'Map.Title': 'Carte des ventes' },
+            dragRotate: false, pitchWithRotate: false, attributionControl: false });
   } catch { status('La carte a besoin de WebGL. Activez l’accélération graphique de votre navigateur.'); return; }
   const locate = new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 15 } });
   setMap(map, locate);
@@ -35,7 +38,7 @@ async function start() {
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
   map.on('mousemove', onMove); map.on('mouseout', untip); map.on('click', onClick);
   map.on('error', (e) => { if (!/404|AJAXError/.test(String(e.error?.message))) console.warn(e.error); });
-  setSheet(state.parcel || state.tab === 'estimer' ? 'half' : 'peek');
+  setSheet(state.parcel || state.tab !== 'marche' ? 'half' : 'peek');
   map.on('movestart', (e) => { untip(); if (e.originalEvent) state.origin = null; });
   map.on('moveend', () => { writeHash(); loadLive(); paintParcels(); paintNational(); layersPanel(); rescan(); });
   map.on('zoom', () => { if (!isLocal()) paintNational(); });
@@ -47,6 +50,7 @@ async function start() {
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     await Promise.race([firstSales, wait(700).then(() => [...communes.values()].some((c) => c.sales.length) && wait(700))]);
   }
-  setBase();
+  await setBase();
+  map.once('idle', () => loadFiche().catch(() => {})); // la première fiche s'ouvrira sans attendre
 }
 start();

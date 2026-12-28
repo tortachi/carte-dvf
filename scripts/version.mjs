@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const stampHtml = (s, v) => s.replace(/((?:href|src)="(?:https:\/\/[\w.-]+\/carte-dvf\/|(?:\.\.\/)*)(?:js\/[\w-]+\.js|vendor\/[\w-]+\.(?:mjs|css)|(?:style|pages)\.css))"/g, `$1?v=${v}"`);
-export const stampJs = (s, v) => s.replace(/(\bfrom |\bimport |\bnew URL\()'(\.\.?\/[\w./-]+\.m?js)'/g, `$1'$2?v=${v}'`);
+export const stampJs = (s, v) => s.replace(/(\bfrom |\bimport[ (]|\bnew URL\()'(\.\.?\/[\w./-]+\.m?js)'/g, `$1'$2?v=${v}'`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , dir, v] = process.argv;

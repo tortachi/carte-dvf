@@ -1,0 +1,52 @@
+// Accès aux services publics et aux fichiers par carreaux, communs aux couches de la carte et à la fiche d'une parcelle.
+import { tilesIn } from './core.js';
+import { n0, plural } from './ui.js';
+
+export const GEO = 'https://data.geopf.fr';
+export const ADEME = 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines';
+const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets';
+export const DPE = { A: '#009c6d', B: '#52b153', C: '#78bd76', D: '#f4e70f', E: '#f0b50f', F: '#eb8235', G: '#d7221f' };
+export const SCHOOL = { Ecole: '#1d5fd1', Collège: '#7a3fb0', Lycée: '#0b7a5c' };
+
+export async function json(url, signal) {
+  const r = await fetch(url, { signal: signal ?? AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+export const eduUrl = (set, where, select, limit = 100) => `${EDU}/${set}/records?limit=${limit}&select=${encodeURIComponent(select)}&where=${encodeURIComponent(where)}`;
+export const latlon = (s) => { const [a, b] = s.split(',').map(Number); return [b, a]; };
+export const DPE_FIELDS = 'etiquette_dpe,etiquette_ges,surface_habitable_logement,type_batiment,periode_construction,date_etablissement_dpe,adresse_ban,cout_total_5_usages,_geopoint';
+
+const tileCache = new Map();
+/** Listes rangées par carreaux de 0,2° ; un carreau absent est un carreau vide. */
+export function tileLists(folder, tiles) {
+  const load = async (k) => {
+    const r = await fetch(`data/${k}.json`, { signal: AbortSignal.timeout(15000) });
+    if (r.status === 404) return [];
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  };
+  return Promise.all(tiles.map((t) => `${folder}/${t}`).map((k) => {
+    if (!tileCache.has(k)) tileCache.set(k, load(k).catch((e) => { tileCache.delete(k); throw e; }));
+    return tileCache.get(k);
+  }));
+}
+// Carreaux de 0,025° pour les copropriétés, trop nombreuses dans les grandes villes.
+export const coproTiles = async (box) => (await tileLists('copro', tilesIn(box.map((x) => x * 8)))).flat();
+/** Aménagements cyclables ; un tronçon est rangé dans le carreau de 0,1° où il commence. */
+export const lanes = async (box) => (await tileLists('velo', tilesIn(box.map((x) => x * 2)))).flat();
+export const coproText = (c) => [plural(c[3], 'logement'), c[4] > c[3] && `${n0(c[4])} lots en tout`, c[5] && `construite ${/^\d/.test(c[5]) ? 'de ' : ''}${c[5]}`, c[6] && `règlement de ${c[6]}`].filter(Boolean).join(', ');
+export const managerText = (c) => (/^(bénévole|professionnel)$/.test(c[7]) ? `Syndic ${c[7]}` : c[7] ? `Syndic : ${c[7]}` : 'Syndic non déclaré');
+export const equipment = async (tiles) => (await tileLists('equip', tiles)).flat();
+export const wfsBox = async (layer, [w, s, e, n], where, geom, signal, fields = '') => {
+  const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 5000,
+      TYPENAMES: layer, CQL_FILTER: `BBOX(${geom},${[w, s, e, n].map((x) => x.toFixed(5))},'EPSG:4326')${where ? ` AND ${where}` : ''}`, ...(fields && { PROPERTYNAME: fields }) });
+  return (await json(`${GEO}/wfs/ows?${q}`, signal)).features.filter((f) => f.geometry);
+};
+export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
+/** Centre d'une parcelle, d'après sa référence cadastrale. */
+export async function parcelPoint(id) {
+  const f = (await json(`${GEO}/geocodage/search?index=parcel&limit=1&q=${id}`)).features[0];
+  return f?.properties.id === id ? f.geometry.coordinates : null;
+}

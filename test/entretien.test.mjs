@@ -24,7 +24,7 @@ test('indicateurs : une source tronquée ne remplace pas la précédente', () =>
   assert.ok(shrunk(5999, 34900)); assert.ok(!shrunk(34000, 34900)); assert.ok(!shrunk(300, 0));
 });
 test('veille : les couches de la carte sont toutes trouvées dans le code', () => {
-  const src = read('js/context.js'), s = services(src);
+  const src = read('js/context.js') + read('js/fiche.js'), s = services(src);
   assert.equal(s.wmts.length + s.wms.length, (src.match(/tiles: wm(?:s|ts)\('|\.\.\.insee\(/g)).length);
   assert.ok(s.wfs.length >= 5 && s.images.length >= 2);
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { incomes, latestFile, latestIrve } from '../scripts/editions.mjs';
-import { floodLevels } from '../js/context.js';
+import { floodLevels } from '../js/fiche.js';
 
 test('INSEE : la dernière édition est choisie, selon la date et non l’ordre de la page', () => {
   const html = ['dossier_complet_31_12_2025.zip', 'dossier_complet_15_01_2026.zip', 'autre.zip'].map((f) => `<a href="/fr/statistiques/fichier/5359146/${f}">`).join('');
@@ -26,7 +26,7 @@ test('inondation : hauteur la plus basse par station', () => {
 });
 test('chaque module de la carte est préchargé', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const f of readdirSync(new URL('../js/', import.meta.url))) if (!['app.js', 'worker.js', 'listes.js', 'achat.js', 'pret.js'].includes(f)) assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);
+  for (const f of readdirSync(new URL('../js/', import.meta.url))) if (!['app.js', 'worker.js', 'listes.js', 'achat.js', 'pret.js', 'fiche.js', 'permis.js', 'immeuble.js'].includes(f)) assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);
 });
 test('chaque nom importé entre modules est bien exporté', () => {
   const dir = new URL('../js/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8');

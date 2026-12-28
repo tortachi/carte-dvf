@@ -8,8 +8,10 @@ const d1 = (x) => x.toFixed(1).replace('.', ',').replace(/,0$/, '');
 const pc = (x) => `${d1(x)} %`;
 export const THEMES = {
   prix: { label: 'Prix de vente au m²' },
-  tend: { label: 'Évolution des prix sur deux ans', legend: 'Prix sur deux ans', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, solo: true, note: 'Prix au m² des deux dernières années publiées, comparés à ceux des deux années précédentes, à type de bien égal. Neutre : l’écart est trop faible pour écarter le hasard. Sans couleur : trop peu de ventes pour conclure.', src: 'calcul d’après DVF' },
-  rendement: { label: 'Rendement locatif brut', legend: 'Rendement brut, %', f: pc, note: 'Loyer annuel des appartements (charges comprises) rapporté au prix de vente médian, avant charges, travaux, impôts et vacance. Souvent élevé là où les logements vendus sont anciens.', src: 'Ministère du Logement et DVF' },
+  tend: { label: 'Évolution des prix sur deux ans', legend: 'Prix sur deux ans', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, solo: true,
+      note: 'Prix au m² des deux dernières années publiées, comparés à ceux des deux années précédentes, à type de bien égal. Neutre : l’écart est trop faible pour écarter le hasard. Sans couleur : trop peu de ventes pour conclure.', src: 'calcul d’après DVF' },
+  rendement: { label: 'Rendement locatif brut', legend: 'Rendement brut, %', f: pc,
+      note: 'Loyer annuel des appartements (charges comprises) rapporté au prix de vente médian, avant charges, travaux, impôts et vacance. Souvent élevé là où les logements vendus sont anciens.', src: 'Ministère du Logement et DVF' },
   loyA: { label: 'Loyer des appartements', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
   loyM: { label: 'Loyer des maisons', legend: 'Loyer, €/m² par mois', f: (x) => `${d1(x)} €/m²`, note: 'Loyers d’annonce estimés, charges comprises.', src: 'Carte des loyers, ministère du Logement' },
   rev: { label: 'Niveau de vie des habitants', legend: 'Niveau de vie médian, € par an', f: eur, note: 'Revenu disponible médian par unité de consommation.', src: 'INSEE, Filosofi' },
@@ -21,15 +23,21 @@ export const THEMES = {
   prop: { label: 'Ménages propriétaires', legend: 'Ménages propriétaires, %', f: pc, note: 'Part des ménages propriétaires de leur résidence principale.', src: 'INSEE, recensement' },
   hlm: { label: 'Logements sociaux', legend: 'Résidences principales en HLM, %', f: pc, note: 'Part des résidences principales louées à un organisme HLM. Ce n’est pas le taux légal de la loi SRU, calculé autrement.', src: 'INSEE, recensement' },
   constr: { label: 'Logements autorisés', legend: 'Logements autorisés par an pour 1 000 habitants', f: (x) => `${d1(x)} ‰ par an`, note: 'Permis de construire accordés, en moyenne sur trois ans. Tous ne sont pas construits.', src: 'Sitadel, ministère de la Transition écologique' },
-  conso: { label: 'Électricité par logement', legend: 'Électricité, kWh par logement et par an', f: (x) => `${n0(x)} kWh/an`, note: 'Consommation annuelle moyenne d’un logement. Élevée là où l’on se chauffe à l’électricité, où les logements sont grands ou l’hiver rude.', src: 'Ministère de la Transition écologique' },
+  conso: { label: 'Électricité par logement', legend: 'Électricité, kWh par logement et par an', f: (x) => `${n0(x)} kWh/an`,
+      note: 'Consommation annuelle moyenne d’un logement. Élevée là où l’on se chauffe à l’électricité, où les logements sont grands ou l’hiver rude.', src: 'Ministère de la Transition écologique' },
   mais: { label: 'Part de maisons', legend: 'Maisons, % des logements', f: pc, note: 'Part des maisons parmi tous les logements.', src: 'INSEE, recensement' },
   anc: { label: 'Logements d’avant 1946', legend: 'Résidences principales d’avant 1946, %', f: pc, note: 'Part des résidences principales construites avant 1946.', src: 'INSEE, recensement' },
   temp: { label: 'Température moyenne', legend: 'Température moyenne de l’année, °C', f: (x) => `${d1(x)} °C`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable en distance et en altitude.', src: 'Météo-France' },
   chaud: { label: 'Jours à 30 °C et plus', legend: 'Jours à 30 °C et plus, par an', f: (x) => `${n0(x)} par an`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable.', src: 'Météo-France' },
   pluie: { label: 'Pluie', legend: 'Pluie, mm par an', f: (x) => `${n0(x)} mm/an`, note: 'Moyenne des dix dernières années complètes, à la station de mesure la plus comparable.', src: 'Météo-France' },
+  argile: { label: 'Sols argileux', legend: 'Sols argileux à risque, % du territoire', f: pc,
+      note: 'Part du territoire où l’argile gonfle et se rétracte moyennement ou fortement, ce qui peut fissurer les maisons. Valeur de l’intercommunalité, pas de la commune seule. Une étude de sol y est exigée pour vendre un terrain à bâtir.',
+          src: 'Ministère de la Transition écologique, d’après le BRGM' },
+  inond: { label: 'Habitants en zone inondable', legend: 'Habitants exposés à une crue, %', f: pc, note: 'Part des habitants qui vivent là où un cours d’eau peut déborder. Valeur de l’intercommunalité, pas de la commune seule.', src: 'Ministère de la Transition écologique' },
   chom: { label: 'Chômage', legend: 'Chômage au recensement, %', f: pc, note: 'Part des actifs de 15 à 64 ans qui se déclarent au chômage. Plus élevé que le taux officiel, mesuré autrement.', src: 'INSEE, recensement' },
   evol: { label: 'Évolution de la population', legend: 'Évolution de la population par an, %', f: (x) => `${x > 0 ? '+' : ''}${pc(x).replace('-', '−')}`, note: 'Rythme annuel moyen entre les deux derniers recensements comparables, à environ six ans d’écart.', src: 'INSEE, recensement' },
-  med: { label: 'Accès à un médecin généraliste', legend: 'Consultations accessibles par habitant et par an', f: (x) => `${d1(x)} par an`, note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.', src: 'DREES' },
+  med: { label: 'Accès à un médecin généraliste', legend: 'Consultations accessibles par habitant et par an', f: (x) => `${d1(x)} par an`,
+      note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.', src: 'DREES' },
   dent: { label: 'Dentistes pour 100 000 habitants', legend: 'Dentistes accessibles pour 100 000 habitants', f: n0, note: 'Dentistes à temps plein accessibles pour 100 000 habitants, selon l’offre et la demande alentour.', src: 'DREES' },
   fibre: { label: 'Accès à la fibre', legend: 'Locaux raccordables à la fibre, %', f: pc, note: 'Part des logements et locaux professionnels raccordables.', src: 'Arcep, Ma connexion internet' },
   dette: { label: 'Dette de la commune', legend: 'Dette, € par habitant', f: (x) => `${n0(x)} €/hab.`, note: 'Encours de dette de la commune par habitant, budgets annexes compris.', src: 'Observatoire des finances locales (OFGL)' },
@@ -37,7 +45,7 @@ export const THEMES = {
 };
 /** Classe de couleur d'une évolution [variation en %, nette ou non, ventes] : 0 et 1 baissent, 2 est neutre, 3 et 4 montent. */
 export const trendClass = ([v, net]) => (!net ? 2 : v <= -5 ? 0 : v < 0 ? 1 : v < 5 ? 3 : 4);
-export const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
+const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
 // Portrait de commune : une rubrique, puis ses lignes.
 export const PROFILE = {
   'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
@@ -45,6 +53,7 @@ export const PROFILE = {
   'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
   'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'fibre', 'eau', 'ets', 'crea'],
   'Énergie et climat': ['conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
+  'Risques naturels': ['argile', 'inond', 'submer'],
   Sécurité: ['camb'],
 };
 export const EXTRA = {
@@ -53,6 +62,7 @@ export const EXTRA = {
   piec: { label: 'Pièces par logement, en moyenne', f: d1 },
   neuf: { label: 'Logements de 2006 à 2019', f: pc },
   gel: { label: 'Jours de gel', f: (x) => `${n0(x)} par an` },
+  submer: { label: 'Habitants exposés à la mer', f: pc, solo: true, note: 'Part des habitants qui vivent là où la mer peut déborder lors d’une tempête, estuaires compris. Valeur de l’intercommunalité, pas de la commune seule.', src: 'Ministère de la Transition écologique' },
   gaz: { label: 'Logements raccordés au gaz', f: pc },
   inf: { label: 'Infirmiers pour 100 000 habitants', f: n0 },
   kine: { label: 'Kinésithérapeutes pour 100 000 habitants', f: n0 },

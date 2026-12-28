@@ -1,6 +1,6 @@
 // Recherche d’adresse, de commune ou de parcelle.
 import { h } from './ui.js';
-import { parcelPoint } from './context.js';
+import { parcelPoint } from './acces.js';
 import { map, store } from './etat.js';
 import { status } from './donnees.js';
 
@@ -17,7 +17,9 @@ export function suggest(input, list, pick, communesToo = true) {
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sel = -1; };
   const show = (title) => {
     list.hidden = false; input.setAttribute('aria-expanded', 'true');
-    list.replaceChildren(...(title ? [h('li', { class: 'title', 'aria-hidden': 'true' }, title)] : []), ...(hits.length ? hits.map((x, i) => h('li', { role: 'option', id: `${list.id}-${i}`, 'aria-selected': String(i === sel), onpointerdown: (e) => { e.preventDefault(); close(); pick(x); } }, x.label, h('small', {}, x.sub))) : [h('li', { 'aria-disabled': 'true' }, 'Aucune adresse trouvée. Vérifiez l’orthographe ou ajoutez la commune.')]));
+    list.replaceChildren(...(title ? [h('li', { class: 'title', 'aria-hidden': 'true' }, title)] : []),
+        ...(hits.length ? hits.map((x, i) => h('li', { role: 'option', id: `${list.id}-${i}`, 'aria-selected': String(i === sel), onpointerdown: (e) => { e.preventDefault(); close(); pick(x); } },
+            x.label, h('small', {}, x.sub))) : [h('li', { 'aria-disabled': 'true' }, 'Aucune adresse trouvée. Vérifiez l’orthographe ou ajoutez la commune.')]));
     if (sel >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${sel}`); else input.removeAttribute('aria-activedescendant');
   };
   const search = async () => {

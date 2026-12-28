@@ -1,14 +1,17 @@
 // État partagé : filtres, position, adresse de la page, mémoire locale.
-import { KINDS, LOCAL_ZOOM } from './core.js';
+import { KINDS, LOCAL_ZOOM, readPosition, readZone, writeZone } from './core.js';
 import { THEMES } from './indicators.js';
 import { LAYERS } from './context.js';
 
 export const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export const NUM_KEYS = ['from', 'to', 'priceMin', 'priceMax', 'areaMin', 'areaMax', 'roomsMin', 'roomsMax', 'landMin', 'landMax', 'ppmMin', 'ppmMax'];
+export const TABS = ['marche', 'ventes', 'commune', 'estimer'];
 export const state = {
   f: { type: 'logement' }, tab: 'marche', sort: 'date', shown: 40,
-  zone: null, drawing: null, parcel: null, parcelInfo: null, est: { kind: 'appartement', area: '', rooms: '', land: '', point: null, label: '' }, estOut: null, picking: false, sat: false, theme: 'prix', layers: new Set(), parcelAt: null, place: null, hover: null,
+  zone: null, drawing: null, parcel: null, parcelInfo: null,
+  est: { kind: 'appartement', area: '', rooms: '', land: '', point: null, label: '' },
+  estOut: null, picking: false, sat: false, theme: 'prix', layers: new Set(), parcelAt: null, place: null, hover: null,
 };
 export let map, locate;
 export function setMap(m, l) { map = m; locate = l; }
@@ -22,14 +25,15 @@ export const natMetric = () => ({ maison: 1, appartement: 2 })[state.f.type] ?? 
 /* ---------- Adresse de la page ---------- */
 export function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const c = (p.get('c') || '').split(',').map(Number);
   if (KINDS[p.get('type')]) state.f.type = p.get('type');
   for (const k of NUM_KEYS) { const v = p.get(k); if (v && Number.isFinite(+v)) state.f[k] = +v; }
   if (/^[\dAB]{5}[\dA-Z]{9}$/.test(p.get('p') || '')) state.parcel = p.get('p');
-  if (p.get('o') === 'estimer') state.tab = 'estimer';
+  if (TABS.includes(p.get('o'))) state.tab = p.get('o');
+  state.zone = readZone(p.get('z'));
+  state.sat = p.get('v') === 'aerienne';
   if (THEMES[p.get('t')]) state.theme = p.get('t');
   for (const id of (p.get('l') || '').split('.')) if (LAYERS.some((l) => l.id === id)) state.layers.add(id);
-  return c.length === 3 && c.every(Number.isFinite) && Math.abs(c[0]) <= 85 && Math.abs(c[1]) <= 180 ? { center: [c[1], c[0]], zoom: c[2] } : null;
+  return readPosition(p.get('c'));
 }
 export function writeHash(push) {
   const p = new URLSearchParams(), c = map.getCenter();
@@ -37,6 +41,9 @@ export function writeHash(push) {
   if (state.f.type !== 'logement') p.set('type', state.f.type);
   for (const k of NUM_KEYS) if (state.f[k] != null) p.set(k, state.f[k]);
   if (state.parcel) p.set('p', state.parcel);
+  if (state.tab !== 'marche') p.set('o', state.tab);
+  if (state.zone) p.set('z', writeZone(state.zone));
+  if (state.sat) p.set('v', 'aerienne');
   if (state.theme !== 'prix') p.set('t', state.theme);
   if (state.layers.size) p.set('l', [...state.layers].join('.'));
   const url = '#' + p.toString().replaceAll('%2C', ',');

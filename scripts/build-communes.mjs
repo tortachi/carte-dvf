@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { exposure } from './exposition.mjs';
 import { dossierComplet, download, filosofi, incomes, irve, kept, lighten, loyers, LIMIT, request, resources, retry, shrunk, within, yearOf } from './editions.mjs';
 import { tilesIn } from '../js/base.js';
 import { splitCsv } from './csv.mjs';
@@ -48,6 +49,15 @@ async function care(job, digits = 0) {
 }
 
 // Chaque source rend { champ: { commune: valeur } } et l'année des données.
+const DIDO = 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/';
+/** Fichiers d'un jeu du ministère de la Transition écologique, avec leur dernière édition parue. */
+async function dido(dataset) {
+  const { datafiles } = await (await get(`${DIDO}datasets/${dataset}`)).json(), today = new Date().toISOString();
+  return datafiles.map(({ rid, title, millesimes }) => ({ rid, title, last: millesimes.filter((m) => m.date_diffusion < today).map((m) => m.millesime).sort().at(-1) }));
+}
+const didoRows = async ({ rid, last }, filters = {}) =>
+  (await csv(`${DIDO}datafiles/${rid}/csv?${new URLSearchParams({ millesime: last, withColumnName: true, withColumnDescription: false, withColumnUnit: false, ...filters })}`)).rows;
+
 const SOURCES = {
   async population() {
     const list = await (await get('https://geo.api.gouv.fr/communes?fields=code,population,surface&type=arrondissement-municipal,commune-actuelle')).json();
@@ -157,29 +167,39 @@ const SOURCES = {
   },
   // Logements autorisés par an pour 1 000 habitants, en moyenne sur les trois dernières années complètes.
   async permis() {
-    const base = 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/', id = '9c90a880-4ba0-49b4-b99d-d7dd6c810dd0';
-    const { datafiles } = await (await get(`${base}datasets/6513ee3a3b05e5cd969c270f`)).json(), today = new Date().toISOString();
-    const last = datafiles.find((f) => f.rid === id)?.millesimes.filter((m) => m.date_diffusion < today).map((m) => m.millesime).sort().at(-1);
+    const file = (await dido('6513ee3a3b05e5cd969c270f')).find((f) => f.rid === '9c90a880-4ba0-49b4-b99d-d7dd6c810dd0'), last = file?.last;
     if (!last) throw new Error('aucun millésime diffusé');
     const year = +last.slice(0, 4) - 1, total = {}, constr = {};
-    const [{ rows }, people] = await Promise.all([csv(`${base}datafiles/${id}/csv?${new URLSearchParams({ millesime: last, withColumnName: true, withColumnDescription: false, withColumnUnit: false, ANNEE: `gte:${year - 2}`, TYPE_LGT: 'eq:Tous Logements' })}`), SOURCES.population()]);
+    const [rows, people] = await Promise.all([didoRows(file, { ANNEE: `gte:${year - 2}`, TYPE_LGT: 'eq:Tous Logements' }), SOURCES.population()]);
     for (const r of rows) if (+r.ANNEE >= year - 2 && +r.ANNEE <= year && r.TYPE_LGT === 'Tous Logements') total[r.COMM] = (total[r.COMM] || 0) + (num(r.LOG_AUT) || 0);
     for (const [c, n] of Object.entries(total)) if (people.pop[c] >= 50) constr[c] = +(((n / 3) * 1000) / people.pop[c]).toFixed(1);
     return { year, constr };
   },
   // Électricité consommée par logement et par an, et part des logements raccordés au gaz, d'après les quartiers INSEE (IRIS).
   async energie() {
-    const base = 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/', today = new Date().toISOString(), sums = {}, conso = {}, gaz = {}; let year = 0;
-    const { datafiles } = await (await get(`${base}datasets/610244c9e436671e84ec5da8`)).json();
-    const files = (re) => datafiles.map((f) => [+(f.title.match(/année\s+(\d{4})/)?.[1] ?? 0), f]).filter(([y, f]) => y && re.test(f.title) && f.millesimes.some((m) => m.date_diffusion < today)).sort((a, b) => b[0] - a[0]);
-    const power = files(/électricité/), gas = files(/gaz naturel/); [[year]] = power; if (gas[0][0] !== year) throw new Error('années différentes');
-    await Promise.all([[power[0][1], 0], [gas[0][1], 2]].map(async ([f, at]) => {
-      const last = f.millesimes.filter((m) => m.date_diffusion < today).map((m) => m.millesime).sort().at(-1);
-      const { rows } = await csv(`${base}datafiles/${f.rid}/csv?${new URLSearchParams({ millesime: last, withColumnName: true, withColumnDescription: false, withColumnUnit: false, CODE_GRAND_SECTEUR: 'eq:R' })}`);
-      for (const r of rows) if (r.CODE_GRAND_SECTEUR === 'R' && /^\w{9}$/.test(r.CODE_IRIS) && num(r.CONSO) !== null && num(r.PDL)) { const o = (sums[r.CODE_IRIS.slice(0, 5)] ??= [0, 0, 0, 0]); o[at] += num(r.CONSO); o[at + 1] += num(r.PDL); }
+    const sums = {}, conso = {}, gaz = {}, all = await dido('610244c9e436671e84ec5da8');
+    const latest = (re) => all.map((f) => ({ ...f, year: +(f.title.match(/année\s+(\d{4})/)?.[1] ?? 0) })).filter((f) => f.year && f.last && re.test(f.title)).sort((a, b) => b.year - a.year)[0];
+    const power = latest(/électricité/), gas = latest(/gaz naturel/), { year } = power;
+    if (gas.year !== year) throw new Error('années différentes');
+    await Promise.all([[power, 0], [gas, 2]].map(async ([file, at]) => {
+      for (const r of await didoRows(file, { CODE_GRAND_SECTEUR: 'eq:R' })) {
+        if (r.CODE_GRAND_SECTEUR !== 'R' || !/^\w{9}$/.test(r.CODE_IRIS) || num(r.CONSO) === null || !num(r.PDL)) continue;
+        const o = (sums[r.CODE_IRIS.slice(0, 5)] ??= [0, 0, 0, 0]);
+        o[at] += num(r.CONSO); o[at + 1] += num(r.PDL);
+      }
     }));
     for (const [c, [mwh, homes, , burners]] of Object.entries(sums)) if (homes >= 50) { conso[c] = Math.round((mwh * 100) / homes) * 10; gaz[c] = Math.min(100, Math.round((burners / homes) * 100)); }
     return { year, conso, gaz };
+  },
+  // Exposition aux risques naturels, publiée par intercommunalité : chaque commune reçoit la valeur de la sienne.
+  async exposition() {
+    const file = async (dataset, rid) => didoRows((await dido(dataset)).find((f) => f.rid === rid));
+    const [towns, clay, river, sea] = await Promise.all([
+      get('https://geo.api.gouv.fr/communes?fields=code,codeEpci,surface').then((r) => r.json()),
+      file('68678c4364290d2dd795d52e', '1a9ad5c2-0929-4687-8455-78aac6530a76'), file('68678efa1da66b014917b8fe', '63c3cde7-ae7e-4985-9e80-44f591ed2047'), file('686790f156912d386b95d52e', 'ef9ea429-fe81-4832-9a82-51249e830f03'),
+    ]);
+    const { argile, inond, submer } = exposure(towns, clay, river, sea);
+    return { year: 2025, argile, inond, submer };
   },
   // Taxe de séjour d'une location de vacances non classée : un pourcentage du prix de la nuit.
   async sejour() {
