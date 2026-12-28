@@ -72,7 +72,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 ## Risques par commune
 
-`scripts/build-risques.mjs` lit chaque mois, par lots de vingt communes, les risques recensés et les arrêtés de catastrophe naturelle de la base GASPAR ([Géorisques](https://www.georisques.gouv.fr/donnees/bases-de-donnees/base-gaspar)). Ils s'affichent donc même quand ce service est en panne. Le rapport à l'adresse, lui, reste demandé en direct.
+`scripts/build-risques.mjs` lit chaque mois, par lots de vingt communes, les risques recensés et les arrêtés de catastrophe naturelle de la base GASPAR ([Géorisques](https://www.georisques.gouv.fr/donnees/bases-de-donnees/base-gaspar)). Ils s'affichent donc même quand ce service est en panne. Le rapport à l'adresse, lui, reste demandé en direct. Une commune absente de la base est signalée comme telle, jamais comme sans risque. Une ancienne commune montre les risques de la commune nouvelle et ses propres catastrophes.
 
 ## En direct dans le navigateur
 

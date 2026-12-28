@@ -11,6 +11,11 @@ const API = 'https://www.georisques.gouv.fr/api/v1/gaspar/',
   ROWS = 1000, // lignes par page, maximum du service
   AT_ONCE = 5,
   ROUNDS = 12; // passages sur les lots en échec
+/** Fusions sans commune déléguée, absentes de la liste officielle : Ciel (Verdun-Ciel), Saint-Gervais-en-Belin (Laigné-Saint-Gervais). */
+const FUSIONS = [
+  ['71131', '71566'],
+  ['72287', '72155'],
+];
 /** Écrit ici : relire toute la France à chaque retouche de js/pages.js prendrait dix minutes. */
 const depOf = (code) => code.slice(0, code.startsWith('97') ? 3 : 2);
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -28,23 +33,38 @@ async function lines(kind, codes) {
   }
   return out;
 }
-/** Un fichier de département : les noms sont écrits une fois, puis cités par leur rang. */
-export function pack(codes, risks, orders, today) {
+/** Un fichier de département : les noms sont écrits une fois, puis cités par leur rang.
+ *  « former » : ancienne commune → [code, nom] de la commune nouvelle. Ses risques ne sont plus suivis que là ; ses catastrophes restent à son ancien code. */
+export function pack(codes, risks, orders, today, former = new Map()) {
   const noms = [],
     rank = (t) => (noms.includes(t) ? noms.indexOf(t) : noms.push(t) - 1),
     com = {};
-  for (const c of codes)
+  for (const c of codes) {
+    const now = former.get(c),
+      // Une commune nouvelle encore absente de la base reprend l'histoire de ses anciennes communes.
+      past = orders.get(c) ?? [...former].flatMap(([old, [code]]) => (code === c ? (orders.get(old) ?? []) : []));
     com[c] = [
-      [...new Set(risks.get(c) ?? [])].map(rank),
-      disasters(orders.get(c) ?? []).map(([t, n, last]) => [rank(t), n, +last.slice(0, 4)]),
+      [...new Set(risks.get(c) ?? risks.get(now?.[0]) ?? [])].map(rank),
+      disasters(past).map(([t, n, last]) => [rank(t), n, +last.slice(0, 4)]),
+      ...(now ? [now[1]] : []),
     ];
+  }
   return { lu: today, noms, com };
 }
 async function main() {
   const only = process.argv.slice(2),
     out = fileURLToPath(new URL('../data/risques', import.meta.url)),
-    list = (await (await page('https://geo.api.gouv.fr/communes?fields=code&format=json')).json()).map((c) => c.code),
-    codes = list.filter((c) => !only.length || only.includes(depOf(c))).sort();
+    read = async (what) => (await page(`https://geo.api.gouv.fr/${what}`)).json(),
+    names = new Map((await read('communes?fields=code,nom&format=json')).map((c) => [c.code, c.nom])),
+    // Les ventes d'avant une fusion portent encore l'ancien code.
+    former = new Map(
+      (await read('communes_associees_deleguees?fields=code,chefLieu'))
+        .map((c) => [c.code, c.chefLieu])
+        .concat(FUSIONS)
+        .filter(([old, now]) => !names.has(old) && names.has(now))
+        .map(([old, now]) => [old, [now, names.get(now)]]),
+    ),
+    codes = [...names.keys(), ...former.keys()].filter((c) => !only.length || only.includes(depOf(c))).sort();
   if (codes.length < (only.length ? 1 : 34000)) throw new Error(`${codes.length} communes seulement`);
   const risks = new Map(),
     orders = new Map(),
@@ -86,7 +106,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   let bytes = 0;
   for (const [d, own] of by) {
-    const text = JSON.stringify(pack(own, risks, orders, today));
+    const text = JSON.stringify(pack(own, risks, orders, today, former));
     bytes += text.length;
     await writeFile(`${out}.neuf/${d}.json`, text);
   }

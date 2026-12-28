@@ -158,6 +158,31 @@ test('risques d’une commune : des noms simples, et une section qui se tait san
   assert.match(paris, /1 catastrophe naturelle reconnue</);
   assert.match(paris, /ville entière.*lue en décembre 2026/);
   assert.ok(!paris.includes('Inconnu <b>'));
-  assert.match(risksSection(file, '33001', 'à Abzac', ''), /Aucun risque recensé.*Aucune catastrophe/s);
+  assert.match(risksSection(file, '33001', 'à Abzac', ''), /ne dit rien des risques.*Aucune catastrophe/s);
   assert.equal(risksSection(null, '33001', '', '') + risksSection(file, '33002', '', ''), '');
+});
+
+test('commune fusionnée : risques de la commune nouvelle, catastrophes de l’ancienne', () => {
+  const row = (code) => ({ code_national_catnat: code, date_debut_evt: '28/02/2010', libelle_risque_jo: 'Sécheresse' }),
+    former = new Map([
+      ['85307', ['85001', "L'Aiguillon"]],
+      ['12076', ['12218', 'Conques']],
+    ]),
+    file = pack(
+      ['85001', '85307', '12076', '12218'],
+      new Map([['85001', ['Séisme']]]),
+      new Map([
+        ['85001', [row('A'), row('B')]],
+        ['85307', [row('A')]],
+        ['12076', [row('C')]],
+      ]),
+      '2026-12-01',
+      former,
+    );
+  const old = townRisks(file, '85307');
+  assert.deepEqual([old.risks, old.disasters, old.now], [['Séisme'], [['Sécheresse', 1, '2010']], "L'Aiguillon"]);
+  assert.equal(townRisks(file, '85001').now, undefined);
+  assert.equal(townRisks(file, '85001').disasters[0][1], 2);
+  assert.equal(townRisks(file, '12218').disasters[0][1], 1); // pas encore dans la base : histoire de l'ancienne
+  assert.match(risksSection(file, '85307', '', ''), /commune nouvelle « L&#39;Aiguillon »|commune nouvelle « L'Aiguillon »/);
 });
