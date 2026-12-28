@@ -1,6 +1,5 @@
-// Images à partager : une ville, un classement ou un score, dessinés sur l'appareil. Rien n'est envoyé à un serveur.
-import { h } from './ui.js';
-
+// Images d'une ville, d'un classement ou d'un score : à partager, dessinées sur l'appareil sans rien envoyer à un serveur ;
+// et aperçus des liens, dessinés à la publication (scripts/build-partage.mjs).
 const W = 1080,
   H = 1350,
   M = 80,
@@ -25,18 +24,15 @@ export const fileName = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}.png`;
 
-/**
- * card : { title, sub, big, under, map: { w, h, deps, x, y }, rows: [{ left, small, right, rightSmall, bar }], foot, link }
- */
-export async function draw(card) {
-  await Promise.all([`800 40px ${FAMILY}`, `400 40px ${FAMILY}`].map((f) => document.fonts.load(f))).catch(() => {});
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
+const fonts = () => Promise.all([`800 40px ${FAMILY}`, `400 40px ${FAMILY}`].map((f) => document.fonts.load(f))).catch(() => {});
+/** Toile vide, avec de quoi écrire et dessiner la France. */
+function board(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d');
   g.fillStyle = '#1b2340';
-  g.fillRect(0, 0, W, H);
-  g.textBaseline = 'alphabetic';
+  g.fillRect(0, 0, w, h);
   const measure = (weight) => (t, px) => {
     g.font = `${weight} ${px}px ${FAMILY}`;
     return g.measureText(t).width;
@@ -48,31 +44,58 @@ export async function draw(card) {
     g.textAlign = right ? 'right' : 'left';
     g.fillText(t, x, y);
   };
-  const map = card.map;
-  const room = W - 2 * M - (map ? 420 : 0);
-  let y = M + 80;
-  say(card.title, M, y, 88, W - 2 * M, { weight: 800 });
-  if (card.sub) say(card.sub, M, (y += 58), 38, W - 2 * M, { color: SOFT });
-  if (map) {
-    const k = 400 / map.w;
+  /** Carte de France en « size » pixels de large : un point (x, y), ou un département (on). */
+  const france = (map, left, top, size) => {
+    const k = size / map.w;
     g.save();
-    g.translate(W - M - 400, y + 40);
+    g.translate(left, top);
     g.scale(k, k);
-    g.fillStyle = g.strokeStyle = '#3b4875';
-    for (const [, d] of Object.values(map.deps)) {
+    for (const [code, [, d]] of Object.entries(map.deps)) {
       const p = new Path2D(d);
+      g.fillStyle = g.strokeStyle = code === map.on ? '#e8a0a9' : '#3b4875';
       g.fill(p);
       g.stroke(p);
     }
-    g.fillStyle = '#e8a0a9';
-    g.strokeStyle = '#1b2340';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.arc(map.x, map.y, 18, 0, 2 * Math.PI);
-    g.fill();
-    g.stroke();
+    if (map.x !== undefined) {
+      g.fillStyle = '#e8a0a9';
+      g.strokeStyle = '#1b2340';
+      g.lineWidth = 7;
+      g.beginPath();
+      g.arc(map.x, map.y, 18, 0, 2 * Math.PI);
+      g.fill();
+      g.stroke();
+    }
     g.restore();
-  }
+  };
+  return { canvas, g, measure, say, france };
+}
+/** Aperçu d'un lien, au format qu'attendent les messageries : { title, sub, big, under, more, map }. */
+export async function banner(card) {
+  await fonts();
+  const { canvas, say, france } = board(1200, 630),
+    room = card.map ? 630 : 1060;
+  say(card.title, 70, 140, 78, room, { weight: 800 });
+  if (card.sub) say(card.sub, 70, 192, 34, room, { color: SOFT });
+  say(card.big, 70, 350, 116, room, { weight: 800, color: '#e8a0a9' });
+  say(card.under, 70, 404, 34, room, { color: SOFT });
+  if (card.more) say(card.more, 70, 456, 34, room);
+  say('Au m²', 70, 566, 44, 200, { weight: 800 });
+  say('Les prix de vente réels, commune par commune', 212, 564, 27, 500, { color: SOFT });
+  if (card.map) france(card.map, 730, 100, 400);
+  return canvas;
+}
+/**
+ * card : { title, sub, big, under, map: { w, h, deps, x, y }, rows: [{ left, small, right, rightSmall, bar }], foot, link }
+ */
+export async function draw(card) {
+  await fonts();
+  const { canvas, g, measure, say, france } = board(W, H),
+    map = card.map,
+    room = W - 2 * M - (map ? 420 : 0);
+  let y = M + 80;
+  say(card.title, M, y, 88, W - 2 * M, { weight: 800 });
+  if (card.sub) say(card.sub, M, (y += 58), 38, W - 2 * M, { color: SOFT });
+  if (map) france(map, W - M - 400, y + 40, 400);
   if (card.big) {
     say(card.big, M, (y += map ? 200 : 170), 104, room, { weight: 800, color: '#e8a0a9' });
     if (card.under) say(card.under, M, (y += 60), 36, room, { color: SOFT });
@@ -104,7 +127,7 @@ export async function draw(card) {
   });
   say(card.link, M, H - 92, 38, W - 2 * M, { weight: 800 });
   say(card.foot, M, H - 48, 26, W - 2 * M, { color: SOFT });
-  return c;
+  return canvas;
 }
 /** Sur téléphone, ouvre le partage ; ailleurs, enregistre le fichier. Rend la phrase à afficher. */
 export async function share(card, name) {
@@ -126,29 +149,6 @@ export async function share(card, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return 'Image enregistrée dans vos téléchargements.';
-}
-/** Bouton « Partager une image » et la phrase qui lui répond ; « make » rend [carte, nom]. */
-export function imageButton(make) {
-  const said = h('p', { class: 'note', role: 'status' });
-  const btn = h(
-    'button',
-    {
-      type: 'button',
-      class: 'btn',
-      onclick: async () => {
-        btn.disabled = true;
-        try {
-          said.textContent = await share(...(await make()));
-        } catch (e) {
-          console.warn('Image', e);
-          said.textContent = 'L’image n’a pas pu être créée. Réessayez.';
-        }
-        btn.disabled = false;
-      },
-    },
-    'Partager une image',
-  );
-  return [btn, said];
 }
 /** Position d'une commune sur la carte simplifiée. */
 export const spot = (map, lon, lat) => ({ x: (lon - map.from[0]) * map.scale[0], y: (map.from[1] - lat) * map.scale[1] });

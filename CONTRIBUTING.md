@@ -41,7 +41,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |
-| `js/image.js` | images à partager, dessinées sur l'appareil |
+| `js/image.js`, `js/partager.js`, `js/ville.js` | images à partager, dessinées sur l'appareil ; leur bouton ; celui des pages de communes |
+| `scripts/build-partage.mjs` | aperçus des liens : départements et 1 000 communes, dessinés dans Chrome à la publication |
 | `js/zone.js` | zone dessinée à la main |
 | `scripts/reponses.mjs` | réponses fixes des services publics, pour les parcours |
 | `js/attente.js` | tient lieu de carte tant que le moteur n'est pas chargé : le texte s'affiche sans l'attendre |

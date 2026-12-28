@@ -94,7 +94,20 @@ export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHas
 /** Tous les modules d'une page, annoncés d'emblée : sans cela, le navigateur les découvre un niveau après l'autre. */
 const modules = (script) =>
   [...sources(new URL(`../js/${script}`, import.meta.url))].map((f) => f.split('/').pop()).filter((f) => f !== script);
-export function shell({ title, description, path, crumbs, body, depth = 0, script, data = [], base, index = true }) {
+export function shell({
+  title,
+  description,
+  path,
+  crumbs,
+  body,
+  depth = 0,
+  script,
+  data = [],
+  base,
+  index = true,
+  picture = 'apercu.jpg',
+  tail = '',
+}) {
   const up = base ?? '../'.repeat(depth),
     url = SITE + path.replace(/index\.html$/, '');
   const trail = [['Carte', ''], ...crumbs];
@@ -113,7 +126,7 @@ export function shell({ title, description, path, crumbs, body, depth = 0, scrip
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
-<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}apercu.jpg">
+<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}${picture}"><meta name="twitter:card" content="summary_large_image">
 <script>${THEME}</script>
 <link rel="manifest" href="${up}manifest.webmanifest">
 <link rel="apple-touch-icon" href="${up}icons/apple-180.png">
@@ -136,14 +149,30 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
 </body></html>
 `;
 }
 const table = (head, rows, cls = '') =>
   `<div class="scroll"><table${cls && ` class="${cls}"`}><thead><tr>${head.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
-function communePage(c, { depName, depMed, near, indic, span }) {
+/** Chiffres de l'image d'une commune : écrits dans sa page pour le bouton « Partager une image », et repris pour l'aperçu des liens. */
+function townFigures(c, depName, span) {
+  const kinds = c.kinds.filter((k) => /^(Maisons|Appartements)$/.test(k.label) && (k.now ?? k.all));
+  return {
+    title: nice(c.name),
+    sub: depName,
+    big: eurm2(c.recent ?? c.all),
+    under: `prix médian, ${plural(c.recent === null ? c.n : c.nRecent, 'vente')}`,
+    ...(c.lon !== null && !c.code.startsWith('97') && { at: [+c.lon.toFixed(3), +c.lat.toFixed(3)] }),
+    rows: [
+      ...kinds.map((k) => ({ left: k.label, right: eurm2(k.now ?? k.all) })),
+      ...(c.evo?.net ? [{ left: 'Évolution en deux ans', right: pct(c.evo.change) }] : []),
+    ],
+    foot: `Ventes publiées par l’administration fiscale, ${span}`,
+  };
+}
+function communePage(c, { depName, depMed, near, indic, span, picture }) {
   const name = nice(c.name),
     main = c.recent ?? c.all,
     path = pagePath(c.code, c.name, depName);
@@ -221,6 +250,8 @@ ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map(
         [depName, `prix/${slug(depName)}/index.html`],
         [name, null],
       ],
+      picture,
+      tail: `\n<script type="application/json" id="image">${JSON.stringify(townFigures(c, depName, span)).replace(/</g, '\\u003c')}</script><script type="module" src="../../js/ville.js"></script>`,
       body,
     }),
   ];
@@ -257,6 +288,7 @@ export const comparePage = (deps, data = []) =>
 <h2>Des communes côte à côte</h2><p><a href="../acheter/">Préparer un achat</a> compare jusqu’à trois communes, ligne par ligne.</p>`,
   });
 
+const PICTURES = 1000; // communes qui ont leur propre aperçu ; les autres montrent celui du département
 const root = fileURLToPath(new URL('../', import.meta.url)),
   brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
 let known = null;
@@ -415,6 +447,35 @@ async function main() {
   await writeFile(`${root}explorer/carte.json`, JSON.stringify(outline(geo)));
   const people = (code) => indic?.value('pop', code) ?? null;
   await writeFile(`${root}explorer/communes.json`, JSON.stringify({ span, communes: townRows(list, (d) => priced.indexOf(d), people) }));
+  // Aperçus des liens, à dessiner ensuite (scripts/build-partage.mjs) : chaque département, et les communes qui ont le plus de ventes.
+  const shown = new Set([...list].sort((a, b) => b.n - a.n).slice(0, PICTURES).map((c) => c.code)); // prettier-ignore
+  const pictures = priced.map((d) => [
+    d,
+    {
+      title: names[d],
+      sub: 'Prix au m² par commune',
+      big: eurm2(stats.dep[d][0]),
+      under: `prix médian, ${plural(stats.dep[d][3], 'vente')}`,
+      on: d,
+    },
+  ]);
+  for (const c of list.filter((x) => shown.has(x.code))) {
+    const { title, sub, big, under, at: spot } = townFigures(c, names[c.dep], span),
+      more = c.evo?.net ? `${pct(c.evo.change)} en deux ans` : undefined;
+    pictures.push([c.code, { title, sub, big, under, more, at: spot }]);
+  }
+  pictures.push([
+    'deviner',
+    {
+      title: 'Devinez le prix',
+      sub: 'Le jeu des villes de France',
+      big: '5 communes',
+      under: 'À combien s’y vend le mètre carré ?',
+      on: null,
+    },
+  ]);
+  await mkdir(`${root}partage`, { recursive: true });
+  await writeFile(`${root}partage/cartes.json`, JSON.stringify(pictures));
   let bytes = 0;
   for (const d of priced) {
     const dir = `prix/${slug(names[d])}/`,
@@ -432,6 +493,7 @@ async function main() {
           [names[d], null],
         ],
         script: 'listes.js',
+        picture: `partage/${d}.jpg`,
         body: `<h1>Prix au m² par commune <span>${esc(names[d])}</span></h1><p>Prix médian du département : ${eurm2(stats.dep[d][0])}, d’après ${plural(stats.dep[d][3], 'vente')} de logements ${span}.</p><div class="tools"></div>${table(
           ['Commune', 'Prix médian', 'Ventes'],
           own.map((c) => [
@@ -444,7 +506,14 @@ async function main() {
       }),
     );
     for (const c of own) {
-      const [path, html] = communePage(c, { depName: names[d], depMed: stats.dep[d][0], near: near(c), indic, span });
+      const [path, html] = communePage(c, {
+        depName: names[d],
+        depMed: stats.dep[d][0],
+        near: near(c),
+        indic,
+        span,
+        picture: `partage/${shown.has(c.code) ? c.code : d}.jpg`,
+      });
       bytes += Buffer.byteLength(html);
       await put(path, html);
     }

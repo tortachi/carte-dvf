@@ -29,5 +29,6 @@ data/loyers.json
 /comparer/
 /explorer/
 /deviner/
+/partage/
 data/copie/
 serveur/.env

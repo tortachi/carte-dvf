@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize, at, MIN } from '../scripts/build-pages.mjs';
@@ -44,4 +45,13 @@ test('pages : aucun chiffre fondé sur moins de dix ventes, aucune adresse', () 
   );
   assert.ok(!/777|Secr|33514000/.test(JSON.stringify(c)));
   assert.equal(summarize('33514', many.slice(0, 19)), null);
+});
+
+test('aperçu d’un lien : chaque page de commune ou de département nomme une image', async () => {
+  const src = readFileSync(new URL('../scripts/build-pages.mjs', import.meta.url), 'utf8');
+  const { shell } = await import('../scripts/build-pages.mjs');
+  const page = { title: 'T', description: 'D', path: 'x/index.html', crumbs: [['X', null]], body: '' };
+  assert.match(shell(page), /og:image" content="https:[^"]+\/apercu\.jpg"/);
+  assert.match(shell({ ...page, picture: 'partage/33.jpg' }), /og:image" content="https:[^"]+\/partage\/33\.jpg"/);
+  assert.equal(src.match(/picture: `partage\//g).length, 2);
 });

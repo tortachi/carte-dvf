@@ -18,8 +18,9 @@ import {
   SIZES,
   sizeOf,
 } from './decouvrir.js';
-import { address, imageButton, spot } from './image.js';
+import { address, spot } from './image.js';
 import { pagePath, slug } from './pages.js';
+import { imageButton } from './partager.js';
 import { eur, eurm2, h, m2, n0, pct, plural, s } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
