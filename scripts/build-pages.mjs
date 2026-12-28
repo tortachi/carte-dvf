@@ -11,8 +11,9 @@ import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
 import { grouped, Indicators } from '../js/indicators.js';
+import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
-import { explorePage, outline, townRows } from './explorer.mjs';
+import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
@@ -90,7 +91,10 @@ export function summarize(code, sales) {
 /** Rien ne s'exécute hors des scripts du site : seul celui du mode sombre, écrit dans la page, est admis, par son empreinte. */
 const THEME = `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`;
 export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(THEME).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
-export function shell({ title, description, path, crumbs, body, depth = 0, script, base, index = true }) {
+/** Tous les modules d'une page, annoncés d'emblée : sans cela, le navigateur les découvre un niveau après l'autre. */
+const modules = (script) =>
+  [...sources(new URL(`../js/${script}`, import.meta.url))].map((f) => f.split('/').pop()).filter((f) => f !== script);
+export function shell({ title, description, path, crumbs, body, depth = 0, script, data = [], base, index = true }) {
   const up = base ?? '../'.repeat(depth),
     url = SITE + path.replace(/index\.html$/, '');
   const trail = [['Carte', ''], ...crumbs];
@@ -115,7 +119,15 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
 <link rel="apple-touch-icon" href="${up}icons/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Au m²">
 <link rel="stylesheet" href="${up}pages.css">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${script ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>` : ''}
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${
+    script
+      ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>${modules(
+          script,
+        )
+          .map((f) => `\n<link rel="modulepreload" href="${up}js/${f}">`)
+          .join('')}`
+      : ''
+  }${data.map((f) => `\n<link rel="preload" as="fetch" crossorigin href="${up}${f}">`).join('')}
 </head><body>
 <header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail
     .slice(1)
@@ -229,7 +241,7 @@ const buyPage = () =>
   });
 
 /** « deps » : [code, nom] des départements qui ont leur fichier, écrits dans la page pour que le formulaire s'affiche aussitôt. */
-export const comparePage = (deps) =>
+export const comparePage = (deps, data = []) =>
   shell({
     title: 'Comparer des données | Au m²',
     description: 'Deux données publiques croisées, commune par commune : prix, loyers, revenus, impôts, sécurité, services, climat.',
@@ -237,6 +249,7 @@ export const comparePage = (deps) =>
     depth: 1,
     crumbs: [['Comparer', null]],
     script: 'comparer.js',
+    data,
     body: `<h1>Comparer des données</h1><p>Choisissez deux données et un lieu. Chaque point est une commune, ou un département pour toute la France.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <script type="application/json" id="deps">${JSON.stringify(deps).replace(/</g, '\\u003c')}</script>
 <div id="choix" class="form"></div><div id="nuage"></div>
@@ -378,7 +391,13 @@ async function main() {
   );
   await put('acheter/index.html', buyPage());
   await mkdir(`${root}comparer`, { recursive: true });
-  await put('comparer/index.html', comparePage(priced.map((d) => [d, names[d]])));
+  await put(
+    'comparer/index.html',
+    comparePage(
+      priced.map((d) => [d, names[d]]),
+      indic ? ['data/indicateurs/resume.json', 'data/stats.json'] : [],
+    ),
+  );
   // Un petit fichier par département : la page « Comparer » n'a pas à lire toute la France.
   const buy = JSON.parse(await readFile(`${root}acheter/communes.json`, 'utf8'));
   for (const [i, d] of priced.entries())
@@ -391,6 +410,8 @@ async function main() {
     );
   await mkdir(`${root}explorer`, { recursive: true });
   await put('explorer/index.html', shell(explorePage(priced.map((d) => [d, names[d]]))));
+  await mkdir(`${root}deviner`, { recursive: true });
+  await put('deviner/index.html', shell(guessPage(priced.map((d) => [d, names[d]]))));
   await writeFile(`${root}explorer/carte.json`, JSON.stringify(outline(geo)));
   const people = (code) => indic?.value('pop', code) ?? null;
   await writeFile(`${root}explorer/communes.json`, JSON.stringify({ span, communes: townRows(list, (d) => priced.indexOf(d), people) }));

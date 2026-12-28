@@ -19,6 +19,7 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - **44 couches** : diagnostics énergétiques, copropriétés, plan d'urbanisme, pistes cyclables, accidents, champs, cartes anciennes, commerces, écoles, transports, bruit, sismicité, espaces naturels…
 - **Une fiche par parcelle** : année du bâtiment, copropriété, collège de secteur et résultats des écoles, règlement d'urbanisme, trajets en 15 minutes, accidents, friches, réseau mobile, commerces.
 - **Explorer** : une ville au hasard et ce qui la distingue, la surface qu'un budget permet dans chaque département, les communes où les prix montent ou baissent le plus.
+- **Devinez le prix** : un jeu en cinq communes, avec un lien de défi. Le record reste sur l'appareil.
 - **Pratique** : filtres, export CSV, lien à partager, biens enregistrés sur l'appareil avec notes de visite et sauvegarde dans un fichier, mode sombre, site installable sur téléphone. Sans compte ni traceur.
 
 | Carte thématique | Commerces et services | Sur mobile |
