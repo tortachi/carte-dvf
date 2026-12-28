@@ -63,7 +63,7 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 - Seulement des données de producteurs publics, avec leur source et leur année affichées.
 - Aucun texte externe inséré comme HTML, aucun traceur.
 - Les pages par commune sont indexables : jamais de vente, d'adresse ni de parcelle, et au moins dix ventes derrière chaque prix.
-- `npm test` doit passer.
+- `npm test` et `npx prettier@3.10.3 --check .` doivent passer.
 
 Un nouveau service interrogé par le navigateur doit être annoncé dans `scripts/build-infos.mjs` (mentions légales).
 

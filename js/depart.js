@@ -10,12 +10,14 @@ export function getJson(url) {
   return r.then((x) => (x.ok ? x.json() : null)).catch(() => null);
 }
 
-const p = new URLSearchParams(location.hash.slice(1)), at = readPosition(p.get('c'));
+const p = new URLSearchParams(location.hash.slice(1)),
+  at = readPosition(p.get('c'));
 if (at?.zoom >= LOCAL_ZOOM) {
   const { clientWidth, clientHeight } = document.getElementById('map');
   worker.postMessage({ box: frameOf(at.center, at.zoom, clientWidth, clientHeight), root: document.baseURI });
-} else if (!p.get('p')) for (const u of ['data/stats.json', 'data/departements.json']) {
-  const r = fetch(u);
-  r.catch(() => {}); // l'échec sera vu par celui qui lira la réponse
-  early.set(u, r);
-}
+} else if (!p.get('p'))
+  for (const u of ['data/stats.json', 'data/departements.json']) {
+    const r = fetch(u);
+    r.catch(() => {}); // l'échec sera vu par celui qui lira la réponse
+    early.set(u, r);
+  }
