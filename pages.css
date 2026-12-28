@@ -71,6 +71,8 @@ summary { cursor: pointer; min-height: 44px; line-height: 44px; }
 .versus thead th { white-space: normal; vertical-align: top; color: var(--ink); }
 .news h3 { margin: 18px 0 2px; font-size: 17px; }
 .news p { max-width: 60ch; margin: 0 0 6px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; padding: 0; list-style: none; }
+.tags li { padding: 5px 12px; border-radius: 5px; background: var(--wash); }
 .note, footer { color: var(--ink-2); font-size: 14px; }
 footer { margin-top: 56px; padding-bottom: 40px; }
 footer p:first-child { line-height: 2.1; }

@@ -16,6 +16,7 @@ import { slices } from './tranches.mjs';
 import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
+import { risksSection } from './risques.mjs';
 import { byYear, standing } from './situer.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
@@ -173,7 +174,7 @@ function townFigures(c, depName, span) {
     foot: `Ventes publiées par l’administration fiscale, ${span}`,
   };
 }
-function communePage(c, { depName, depMed, near, indic, span, picture, prices }) {
+function communePage(c, { depName, depMed, near, indic, span, picture, prices, risks }) {
   const name = nice(c.name),
     main = c.recent ?? c.all,
     path = pagePath(c.code, c.name, depName);
@@ -234,6 +235,7 @@ ${
         .join('')}<p class="note">La colonne France donne la commune où vit le Français médian.</p>`
     : ''
 }
+${risksSection(risks, c.code, esc(at(name)), map)}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
     path,
@@ -513,7 +515,8 @@ async function main() {
     const pages = Object.fromEntries(own.map((c) => [c.code, pagePath(c.code, c.name, names[d]).split('/').pop().slice(0, -5)]));
     if (d === '75') pages['75056'] = 'index'; // Paris n'a de pages que pour ses arrondissements
     await writeFile(`${root}prix/pages-${d}.json`, JSON.stringify({ dir: slug(names[d]), pages }));
-    const prices = own.map((c) => c.all);
+    const prices = own.map((c) => c.all),
+      risks = await json(`risques/${d}.json`).catch(() => null);
     for (const c of own) {
       const [path, html] = communePage(c, {
         depName: names[d],
@@ -522,6 +525,7 @@ async function main() {
         indic,
         span,
         prices,
+        risks,
         picture: `partage/${shown.has(c.code) ? c.code : d}.jpg`,
       });
       bytes += Buffer.byteLength(html);
