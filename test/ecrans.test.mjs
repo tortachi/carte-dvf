@@ -111,3 +111,39 @@ test('indicateurs : une commune sans aucune valeur publiée a un portrait vide, 
   const ind = new Indicators({ fields: ['loyA', 'pop'], years: {}, fr: {} }, {});
   assert.deepEqual(ind.profile('2A330').rows, []);
 });
+
+test('fiche : une réponse absente est redemandée d’office, tant que la fiche est à l’écran', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pass = async (seconds) => {
+    for (let i = 0; i < seconds * 2; i++) {
+      t.mock.timers.tick(500);
+      for (let k = 0; k < 5; k++) await new Promise((ok) => setImmediate(ok));
+    }
+  };
+  let up = false,
+    asked = 0;
+  network((url) => {
+    if (url.includes('ligne_electrique')) return { features: [] };
+    if (!url.includes('georisques')) return undefined;
+    asked++;
+    if (!up) return undefined;
+    return url.includes('resultats_rapport')
+      ? { risquesNaturels: { seisme: { present: true, libelle: 'Séisme', libelleStatutAdresse: 'Risque Existant - faible' } } }
+      : { data: [], total_pages: 1 };
+  });
+  const el = parcelContext('33514000AA0003', [-1.13, 45.52]),
+    risks = () => el.all('details')[0].textContent;
+  el.isConnected = true;
+  await pass(6);
+  assert.match(risks(), /ne répond pas.*Réessayer/);
+  el.isConnected = false; // fiche fermée : on ne demande plus rien
+  asked = 0;
+  await pass(90);
+  assert.equal(asked, 0);
+  el.isConnected = true;
+  up = true;
+  parcelContext('33514000AA0003', [-1.13, 45.52]); // fiche rouverte
+  await pass(6);
+  assert.match(risks(), /1 risque connu.*Séisme : faible/);
+  assert.doesNotMatch(risks(), /Réessayer/);
+});

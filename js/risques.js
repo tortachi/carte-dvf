@@ -136,7 +136,7 @@ export async function officialRisks(at, id, mark = () => {}) {
     powerLine(at).catch(() => undefined),
   ]);
   if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
-  mark(points.risks(report, line), !!report && line !== undefined);
+  mark(points.risks(report, line), !!report && line !== undefined, since < Infinity || catnat === null);
   const total = catnat?.reduce((s, x) => s + x[1], 0);
   return [
     report
@@ -171,7 +171,7 @@ export async function officialRisks(at, id, mark = () => {}) {
       h(
         'p',
         {},
-        `Géorisques ne répond pas en ce moment : réponse du ${day(new Date(since).toISOString().slice(0, 10))}, gardée sur cet appareil.`,
+        `Géorisques ne répond pas en ce moment : réponse du ${day(new Date(since).toLocaleDateString('sv-SE'))}, gardée sur cet appareil.`,
       ),
     catnat === null && h('p', {}, 'La liste des catastrophes naturelles ne répond pas.'),
     line &&

@@ -4,112 +4,11 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { openBrowser, serve } from './navigateur.mjs';
+import { SAMPLES, services, TILES } from './reponses.mjs';
 
 const [dir = '.', only] = process.argv.slice(2);
 const TOWN = '#c=41.92,8.735,14',
   LOWEST = 50; // part minimale des fonctions de chaque fichier que les parcours doivent exécuter, en %, s'il n'a pas de test à lui
-const example = (name) => readFile(new URL(`../test/exemples/${name}.json`, import.meta.url));
-/** Fichiers que la récolte d'un seul département ne fabrique pas. */
-const SAMPLES = {
-  '/data/indicateurs/resume.json': await example('resume'),
-  '/data/indicateurs/d-2A.json': await example('d-2A'),
-  '/acheter/communes.json': await example('achat'),
-  '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
-  '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
-  '/data/zfe-cadres.json': '[]',
-};
-/** Un exemple de chaque liste rangée par carreaux : le même dans tous les carreaux, près de la mairie d'Ajaccio. */
-const TILES = {
-  equip: [['pain', 8.7351, 41.9201, '']],
-  copro: [[8.7352, 41.9202, '2 cours Napoléon', 12, 20, '1961 à 1974', 1980, 'bénévole', []]],
-  mobile: [['Opérateur', 8.7353, 41.9203, 5]],
-  accidents: [[8.7354, 41.9204, 2023, 1]],
-  lieux: [
-    ['fs', 8.7355, 41.9205, 'France services', 'Mairie'],
-    ['friche', 8.7356, 41.9206, 'Ancienne usine', 'sans projet'],
-  ],
-  velo: [[1, 8.7357, 41.9207, 8.7367, 41.9207]],
-  qpv: [],
-};
-
-const address = (label, type, at) => ({
-  geometry: { coordinates: at },
-  properties: { label, type, city: 'Ajaccio', context: '2A, Corse-du-Sud' },
-});
-/** Réponses des services publics ; ce qui n'est pas prévu ici est une panne. */
-function services(url) {
-  if (url.includes('/geocodage/search')) {
-    if (/q=xxx/.test(url)) return { features: [] };
-    return {
-      features: [address('Ajaccio', 'municipality', [8.7369, 41.9267]), address('Cours Napoléon, Ajaccio', 'street', [8.7373, 41.9225])],
-    };
-  }
-  if (url.includes('zone_urba')) return { features: [{ properties: { libelle: 'UB', typezone: 'U' } }] };
-  if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
-  if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };
-  if (url.includes('VIGINOND')) return { features: [] };
-  if (url.includes('resultats_rapport_risque'))
-    return { risquesNaturels: { feuForet: { present: true, libelleStatutAdresse: 'Risque Existant' } }, risquesTechnologiques: {} };
-  if (url.includes('gaspar/catnat'))
-    return { total_pages: 1, data: [{ code_national_catnat: 'A1', date_debut_evt: '01/07/2003', libelle_risque_jo: 'Sécheresse' }] };
-  if (url.includes('gaspar/risques')) return { data: [{ risques_detail: [{ libelle_risque_long: 'Feu de forêt' }] }] };
-  if (url.includes('ligne_electrique'))
-    return { features: [{ geometry: { type: 'LineString', coordinates: [[8.7, 41.9208, 3], [8.8, 41.9208, 3]] }, properties: { voltage: '225 kV' } }] }; // prettier-ignore
-  if (/bdtopo|irve/i.test(url) && url.includes('/wfs')) {
-    const properties = {
-        toponyme: 'Lieu d’essai',
-        nature: 'Hôpital',
-        puissance_nominale: 22,
-        date_d_apparition: '1965-01-01',
-        nombre_de_logements: 12,
-      },
-      geometry = url.includes('batiment')
-        ? { type: 'Polygon', coordinates: [[[8, 41], [9, 41], [9, 42], [8, 42], [8, 41]]] } // prettier-ignore
-        : { type: 'Point', coordinates: [8.7358, 41.9208] };
-    return { features: [{ type: 'Feature', geometry, properties }] };
-  }
-  if (url.includes('carreaux_200m')) return { features: [{ properties: { ind_snv_div_ind: 21000, ind: 80, men_prop_div_men: 40 } }] };
-  if (url.includes('/geocodage/reverse'))
-    return { features: [{ properties: { citycode: '2A004', street: 'Cours Napoléon', housenumber: '2', distance: 5 } }] };
-  if (url.includes('carte-scolaire'))
-    return {
-      results: [
-        { type_et_libelle: 'CRS NAPOLEON', n_de_voie_debut: 1, n_de_voie_fin: 99, parite: 'PI', code_rne: 'COL1', secteur_unique: 'N' },
-      ],
-    };
-  if (url.includes('annuaire-education')) {
-    const school = (uai, nom, type) => ({
-        uai,
-        nom,
-        type,
-        statut: 'Public',
-        nom_etablissement: nom,
-        type_etablissement: type,
-        position: { lon: 8.736, lat: 41.921 },
-      }),
-      list = [school('ECO1', 'École du Port', 'Ecole'), school('COL1', 'Collège Fesch', 'Collège')];
-    return url.includes('/exports/') ? list : { results: list };
-  }
-  if (url.includes('fr-en-ips')) return { results: [{ uai: 'COL1', ips: '101.4', rentree_scolaire: '2024-2025' }] };
-  if (url.includes('valeur-ajoutee-colleges')) return { results: [{ uai: 'COL1', an: '2025', n: 90, taux: 88, va: 2 }] };
-  if (url.includes('resultat-des-lycees')) return { results: [] };
-  if (url.includes('isochrone'))
-    return { geometry: { type: 'Polygon', coordinates: [[[8.73, 41.91], [8.75, 41.91], [8.75, 41.93], [8.73, 41.93], [8.73, 41.91]]] } }; // prettier-ignore
-  if (url.includes('dpe03existant')) {
-    const dpe = (letter, at) => ({
-      etiquette_dpe: letter,
-      _geopoint: at,
-      adresse_ban: `1 rue ${letter}`,
-      type_batiment: 'appartement',
-      surface_habitable_logement: 50,
-      date_etablissement_dpe: '2025-01-10',
-    });
-    return {
-      total: 4,
-      results: [dpe('C', '41.92,8.735'), dpe('D', '41.9201,8.7351'), dpe('D', '41.9202,8.7352'), dpe('G', '41.9203,8.7353')],
-    };
-  }
-}
 const number = (text) => +text.replace(/\D/g, '');
 /** Attend les prix de la ville : panneau complet, plus de calcul en attente. */
 const town = (p) => p.until('prix de la ville', () => !document.querySelector('#view.stale') && !!document.querySelector('#view .hero'));
