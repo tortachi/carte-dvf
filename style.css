@@ -118,6 +118,12 @@ td button:hover { text-decoration-color: currentColor; }
 .est label { font-size: 13.5px; color: var(--ink-2); }
 .est label > * { color: var(--ink); font-size: 15px; margin-top: 2px; }
 .est .wide { grid-column: 1 / -1; }
+.est fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.est legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 600; }
+.verdict { margin: 14px 0; padding: 12px 14px; background: var(--wash); border-radius: 6px; }
+.verdict h3 { margin-top: 0; }
+.folds h4 { margin: 10px 0 0; font-size: 14.5px; }
+.folds details > ul { margin: 4px 0 8px; padding-left: 18px; }
 .range { position: relative; height: 12px; border-radius: 3px; margin: 14px 0 6px; background: linear-gradient(90deg, var(--r0), var(--r2)); }
 .range i { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
 .ends { display: flex; justify-content: space-between; font-weight: 600; }
@@ -274,6 +280,8 @@ legend { padding: 0 0 2px; font-weight: 650; }
   #report .brand b { font-size: 20px; font-weight: 750; font-stretch: 78%; }
   #report h1 { white-space: normal; font-size: 25px; line-height: 1.2; font-weight: 700; font-stretch: 88%; margin: 0 0 4px; }
   #report h2 { font-size: 16px; break-after: avoid; }
+  #report h4 { margin: 12px 0 0; break-after: avoid; }
+  #report ul { margin: 4px 0; padding-left: 18px; }
   #report table { font-size: 12.5px; }
   #report th { font-size: 12px; }
   #report :is(th, td) { padding: 5px 0 5px 12px; white-space: nowrap; }

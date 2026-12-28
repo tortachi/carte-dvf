@@ -50,7 +50,7 @@ export function nationalView() {
             openSheet(true);
           },
         },
-        'Estimer un bien',
+        'Estimer un bien ou vérifier un prix',
       ),
       h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat'),
     ),

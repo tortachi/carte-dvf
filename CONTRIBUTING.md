@@ -30,6 +30,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/panneau.js` | Tiroir, onglets, filtres actifs, légende |
 | `js/national.js`, `ventes.js`, `commune.js`, `parcelle.js` | Les vues du panneau : accueil, marché et ventes, commune, parcelle |
 | `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
+| `js/estimer.js`, `js/visite.js` | Calcul de l'estimation ; avis sur un prix demandé et questions à poser |
 | `js/rapport.js` | Rapport d'estimation à imprimer |
 | `js/context.js` | Couches publiques de la carte |
 | `js/fiche.js`, `js/permis.js` | Environs d'une parcelle, lus à la première fiche ouverte ; permis de construire |
@@ -97,4 +98,6 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 - **Revenir en arrière** : bouton « Revert » de la PR fautive, puis fusionner la PR créée.
 - **Après 60 jours sans activité**, GitHub suspend la mise à jour automatique : onglet Actions, « Publier le site », « Enable workflow ».
 - **MapLibre** : les fichiers de `vendor/` viennent de `dist/` du paquet npm `maplibre-gl`. Les remplacer ensemble, puis `npm run essai`.
+- **Prévoir un secours** : une deuxième personne de confiance peut relancer, corriger et publier si elle est ajoutée dans Settings, Collaborators. Rien d'autre n'est nécessaire : il n'y a ni mot de passe, ni serveur, ni abonnement.
+- **Place** : chaque publication affiche le poids du site et de ses plus gros dossiers. GitHub Pages s'arrête à 1 000 Mo ; une alerte s'affiche à 900.
 - **Actions GitHub** : Dependabot propose les mises à jour chaque mois.

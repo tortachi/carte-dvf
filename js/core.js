@@ -91,6 +91,45 @@ const WAYS = {
 };
 /** Les fichiers fiscaux abrègent le type de voie : « Imp Birouette ». */
 const fullStreet = (s) => s.replace(/^\S+(?= \S)/, (w) => WAYS[w] || w);
+/** Une vente. Le détail des locaux n'est lu qu'à la demande : seule la fiche d'une parcelle s'en sert. */
+class Sale {
+  #items;
+  constructor(id, date, nature, price, kind, area, land, rooms, note, at, parcels, items) {
+    this.id = id;
+    this.date = date;
+    this.nature = nature;
+    this.price = price;
+    this.kind = kind;
+    this.area = area;
+    this.land = land;
+    this.rooms = rooms;
+    this.ppm2 = BOUNDS[kind] && area > 0 ? price / area : null;
+    this.note = note;
+    this.addr = at.addr;
+    this.com = at.com;
+    this.city = at.city;
+    this.zip = at.zip;
+    this.lon = at.lon;
+    this.lat = at.lat;
+    this.parcel = at.parcel;
+    this.parcels = parcels;
+    this.#items = items;
+  }
+  get items() {
+    const it = this.#items;
+    if (typeof it === 'number')
+      return [
+        { type: this.kind, area: this.area, rooms: this.rooms },
+        ...Array.from({ length: it }, () => ({ type: 'dependance', area: 0, rooms: 0 })),
+      ];
+    return it
+      ? it.split(' ').map((x) => {
+          const [a, b, c] = x.split(':').map(Number);
+          return { type: KIND_IDS[a], area: b, rooms: c };
+        })
+      : [];
+  }
+}
 export function unpackSales(d) {
   if (d.v !== 2) throw new Error('Version de données inconnue');
   const { table, spots: p } = d,
@@ -113,38 +152,25 @@ export function unpackSales(d) {
     };
   });
   const ids = undelta(d.id),
-    dates = undelta(d.date);
+    dates = undelta(d.date),
+    alone = places.map((at) => [at.parcel]);
   return ids.map((n, i) => {
-    const kind = KIND_IDS[d.kind[i]],
-      area = d.area[i],
-      rooms = d.rooms[i],
-      price = d.price[i],
-      it = d.items[i],
-      at = places[d.spot[i]];
-    const items =
-      typeof it === 'number'
-        ? [{ type: kind, area, rooms }, ...Array.from({ length: it }, () => ({ type: 'dependance', area: 0, rooms: 0 }))]
-        : it
-          ? it.split(' ').map((x) => {
-              const [a, b, c] = x.split(':').map(Number);
-              return { type: KIND_IDS[a], area: b, rooms: c };
-            })
-          : [];
-    return {
-      id: `${Math.floor(n / 1e8)}-${n % 1e8}`,
-      date: day(dates[i]),
-      nature: table[d.nature[i]],
-      price,
-      kind,
-      area,
-      land: d.land[i],
-      rooms,
-      ppm2: BOUNDS[kind] && area > 0 ? price / area : null,
-      note: d.note[i] < 0 ? null : table[d.note[i]],
-      ...at,
-      parcels: d.more[i] ? [at.parcel, ...d.more[i].split(' ')] : [at.parcel],
-      items,
-    };
+    const spot = d.spot[i],
+      at = places[spot];
+    return new Sale(
+      `${Math.floor(n / 1e8)}-${n % 1e8}`,
+      day(dates[i]),
+      table[d.nature[i]],
+      d.price[i],
+      KIND_IDS[d.kind[i]],
+      d.area[i],
+      d.land[i],
+      d.rooms[i],
+      d.note[i] < 0 ? null : table[d.note[i]],
+      at,
+      d.more[i] ? [at.parcel, ...d.more[i].split(' ')] : alone[spot],
+      d.items[i],
+    );
   });
 }
 

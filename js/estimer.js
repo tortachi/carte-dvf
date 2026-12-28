@@ -14,6 +14,9 @@ const LEVELS = [
   [Infinity, 'faible', 18],
 ];
 
+/** Effet de la classe énergie sur le prix d'une maison, vérifié sur des communes qui n'ont pas servi à le calculer. Rien de tel, mesuré, pour les appartements. */
+export const ENERGY = { A: 0.07, B: 0.05, C: 0.04, D: 0, E: -0.04, F: -0.08, G: -0.08 };
+
 /** Valeur sous laquelle se trouve la part q du poids total. */
 export function weightedQuantile(list, q) {
   const v = [...list].sort((a, b) => a.v - b.v);
@@ -77,7 +80,7 @@ function effects(pool, usual) {
   }
   return beta.slice(1);
 }
-/** Estime un bien { kind, area, rooms, land, lon, lat }. */
+/** Estime un bien { kind, area, rooms, land, lon, lat, energy }. */
 export function estimate(sales, t) {
   let pool = comparable(sales, t);
   if (pool.length < 5) return { ok: false, count: pool.length, radius: REACH };
@@ -92,6 +95,8 @@ export function estimate(sales, t) {
   const top = pool.sort((a, b) => b.w - a.w).slice(0, 60);
   // Chaque vente est ramenée à la surface, au terrain et à la date du bien estimé.
   const list = top.map((p) => ({ v: p.y - p.x.reduce((s, v, i) => s + v * slope[i], 0), w: p.w }));
+  const energy = (t.kind === 'maison' && ENERGY[t.energy]) || 0;
+  for (const x of list) x.v += energy;
   const middle = weightedQuantile(list, 0.5);
   let mid = middle;
   for (let i = 0; i < 5; i++) {
@@ -122,5 +127,9 @@ export function estimate(sales, t) {
     confidence,
     error,
     comps: top.map((p) => ({ sale: p.s, d: p.d })),
+    prices: list.map(({ v, w }) => ({ price: Math.exp(v) * t.area, w })),
   };
 }
+/** Part des ventes semblables, ramenées à ce bien, qui se sont faites sous un prix. */
+export const below = ({ prices }, price) =>
+  prices.reduce((s, x) => s + (x.price < price ? x.w : 0), 0) / prices.reduce((s, x) => s + x.w, 0);

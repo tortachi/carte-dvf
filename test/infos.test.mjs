@@ -19,6 +19,7 @@ test('mentions : tout service interrogé par le navigateur est annoncé', () => 
     html = mentions();
   const links = [
     'www.google.com',
+    'www.service-public.gouv.fr',
     'www.geoportail.gouv.fr',
     'www.georisques.gouv.fr',
     'geoservices.ign.fr',
