@@ -10,7 +10,10 @@ test('rapport : arrondis et rayon', () => {
 });
 test('site installable : icônes présentes, aux tailles annoncées', () => {
   const m = JSON.parse(readFileSync(new URL('manifest.webmanifest', root), 'utf8'));
-  for (const i of m.icons) { const png = readFileSync(new URL(i.src, root)); assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes); }
+  for (const i of m.icons) {
+    const png = readFileSync(new URL(i.src, root));
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes);
+  }
   assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
   assert.ok(existsSync(new URL('icons/apple-180.png', root)));
 });

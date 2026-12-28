@@ -4,9 +4,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { REPORT, shell, SITE } from './build-pages.mjs';
 
-export const mentions = () => shell({
-  title: 'Mentions légales et vie privée | Au m²', description: 'Éditeur, hébergeur, données transmises et données gardées sur votre appareil.', path: 'mentions/index.html', depth: 1, crumbs: [['Mentions légales', null]],
-  body: `<h1>Mentions légales et vie privée</h1>
+export const mentions = () =>
+  shell({
+    title: 'Mentions légales et vie privée | Au m²',
+    description: 'Éditeur, hébergeur, données transmises et données gardées sur votre appareil.',
+    path: 'mentions/index.html',
+    depth: 1,
+    crumbs: [['Mentions légales', null]],
+    body: `<h1>Mentions légales et vie privée</h1>
 <h2>Éditeur</h2>
 <p>Ce site est édité par un particulier, à titre non professionnel. Comme le permet l’article 1-1 de la loi du 21 juin 2004 pour la confiance dans l’économie numérique, il garde l’anonymat et indique son hébergeur.</p>
 <p>Site indépendant, sans lien avec l’administration.</p>
@@ -26,22 +31,29 @@ export const mentions = () => shell({
 <p><a href="${REPORT}">Signalez une erreur ou posez une question</a> sur GitHub, avec un compte gratuit. Votre message y est public.</p>
 <h2>Réutiliser le site</h2>
 <p>Le code est libre, sous <a href="https://github.com/tortachi/carte-dvf/blob/main/LICENSE">licence MIT</a>. Les données gardent <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">les licences de leurs producteurs</a>.</p>`,
-});
+  });
 
 /** GitHub sert cette page à n'importe quelle adresse : ses liens doivent être complets. */
-export const missing = () => shell({
-  title: 'Page introuvable | Au m²', description: 'Cette adresse ne mène à aucune page.', path: '404.html', base: SITE, index: false, crumbs: [['Page introuvable', null]],
-  body: `<h1>Page introuvable</h1>
+export const missing = () =>
+  shell({
+    title: 'Page introuvable | Au m²',
+    description: 'Cette adresse ne mène à aucune page.',
+    path: '404.html',
+    base: SITE,
+    index: false,
+    crumbs: [['Page introuvable', null]],
+    body: `<h1>Page introuvable</h1>
 <p>Cette adresse ne mène à aucune page. Une commune qui a trop peu de ventes n’a pas de page, mais ses ventes restent visibles sur la carte.</p>
 <p class="actions"><a class="btn main" href="${SITE}">Ouvrir la carte</a><a class="btn" href="${SITE}prix/">Chercher une commune</a></p>`,
-});
+  });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
   await mkdir(`${root}mentions`, { recursive: true });
   await writeFile(`${root}mentions/index.html`, mentions());
   await writeFile(`${root}404.html`, missing());
-  const map = await readFile(`${root}sitemap.xml`, 'utf8'), url = `<url><loc>${SITE}mentions/</loc></url>`;
+  const map = await readFile(`${root}sitemap.xml`, 'utf8'),
+    url = `<url><loc>${SITE}mentions/</loc></url>`;
   if (!map.includes(url)) await writeFile(`${root}sitemap.xml`, map.replace('</urlset>', `${url}\n</urlset>`));
   console.log('Mentions légales et page 404');
 }

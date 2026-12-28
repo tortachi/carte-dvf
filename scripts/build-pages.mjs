@@ -29,26 +29,75 @@ const round = (x) => Math.round(x / 1000) * 1000;
 
 /** Statistiques publiables d'une commune ; null si elle a trop peu de ventes. */
 export function summarize(code, sales) {
-  const own = sales.filter((s) => s.com === code), ok = own.filter((s) => usable(s) && (s.kind === 'maison' || s.kind === 'appartement'));
+  const own = sales.filter((s) => s.com === code),
+    ok = own.filter((s) => usable(s) && (s.kind === 'maison' || s.kind === 'appartement'));
   if (ok.length < PAGE_MIN) return null;
-  const last = own.reduce((m, s) => (s.date > m ? s.date : m), ''), from = `${+last.slice(0, 4) - 1}${last.slice(4)}`;
-  const recent = ok.filter((s) => s.date > from), place = ok.filter((s) => s.lon !== null), zips = [...new Set(ok.map((s) => s.zip).filter(Boolean))];
-  const kinds = [['Maisons', 'maison'], ['Appartements', 'appartement'], ['Terrains', 'terrain']].map(([label, k]) => {
-    const l = own.filter((s) => usable(s) && s.kind === k);
-    return { label, n: l.length, now: med(l.filter((s) => s.date > from), (s) => s.ppm2), all: med(l, (s) => s.ppm2), price: med(l, (s) => s.price), area: med(l, (s) => s.area) };
-  }).filter((r) => r.n >= MIN);
-  const years = [...new Set(ok.map((s) => s.date.slice(0, 4)))].sort().map((y) => { const l = ok.filter((s) => s.date.startsWith(y)); return { y, n: l.length, med: med(l, (s) => s.ppm2) }; });
-  const rooms = [1, 2, 3, 4, 5].map((r) => { const l = ok.filter((s) => (r === 5 ? s.rooms >= 5 : s.rooms === r)); return { r, n: l.length, price: med(l, (s) => s.price), med: med(l, (s) => s.ppm2) }; }).filter((x) => x.n >= MIN);
+  const last = own.reduce((m, s) => (s.date > m ? s.date : m), ''),
+    from = `${+last.slice(0, 4) - 1}${last.slice(4)}`;
+  const recent = ok.filter((s) => s.date > from),
+    place = ok.filter((s) => s.lon !== null),
+    zips = [...new Set(ok.map((s) => s.zip).filter(Boolean))];
+  const kinds = [
+    ['Maisons', 'maison'],
+    ['Appartements', 'appartement'],
+    ['Terrains', 'terrain'],
+  ]
+    .map(([label, k]) => {
+      const l = own.filter((s) => usable(s) && s.kind === k);
+      return {
+        label,
+        n: l.length,
+        now: med(
+          l.filter((s) => s.date > from),
+          (s) => s.ppm2,
+        ),
+        all: med(l, (s) => s.ppm2),
+        price: med(l, (s) => s.price),
+        area: med(l, (s) => s.area),
+      };
+    })
+    .filter((r) => r.n >= MIN);
+  const years = [...new Set(ok.map((s) => s.date.slice(0, 4)))].sort().map((y) => {
+    const l = ok.filter((s) => s.date.startsWith(y));
+    return { y, n: l.length, med: med(l, (s) => s.ppm2) };
+  });
+  const rooms = [1, 2, 3, 4, 5]
+    .map((r) => {
+      const l = ok.filter((s) => (r === 5 ? s.rooms >= 5 : s.rooms === r));
+      return { r, n: l.length, price: med(l, (s) => s.price), med: med(l, (s) => s.ppm2) };
+    })
+    .filter((x) => x.n >= MIN);
   return {
-    code, name: ok[0].city, zip: zips.length === 1 ? zips[0] : null, n: ok.length, all: median(ok.map((s) => s.ppm2)), recent: med(recent, (s) => s.ppm2), nRecent: recent.length, last, kinds, years, rooms,
-    lon: place.length ? median(place.map((s) => s.lon)) : null, lat: place.length ? median(place.map((s) => s.lat)) : null,
+    code,
+    name: ok[0].city,
+    zip: zips.length === 1 ? zips[0] : null,
+    n: ok.length,
+    all: median(ok.map((s) => s.ppm2)),
+    recent: med(recent, (s) => s.ppm2),
+    nRecent: recent.length,
+    last,
+    kinds,
+    years,
+    rooms,
+    lon: place.length ? median(place.map((s) => s.lon)) : null,
+    lat: place.length ? median(place.map((s) => s.lat)) : null,
   };
 }
 
 export function shell({ title, description, path, crumbs, body, depth = 0, script, base, index = true }) {
-  const up = base ?? '../'.repeat(depth), url = SITE + path.replace(/index\.html$/, '');
+  const up = base ?? '../'.repeat(depth),
+    url = SITE + path.replace(/index\.html$/, '');
   const trail = [['Carte', ''], ...crumbs];
-  const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: trail.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + (p ?? path).replace(/index\.html$/, '') })) };
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map(([name, p], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: SITE + (p ?? path).replace(/index\.html$/, ''),
+    })),
+  };
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
@@ -62,20 +111,31 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
 <link rel="stylesheet" href="${up}pages.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${script ? `\n<script type="module" src="${up}js/${script}"></script>` : ''}
 </head><body>
-<header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail.slice(1).map(([name, p]) => (p === null ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${up}${p.replace(/index\.html$/, '')}">${esc(name)}</a>`)).join('')}</nav></header>
+<header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail
+    .slice(1)
+    .map(([name, p]) =>
+      p === null ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${up}${p.replace(/index\.html$/, '')}">${esc(name)}</a>`,
+    )
+    .join('')}</nav></header>
 <main>${body}</main>
 <footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
 </body></html>
 `;
 }
-const table = (head, rows, cls = '') => `<div class="scroll"><table${cls && ` class="${cls}"`}><thead><tr>${head.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const table = (head, rows, cls = '') =>
+  `<div class="scroll"><table${cls && ` class="${cls}"`}><thead><tr>${head.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 function communePage(c, { depName, depMed, near, indic, span }) {
-  const name = nice(c.name), main = c.recent ?? c.all, path = pagePath(c.code, c.name, depName);
+  const name = nice(c.name),
+    main = c.recent ?? c.all,
+    path = pagePath(c.code, c.name, depName);
   const top = Math.max(...c.years.map((y) => y.med || 0));
   const map = c.lon === null ? '../../' : `../../#c=${c.lat.toFixed(4)},${c.lon.toFixed(4)},13.5`;
   const { rows, abc } = indic ? indic.profile(c.code) : { rows: [] };
-  const lead = c.recent !== null ? `Prix médian des logements vendus sur un an, jusqu’en ${since(c.last)}, d’après ${plural(c.nRecent, 'vente')}.` : `Prix médian des logements vendus ${span}, d’après ${plural(c.n, 'vente')}.`;
+  const lead =
+    c.recent !== null
+      ? `Prix médian des logements vendus sur un an, jusqu’en ${since(c.last)}, d’après ${plural(c.nRecent, 'vente')}.`
+      : `Prix médian des logements vendus ${span}, d’après ${plural(c.n, 'vente')}.`;
   const facts = [
     c.evo?.net && `${pct(c.evo.change)} en deux ans.`,
     depMed && c.name !== depName && `Sur toute la période, ${span}\u00a0: ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`,
@@ -84,90 +144,255 @@ function communePage(c, { depName, depMed, near, indic, span }) {
 <p class="hero">${n0(main)}<small> €/m²</small></p>
 <p>${lead}${facts.length ? ` ${facts.join(' ')}` : ''}</p>
 <p class="actions"><a class="btn main" href="${map}">Voir les ventes sur la carte</a>${c.lon === null ? '' : `<a class="btn" href="${map}&amp;o=estimer">Estimer un bien</a>`}<a class="btn" href="../../acheter/#autour=${c.code}">Préparer un achat</a></p>
-${c.kinds.length ? `<h2>Prix selon le type de bien</h2>${table(['Type', 'Sur un an', span.slice(3).replace(' à ', ' à\u00a0'), 'Prix médian', 'Surface', 'Ventes'], c.kinds.map((k) => [k.label, cell(k.now, eurm2), cell(k.all, eurm2), cell(k.price && round(k.price), eur), cell(k.area, m2), n0(k.n)]), 'kinds')}${c.kinds.some((k) => k.label === 'Terrains') ? '<p class="note">Terrains de toute nature, à bâtir comme agricoles.</p>' : ''}` : ''}
-<h2>Évolution des prix</h2>${table(['Année', 'Prix médian au m²', 'Ventes'], c.years.map((y) => [y.y, y.med === null ? cell(null) : `<i class="bar" style="width:${Math.round((y.med / top) * 100)}px"></i>${eurm2(y.med)}`, y.n < MIN ? `moins de ${MIN}` : n0(y.n)]), 'years')}
-${c.rooms.length > 1 ? `<h2>Prix selon le nombre de pièces</h2>${table(['Pièces', 'Prix médian', 'Au m²', 'Ventes'], c.rooms.map((r) => [r.r === 5 ? '5 et plus' : r.r, eur(round(r.price)), eurm2(r.med), n0(r.n)]))}<p class="note">Logements vendus ${span}.</p>` : ''}
-${rows.length ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${grouped(rows).map(([g, list]) => `<h3>${esc(g)}</h3>${table(['Indicateur', 'Ici', 'France'], list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]))}`).join('')}<p class="note">La colonne France donne la commune où vit le Français médian.</p>` : ''}
+${
+  c.kinds.length
+    ? `<h2>Prix selon le type de bien</h2>${table(
+        ['Type', 'Sur un an', span.slice(3).replace(' à ', ' à\u00a0'), 'Prix médian', 'Surface', 'Ventes'],
+        c.kinds.map((k) => [
+          k.label,
+          cell(k.now, eurm2),
+          cell(k.all, eurm2),
+          cell(k.price && round(k.price), eur),
+          cell(k.area, m2),
+          n0(k.n),
+        ]),
+        'kinds',
+      )}${c.kinds.some((k) => k.label === 'Terrains') ? '<p class="note">Terrains de toute nature, à bâtir comme agricoles.</p>' : ''}`
+    : ''
+}
+<h2>Évolution des prix</h2>${table(
+    ['Année', 'Prix médian au m²', 'Ventes'],
+    c.years.map((y) => [
+      y.y,
+      y.med === null ? cell(null) : `<i class="bar" style="width:${Math.round((y.med / top) * 100)}px"></i>${eurm2(y.med)}`,
+      y.n < MIN ? `moins de ${MIN}` : n0(y.n),
+    ]),
+    'years',
+  )}
+${
+  c.rooms.length > 1
+    ? `<h2>Prix selon le nombre de pièces</h2>${table(
+        ['Pièces', 'Prix médian', 'Au m²', 'Ventes'],
+        c.rooms.map((r) => [r.r === 5 ? '5 et plus' : r.r, eur(round(r.price)), eurm2(r.med), n0(r.n)]),
+      )}<p class="note">Logements vendus ${span}.</p>`
+    : ''
+}
+${
+  rows.length
+    ? `<h2>Vivre ${esc(at(name))}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}${grouped(rows)
+        .map(
+          ([g, list]) =>
+            `<h3>${esc(g)}</h3>${table(
+              ['Indicateur', 'Ici', 'France'],
+              list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]),
+            )}`,
+        )
+        .join('')}<p class="note">La colonne France donne la commune où vit le Français médian.</p>`
+    : ''
+}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
-  return [path, shell({ title: `Prix au m² ${at(name)} (${c.zip || depName}) : maisons et appartements`, description: `${eurm2(main)} : prix médian des logements vendus ${at(name)}. Prix des maisons et des appartements, évolution, loyers, taxe foncière et communes voisines, d’après les ventes réelles.`, path, depth: 2, crumbs: [['Départements', 'prix/index.html'], [depName, `prix/${slug(depName)}/index.html`], [name, null]], body })];
+  return [
+    path,
+    shell({
+      title: `Prix au m² ${at(name)} (${c.zip || depName}) : maisons et appartements`,
+      description: `${eurm2(main)} : prix médian des logements vendus ${at(name)}. Prix des maisons et des appartements, évolution, loyers, taxe foncière et communes voisines, d’après les ventes réelles.`,
+      path,
+      depth: 2,
+      crumbs: [
+        ['Départements', 'prix/index.html'],
+        [depName, `prix/${slug(depName)}/index.html`],
+        [name, null],
+      ],
+      body,
+    }),
+  ];
 }
 
-const buyPage = () => shell({
-  title: 'Préparer un achat immobilier : prêt, budget, communes | Au m²', description: 'Calculez votre mensualité, trouvez les communes à votre portée et comparez-les, d’après les ventes réelles.', path: 'acheter/index.html', depth: 1, crumbs: [['Préparer un achat', null]], script: 'achat.js',
-  body: `<h1>Préparer un achat</h1><p>Votre prêt, les communes à votre portée et leur comparaison, d’après les ventes réelles.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+const buyPage = () =>
+  shell({
+    title: 'Préparer un achat immobilier : prêt, budget, communes | Au m²',
+    description: 'Calculez votre mensualité, trouvez les communes à votre portée et comparez-les, d’après les ventes réelles.',
+    path: 'acheter/index.html',
+    depth: 1,
+    crumbs: [['Préparer un achat', null]],
+    script: 'achat.js',
+    body: `<h1>Préparer un achat</h1><p>Votre prêt, les communes à votre portée et leur comparaison, d’après les ventes réelles.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <h2>Votre prêt</h2><div id="pret-form" class="form"></div><details id="revenus"></details><div id="pret" role="status"></div><p class="note">Le taux et l’assurance sont des exemples : remplacez-les par ceux de votre banque. Les frais d’acquisition varient selon le département et le prix. Ce calcul est une indication, pas une offre de prêt.</p>
 <h2>Où acheter à ce prix</h2><div id="ou-form" class="form"></div><div id="ou"></div>
 <h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
-});
+  });
 
-const root = fileURLToPath(new URL('../', import.meta.url)), brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
+const root = fileURLToPath(new URL('../', import.meta.url)),
+  brief = (e) => [+(e.change * 100).toFixed(1), e.net ? 1 : 0, e.now + e.before];
 let known = null;
 /** Lit les ventes d'un département : son évolution, et les chiffres de chaque commune qui aura sa page. */
 async function survey([d, depName]) {
   known ??= readFile(`${root}data/stats-com.json`, 'utf8').then(JSON.parse);
-  const coms = await known, homes = [], pages = [];
+  const coms = await known,
+    homes = [],
+    pages = [];
   for (const f of await readdir(`${root}data/ventes/${d}`)) {
     const code = f.slice(0, 5);
     if (!coms[code] || f !== `${code}.json.gz`) continue; // sans les quartiers, qui répètent les mêmes ventes
     const sales = unpackSales(JSON.parse(gunzipSync(await readFile(`${root}data/ventes/${d}/${f}`))));
-    const own = sales.filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement')).map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
+    const own = sales
+      .filter((s) => s.com === code && usable(s) && (s.kind === 'maison' || s.kind === 'appartement'))
+      .map(({ date, kind, ppm2 }) => ({ date, kind, ppm2 }));
     for (const s of own) homes.push(s);
     const c = summarize(code, sales);
     if (c) pages.push([Object.assign(c, { depName, dep: d }), own]);
   }
   // Même période pour tout le département, même si une commune n'a pas eu de vente ces derniers mois.
-  const end = lastMonth(homes), all = evolution(homes, end);
+  const end = lastMonth(homes),
+    all = evolution(homes, end);
   return [all && brief(all), pages.map(([c, own]) => Object.assign(c, { evo: evolution(own, end) }))];
 }
 
 async function main() {
   const json = async (f) => JSON.parse(await readFile(`${root}data/${f}`, 'utf8'));
   const [stats, coms, geo] = await Promise.all([json('stats.json'), json('stats-com.json'), json('departements.json')]);
-  const raw = await json('communes.json').catch(() => null), indic = raw && new Indicators(raw, { ...stats, com: coms });
+  const raw = await json('communes.json').catch(() => null),
+    indic = raw && new Indicators(raw, { ...stats, com: coms });
   const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
   const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
-  const deps = (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep)), list = [];
+  const deps = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(stats.dep),
+    list = [];
   const evo = { dep: {}, com: {} };
-  (await team(new URL(import.meta.url), deps.map((d) => [d, names[d]]))).forEach(([all, pages], i) => {
+  (
+    await team(
+      new URL(import.meta.url),
+      deps.map((d) => [d, names[d]]),
+    )
+  ).forEach(([all, pages], i) => {
     if (all) evo.dep[deps[i]] = all;
-    for (const c of pages) { if (c.evo) evo.com[c.code] = brief(c.evo); list.push(c); }
+    for (const c of pages) {
+      if (c.evo) evo.com[c.code] = brief(c.evo);
+      list.push(c);
+    }
   });
   await writeFile(`${root}data/evolution.json`, JSON.stringify(evo));
   if (indic) {
     indic.stats.evo = evo;
-    await rm(`${root}data/indicateurs`, { recursive: true, force: true }); await mkdir(`${root}data/indicateurs`);
+    await rm(`${root}data/indicateurs`, { recursive: true, force: true });
+    await mkdir(`${root}data/indicateurs`);
     const paged = new Set(list.map((c) => c.code));
-    await Promise.all(Object.entries(slices(indic, (c) => paged.has(c), await json('aoc.json').catch(() => null))).map(([k, v]) => writeFile(`${root}data/indicateurs/${k}.json`, JSON.stringify(v))));
+    await Promise.all(
+      Object.entries(slices(indic, (c) => paged.has(c), await json('aoc.json').catch(() => null))).map(([k, v]) =>
+        writeFile(`${root}data/indicateurs/${k}.json`, JSON.stringify(v)),
+      ),
+    );
   }
   const tiles = new Map();
-  for (const c of list) if (c.lon !== null) { const k = tileOf(c.lon, c.lat); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(c); }
+  for (const c of list)
+    if (c.lon !== null) {
+      const k = tileOf(c.lon, c.lat);
+      if (!tiles.has(k)) tiles.set(k, []);
+      tiles.get(k).push(c);
+    }
   const near = (c) => {
     if (c.lon === null) return [];
-    const [x, y] = tileOf(c.lon, c.lat).split('_').map(Number), out = [];
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of tiles.get(`${x + i}_${y + j}`) || []) if (o !== c) out.push([distance(c.lon, c.lat, o.lon, o.lat), o]);
-    return out.sort((a, b) => a[0] - b[0]).slice(0, 10).map(([, o]) => o);
+    const [x, y] = tileOf(c.lon, c.lat).split('_').map(Number),
+      out = [];
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const o of tiles.get(`${x + i}_${y + j}`) || []) if (o !== c) out.push([distance(c.lon, c.lat, o.lon, o.lat), o]);
+    return out
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 10)
+      .map(([, o]) => o);
   };
   await rm(`${root}prix`, { recursive: true, force: true });
-  const urls = [''], put = async (path, html) => { await writeFile(root + path, html); urls.push(path.replace(/index\.html$/, '')); };
+  const urls = [''],
+    put = async (path, html) => {
+      await writeFile(root + path, html);
+      urls.push(path.replace(/index\.html$/, ''));
+    };
   await mkdir(`${root}prix`, { recursive: true });
   const priced = deps.filter((d) => list.some((c) => c.dep === d)).sort((a, b) => names[a].localeCompare(names[b], 'fr'));
-  await put('prix/index.html', shell({ title: 'Prix au m² par département et par commune | Au m²', description: `Prix de vente médian au m² dans chaque département et ${n0(list.length)} communes, d’après les ventes réelles publiées par l’administration.`, path: 'prix/index.html', depth: 1, crumbs: [['Départements', null]],
-    script: 'listes.js', body: `<h1>Prix au m² par commune</h1><p>Cherchez votre commune, ou choisissez son département. Prix médians des logements vendus ${span}.</p><div class="tools" data-communes="communes.json"></div>${table(['Département', 'Prix médian', 'Ventes'], priced.map((d) => [`<a href="${slug(names[d])}/">${esc(names[d])}</a> <small>${d}</small>`, eurm2(stats.dep[d][0]), n0(stats.dep[d][3])]), 'list')}<p class="note">Le Bas-Rhin, le Haut-Rhin, la Moselle et Mayotte sont absents de la source.</p>` }));
-  await writeFile(`${root}prix/communes.json`, JSON.stringify({ deps: priced.map((d) => names[d]), communes: list.map((c) => [c.name, c.code, priced.indexOf(c.dep)]) }));
+  await put(
+    'prix/index.html',
+    shell({
+      title: 'Prix au m² par département et par commune | Au m²',
+      description: `Prix de vente médian au m² dans chaque département et ${n0(list.length)} communes, d’après les ventes réelles publiées par l’administration.`,
+      path: 'prix/index.html',
+      depth: 1,
+      crumbs: [['Départements', null]],
+      script: 'listes.js',
+      body: `<h1>Prix au m² par commune</h1><p>Cherchez votre commune, ou choisissez son département. Prix médians des logements vendus ${span}.</p><div class="tools" data-communes="communes.json"></div>${table(
+        ['Département', 'Prix médian', 'Ventes'],
+        priced.map((d) => [
+          `<a href="${slug(names[d])}/">${esc(names[d])}</a> <small>${d}</small>`,
+          eurm2(stats.dep[d][0]),
+          n0(stats.dep[d][3]),
+        ]),
+        'list',
+      )}<p class="note">Le Bas-Rhin, le Haut-Rhin, la Moselle et Mayotte sont absents de la source.</p>`,
+    }),
+  );
+  await writeFile(
+    `${root}prix/communes.json`,
+    JSON.stringify({ deps: priced.map((d) => names[d]), communes: list.map((c) => [c.name, c.code, priced.indexOf(c.dep)]) }),
+  );
   // Page « Préparer un achat » : pour chaque type, [prix au m², sur un an ou non, ventes], jamais sous MIN ventes.
-  const cost = (r) => (r ? [Math.round(r.now ?? r.all), r.now === null ? 0 : 1, r.n] : null), kind = (c, label) => cost(c.kinds.find((k) => k.label === label));
+  const cost = (r) => (r ? [Math.round(r.now ?? r.all), r.now === null ? 0 : 1, r.n] : null),
+    kind = (c, label) => cost(c.kinds.find((k) => k.label === label));
   await mkdir(`${root}acheter`, { recursive: true });
-  await writeFile(`${root}acheter/communes.json`, JSON.stringify({ span, deps: priced.map((d) => names[d]), communes: list.map((c) => [c.name, c.code, priced.indexOf(c.dep), c.lon === null ? null : +c.lon.toFixed(3), c.lat === null ? null : +c.lat.toFixed(3), cost({ now: c.recent, all: c.all, n: c.n }), kind(c, 'Maisons'), kind(c, 'Appartements')]) }));
+  await writeFile(
+    `${root}acheter/communes.json`,
+    JSON.stringify({
+      span,
+      deps: priced.map((d) => names[d]),
+      communes: list.map((c) => [
+        c.name,
+        c.code,
+        priced.indexOf(c.dep),
+        c.lon === null ? null : +c.lon.toFixed(3),
+        c.lat === null ? null : +c.lat.toFixed(3),
+        cost({ now: c.recent, all: c.all, n: c.n }),
+        kind(c, 'Maisons'),
+        kind(c, 'Appartements'),
+      ]),
+    }),
+  );
   await put('acheter/index.html', buyPage());
   let bytes = 0;
   for (const d of priced) {
-    const dir = `prix/${slug(names[d])}/`, own = list.filter((c) => c.dep === d).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+    const dir = `prix/${slug(names[d])}/`,
+      own = list.filter((c) => c.dep === d).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
     await mkdir(root + dir, { recursive: true });
-    await put(`${dir}index.html`, shell({ title: `Prix au m² par commune : ${names[d]} (${d})`, description: `${names[d]} : ${eurm2(stats.dep[d][0])} de prix médian. Prix de vente au m² dans ${plural(own.length, 'commune')}, d’après les ventes réelles.`, path: `${dir}index.html`, depth: 2, crumbs: [['Départements', 'prix/index.html'], [names[d], null]],
-      script: 'listes.js', body: `<h1>Prix au m² par commune <span>${esc(names[d])}</span></h1><p>Prix médian du département : ${eurm2(stats.dep[d][0])}, d’après ${plural(stats.dep[d][3], 'vente')} de logements ${span}.</p><div class="tools"></div>${table(['Commune', 'Prix médian', 'Ventes'], own.map((c) => [`<a href="${pagePath(c.code, c.name, names[d]).split('/').pop()}">${esc(nice(c.name))}</a>`, eurm2(c.all), n0(c.n)]), 'list')}<p class="note">Seules figurent les communes d’au moins ${PAGE_MIN} ventes. Les autres sont sur la <a href="../../">carte</a>.</p>` }));
-    for (const c of own) { const [path, html] = communePage(c, { depName: names[d], depMed: stats.dep[d][0], near: near(c), indic, span }); bytes += Buffer.byteLength(html); await put(path, html); }
+    await put(
+      `${dir}index.html`,
+      shell({
+        title: `Prix au m² par commune : ${names[d]} (${d})`,
+        description: `${names[d]} : ${eurm2(stats.dep[d][0])} de prix médian. Prix de vente au m² dans ${plural(own.length, 'commune')}, d’après les ventes réelles.`,
+        path: `${dir}index.html`,
+        depth: 2,
+        crumbs: [
+          ['Départements', 'prix/index.html'],
+          [names[d], null],
+        ],
+        script: 'listes.js',
+        body: `<h1>Prix au m² par commune <span>${esc(names[d])}</span></h1><p>Prix médian du département : ${eurm2(stats.dep[d][0])}, d’après ${plural(stats.dep[d][3], 'vente')} de logements ${span}.</p><div class="tools"></div>${table(
+          ['Commune', 'Prix médian', 'Ventes'],
+          own.map((c) => [
+            `<a href="${pagePath(c.code, c.name, names[d]).split('/').pop()}">${esc(nice(c.name))}</a>`,
+            eurm2(c.all),
+            n0(c.n),
+          ]),
+          'list',
+        )}<p class="note">Seules figurent les communes d’au moins ${PAGE_MIN} ventes. Les autres sont sur la <a href="../../">carte</a>.</p>`,
+      }),
+    );
+    for (const c of own) {
+      const [path, html] = communePage(c, { depName: names[d], depMed: stats.dep[d][0], near: near(c), indic, span });
+      bytes += Buffer.byteLength(html);
+      await put(path, html);
+    }
   }
-  await writeFile(`${root}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+  await writeFile(
+    `${root}sitemap.xml`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`,
+  );
   if (urls.length > 50000) throw new Error('Plan du site : plus de 50 000 adresses, à découper');
   console.log(`${list.length} communes, ${priced.length} départements, ${(bytes / 1e6).toFixed(0)} Mo`);
 }

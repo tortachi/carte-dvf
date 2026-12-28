@@ -4,12 +4,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const FAMILIES = { ventes: 'build-data.mjs', communes: 'build-communes.mjs', immeubles: 'build-immeubles.mjs', autour: 'build-autour.mjs', equip: 'build-equipements.mjs' };
+export const FAMILIES = {
+  ventes: 'build-data.mjs',
+  communes: 'build-communes.mjs',
+  immeubles: 'build-immeubles.mjs',
+  autour: 'build-autour.mjs',
+  equip: 'build-equipements.mjs',
+};
 /** Le script et tous les fichiers du projet qu'il importe, de proche en proche. */
 export function sources(url, seen = new Set()) {
   if (seen.has(url.href)) return seen;
   seen.add(url.href);
-  for (const [, ref] of readFileSync(url, 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*'(\.\.?\/[^']+)'/g)) sources(new URL(ref, url), seen);
+  for (const [, ref] of readFileSync(url, 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*'(\.\.?\/[^']+)'/g))
+    sources(new URL(ref, url), seen);
   return seen;
 }
 export function fingerprint(script) {
@@ -17,4 +24,5 @@ export function fingerprint(script) {
   for (const f of [...sources(new URL(script, import.meta.url))].sort()) hash.update(readFileSync(new URL(f))).update('\0');
   return hash.digest('hex').slice(0, 16);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [k, f] of Object.entries(FAMILIES)) console.log(`${k}=${fingerprint(f)}`);
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  for (const [k, f] of Object.entries(FAMILIES)) console.log(`${k}=${fingerprint(f)}`);

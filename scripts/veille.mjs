@@ -17,27 +17,48 @@ export function services(src) {
 }
 const get = async (url) => {
   for (let i = 1; ; i++) {
-    try { const r = await fetch(url, { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return await r.text(); }
-    catch (e) { if (i === 3) throw e; await new Promise((ok) => setTimeout(ok, 5000 * i)); }
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.text();
+    } catch (e) {
+      if (i === 3) throw e;
+      await new Promise((ok) => setTimeout(ok, 5000 * i));
+    }
   }
 };
 async function main() {
-  const s = services((await Promise.all(['context', 'fiche'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'));
-  let bad = 0; const warn = (t) => { bad++; console.log(`::warning::${t}`); };
+  const s = services(
+    (await Promise.all(['context', 'fiche'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'),
+  );
+  let bad = 0;
+  const warn = (t) => {
+    bad++;
+    console.log(`::warning::${t}`);
+  };
   const names = async (kind, url, tag) => {
     const xml = await get(GEO + url).catch((e) => warn(`Liste ${kind} de l'IGN : ${e.message}`));
-    if (xml) for (const l of s[kind]) if (!xml.includes(`<${tag}>${l}</${tag}>`)) warn(`Couche ${l} introuvable dans le service ${kind} de l'IGN`);
+    if (xml)
+      for (const l of s[kind]) if (!xml.includes(`<${tag}>${l}</${tag}>`)) warn(`Couche ${l} introuvable dans le service ${kind} de l'IGN`);
   };
   const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/';
-  const probes = { ...Object.fromEntries(s.images.map((i) => [`Légende ${i.split('/').pop()}`, GEO + i])),
-    'Recherche d’adresse': `${GEO}geocodage/search?q=bordeaux&limit=1`, 'Diagnostics ADEME': 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
+  const probes = {
+    ...Object.fromEntries(s.images.map((i) => [`Légende ${i.split('/').pop()}`, GEO + i])),
+    'Recherche d’adresse': `${GEO}geocodage/search?q=bordeaux&limit=1`,
+    'Diagnostics ADEME':
+      'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
     'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
     'Permis de construire': 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6513f0189d7d312c80ec5b5b',
-    'Écoles': `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position` };
+    Écoles: `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position`,
+  };
   await Promise.all([
-    names('wmts', 'wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'ows:Identifier'), names('wms', 'wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities', 'Name'), names('wfs', 'wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', 'Name'),
+    names('wmts', 'wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'ows:Identifier'),
+    names('wms', 'wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities', 'Name'),
+    names('wfs', 'wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', 'Name'),
     ...Object.entries(probes).map(([name, url]) => get(url).catch((e) => warn(`${name} : ${e.message}`))),
   ]);
-  console.log(`${s.wmts.length + s.wms.length + s.wfs.length} couches et ${Object.keys(probes).length} services contrôlés, ${bad} en défaut`);
+  console.log(
+    `${s.wmts.length + s.wms.length + s.wfs.length} couches et ${Object.keys(probes).length} services contrôlés, ${bad} en défaut`,
+  );
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

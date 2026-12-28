@@ -1,5 +1,19 @@
 // Chargement des ventes et des données nationales.
-import { boxOf, breaks, communesIn, frameOf, LOCAL_ZOOM, matches, MAX_COMMUNES, merged, mergeSales, partsIn, salesUrl, tilesIn, usable } from './core.js';
+import {
+  boxOf,
+  breaks,
+  communesIn,
+  frameOf,
+  LOCAL_ZOOM,
+  matches,
+  MAX_COMMUNES,
+  merged,
+  mergeSales,
+  partsIn,
+  salesUrl,
+  tilesIn,
+  usable,
+} from './core.js';
 import { getJson, worker } from './depart.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
@@ -12,16 +26,27 @@ import { controls } from './commandes.js';
 const THIS_YEAR = new Date().getFullYear();
 export let YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - 5 + i);
 export const communes = new Map(); // code → { name, cut, parts, sales, status }
-export let stats = null, all = [], filtered = [], scale = null, indic = null, deps = null;
+export let stats = null,
+  all = [],
+  filtered = [],
+  scale = null,
+  indic = null,
+  deps = null;
 export const themed = () => (state.theme === 'tend' ? !!stats?.evo : state.theme !== 'prix' && indic?.has(state.theme));
 
 /* ---------- Données ---------- */
 worker.onmessage = ({ data }) => {
   const c = communes.get(data.key);
   if (!c?.parts.has(data.part)) return;
-  if (data.error) { settle(c, data.part, 'error'); console.warn(data.key, data.error); }
-  else if (data.sales) settle(c, data.part, 'ready', data.sales);
-  else { c.cut = null; c.parts.clear(); ask(data.key, c, ''); } // site republié depuis l'arrivée : le fichier entier fait foi
+  if (data.error) {
+    settle(c, data.part, 'error');
+    console.warn(data.key, data.error);
+  } else if (data.sales) settle(c, data.part, 'ready', data.sales);
+  else {
+    c.cut = null;
+    c.parts.clear();
+    ask(data.key, c, '');
+  } // site republié depuis l'arrivée : le fichier entier fait foi
   refreshData();
 };
 worker.onerror = () => status('Votre navigateur est trop ancien pour lire les ventes. Mettez-le à jour.');
@@ -43,18 +68,38 @@ function load({ code, name, cut }, box) {
   for (const part of partsIn(code, c.cut, box, state.parcel)) if ((c.parts.get(part)?.status ?? 'error') === 'error') ask(code, c, part);
 }
 /** Une vente de la parcelle ouverte peut se trouver dans un autre quartier : on le lit aussi. */
-export function loadParcel() { for (const code of active) load({ code }, [1, 1, 0, 0]); }
+export function loadParcel() {
+  for (const code of active) load({ code }, [1, 1, 0, 0]);
+}
 const tiles = new Map();
 /** Communes ayant des ventes dans un cadre, d'après l'index du site : inutile d'attendre la carte. */
 async function communesAt(box) {
-  const parts = await Promise.all(tilesIn(box).map((k) => {
-    if (!tiles.has(k)) tiles.set(k, fetch(`data/index/${k}.json`).then((r) => { if (r.status === 404) return {}; if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).catch((e) => { tiles.delete(k); throw e; }));
-    return tiles.get(k);
-  }));
+  const parts = await Promise.all(
+    tilesIn(box).map((k) => {
+      if (!tiles.has(k))
+        tiles.set(
+          k,
+          fetch(`data/index/${k}.json`)
+            .then((r) => {
+              if (r.status === 404) return {};
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.json();
+            })
+            .catch((e) => {
+              tiles.delete(k);
+              throw e;
+            }),
+        );
+      return tiles.get(k);
+    }),
+  );
   return communesIn(parts, box);
 }
 /** Cadre affiché par la carte [ouest, sud, est, nord]. */
-export const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+export const frame = () => {
+  const b = map.getBounds();
+  return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+};
 /** Cadre qu'aura la carte à une position donnée : on charge les ventes pendant le déplacement. */
 function frameAt([lon, lat], zoom) {
   const { clientWidth, clientHeight } = map.getContainer();
@@ -63,14 +108,26 @@ function frameAt([lon, lat], zoom) {
 export function prepare(center, zoom) {
   if (zoom < LOCAL_ZOOM) return;
   const box = frameAt(center, zoom);
-  communesAt(box).then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c, box))).catch(() => {});
+  communesAt(box)
+    .then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c, box)))
+    .catch(() => {});
 }
-let active = [], zoned = [], scan = 0, more = false;
+let active = [],
+  zoned = [],
+  scan = 0,
+  more = false;
 /** Charge ce que montre la carte. Un cadre plus large (reach) étend la lecture des mêmes communes. */
 export async function loadVisible(reach) {
   const run = ++scan;
-  if (!isLocal()) { active = []; scanned = true; $('progress').hidden = true; if (state.tab !== 'estimer') render(); return; }
-  const box = frame(), zone = state.zone && boxOf(state.zone);
+  if (!isLocal()) {
+    active = [];
+    scanned = true;
+    $('progress').hidden = true;
+    if (state.tab !== 'estimer') render();
+    return;
+  }
+  const box = frame(),
+    zone = state.zone && boxOf(state.zone);
   let found;
   try {
     // La zone dessinée garde ses ventes même quand la carte s'en éloigne.
@@ -82,42 +139,74 @@ export async function loadVisible(reach) {
     console.warn(e);
     if (run !== scan) return;
     scanned = true;
-    status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => { status(null); loadVisible(); });
+    status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => {
+      status(null);
+      loadVisible();
+    });
     return render();
   }
   more = found.length > MAX_COMMUNES;
-  const codes = found.slice(0, MAX_COMMUNES), before = active.join();
+  const codes = found.slice(0, MAX_COMMUNES),
+    before = active.join();
   codes.forEach((c) => load(c, reach ? merged(box, reach) : box));
   zoned.forEach((c) => load(c, zone));
   active = [...new Set([...codes, ...zoned].map((c) => c.code))];
   state.place = found[0] ? { code: found[0].code, name: found[0].name } : null;
-  if (communes.size > 40) [...communes].filter(([c]) => !active.includes(c)).sort((a, b) => a[1].used - b[1].used).slice(0, communes.size - 40).forEach(([c]) => communes.delete(c));
+  if (communes.size > 40)
+    [...communes]
+      .filter(([c]) => !active.includes(c))
+      .sort((a, b) => a[1].used - b[1].used)
+      .slice(0, communes.size - 40)
+      .forEach(([c]) => communes.delete(c));
   scanned = true;
   reportLoading();
   // L'échelle de couleurs ne porte que sur les communes affichées, et sur leurs quartiers déjà lus.
-  if (active.join() !== before) refreshData(); else if (state.tab !== 'estimer') render();
+  if (active.join() !== before) refreshData();
+  else if (state.tab !== 'estimer') render();
 }
 export const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
 function reportLoading() {
-  const list = visible(), busy = list.filter((c) => c.status === 'loading'), bad = list.filter((c) => c.status === 'error');
+  const list = visible(),
+    busy = list.filter((c) => c.status === 'loading'),
+    bad = list.filter((c) => c.status === 'error');
   $('progress').hidden = !busy.length;
   if (state.drawing || state.picking) return;
   if (busy.length) status(null);
-  else if (bad.length) status(`Les ventes de ${bad.map((c) => c.name).slice(0, 3).join(', ')} n’ont pas pu être chargées.`, 'Réessayer', () => { loadVisible(); });
-  else if (more) status(`Seules les ${MAX_COMMUNES} communes les plus proches du centre sont affichées.`, 'Zoomer', () => map.easeTo({ zoom: map.getZoom() + 1 }));
+  else if (bad.length)
+    status(
+      `Les ventes de ${bad
+        .map((c) => c.name)
+        .slice(0, 3)
+        .join(', ')} n’ont pas pu être chargées.`,
+      'Réessayer',
+      () => {
+        loadVisible();
+      },
+    );
+  else if (more)
+    status(`Seules les ${MAX_COMMUNES} communes les plus proches du centre sont affichées.`, 'Zoomer', () =>
+      map.easeTo({ zoom: map.getZoom() + 1 }),
+    );
   else status(null);
 }
 export function status(text, action, fn) {
   const el = $('status');
   el.hidden = !text;
   clearTimeout(status.timer);
-  if (text && !action) status.timer = setTimeout(() => { el.hidden = true; }, 7000);
+  if (text && !action)
+    status.timer = setTimeout(() => {
+      el.hidden = true;
+    }, 7000);
   if (text) el.replaceChildren(text, action ? h('button', { onclick: fn }, action) : '');
 }
 
-let queued, scanned = false;
+let queued,
+  scanned = false;
 /** La carte a bougé : les communes affichées sont à revoir. */
-export function rescan() { scanned = false; loadVisible(); }
+export function rescan() {
+  scanned = false;
+  loadVisible();
+}
 export const waiting = () => isLocal() && (!scanned || visible().some((c) => c.status === 'loading'));
 function refreshData() {
   reportLoading();
@@ -125,7 +214,15 @@ function refreshData() {
   const partial = waiting();
   if (partial && queued) return;
   clearTimeout(queued);
-  queued = setTimeout(() => { queued = null; all = mergeSales(visible().map((c) => c.sales)); refresh(); if (!waiting()) national(); }, partial ? 600 : 20);
+  queued = setTimeout(
+    () => {
+      queued = null;
+      all = mergeSales(visible().map((c) => c.sales));
+      refresh();
+      if (!waiting()) national();
+    },
+    partial ? 600 : 20,
+  );
 }
 
 /** Recalcule filtre, échelle de couleurs, carte et panneau. */
@@ -134,37 +231,96 @@ export function refresh() {
   state.base = base;
   scale = breaks(base.filter(usable).map((s) => s.ppm2));
   const { ppmMin: lo, ppmMax: hi } = state.f;
-  filtered = lo == null && hi == null ? base : base.filter((s) => s.ppm2 !== null && (lo == null || s.ppm2 >= lo) && (hi == null || s.ppm2 < hi));
-  if (!isLocal()) { drawSales(); paintNational(); if (!typing()) render(); return; }
+  filtered =
+    lo == null && hi == null ? base : base.filter((s) => s.ppm2 !== null && (lo == null || s.ppm2 >= lo) && (hi == null || s.ppm2 < hi));
+  if (!isLocal()) {
+    drawSales();
+    paintNational();
+    if (!typing()) render();
+    return;
+  }
   // Les chiffres d'abord : dessiner des milliers de points prend plus longtemps.
   if (!typing()) render();
-  const mine = ++drawing, draw = () => { if (mine === drawing) { drawing++; drawSales(); paintNational(); if (all.length || !waiting()) arrived(); } };
-  requestAnimationFrame(() => setTimeout(draw)); setTimeout(draw, 200); // le second pour un onglet en arrière-plan
+  const mine = ++drawing,
+    draw = () => {
+      if (mine === drawing) {
+        drawing++;
+        drawSales();
+        paintNational();
+        if (all.length || !waiting()) arrived();
+      }
+    };
+  requestAnimationFrame(() => setTimeout(draw));
+  setTimeout(draw, 200); // le second pour un onglet en arrière-plan
 }
-let drawing = 0, arrived;
+let drawing = 0,
+  arrived;
 /** Les premières ventes sont affichées, ou n'arrivent pas assez vite pour faire attendre le fond de carte. */
-export const firstSales = new Promise((ok) => { arrived = ok; });
+export const firstSales = new Promise((ok) => {
+  arrived = ok;
+});
 /** Quelqu'un remplit le formulaire d'estimation : le redessiner couperait sa saisie. */
 const typing = () => state.tab === 'estimer' && !state.parcel && $('view').contains(document.activeElement);
 /* Données nationales : chacune n'est demandée qu'au moment où un écran en a besoin. */
 const jobs = [];
-const once = (fn) => { let p; jobs.push(() => { p = null; }); return () => (p ??= fn()); };
+const once = (fn) => {
+  let p;
+  jobs.push(() => {
+    p = null;
+  });
+  return () => (p ??= fn());
+};
 /** Une donnée manque : on propose de tout redemander. Sur une ville, elle est secondaire et sera redemandée au besoin. */
 function failed(text) {
-  const again = () => { jobs.forEach((reset) => reset()); };
+  const again = () => {
+    jobs.forEach((reset) => reset());
+  };
   if (isLocal() && state.tab !== 'commune') again();
-  else status(text, 'Réessayer', () => { again(); status(null); paintNational(); render(); });
+  else
+    status(text, 'Réessayer', () => {
+      again();
+      status(null);
+      paintNational();
+      render();
+    });
 }
-const repaint = () => { paintNational(); if (typing()) return; if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render(); };
+const repaint = () => {
+  paintNational();
+  if (typing()) return;
+  if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render();
+};
 export const national = once(async () => {
   const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
   stats = st;
   if (!st || !dg) failed('Les prix par département ne répondent pas.');
-  if (st) { YEARS = st.years; controls.grid(); }
-  if (dg) deps = Object.fromEntries(dg.features.map((f) => { const [w, s, e, n] = boxOf(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[w, s], [e, n]] }]; }));
+  if (st) {
+    YEARS = st.years;
+    controls.grid();
+  }
+  if (dg)
+    deps = Object.fromEntries(
+      dg.features.map((f) => {
+        const [w, s, e, n] = boxOf(f.geometry.coordinates);
+        return [
+          f.properties.code_insee,
+          {
+            name: f.properties.nom_officiel,
+            box: [
+              [w, s],
+              [e, n],
+            ],
+          },
+        ];
+      }),
+    );
   repaint();
 });
-export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; else if (!com) failed('Les prix par commune ne répondent pas.'); repaint(); });
+export const towns = once(async () => {
+  const [com] = await Promise.all([getJson('data/stats-com.json'), national()]);
+  if (stats && com) stats.com = com;
+  else if (!com) failed('Les prix par commune ne répondent pas.');
+  repaint();
+});
 export const trends = once(async () => {
   const [evo] = await Promise.all([getJson('data/evolution.json'), national()]);
   if (stats && evo) stats.evo = evo;
@@ -178,16 +334,31 @@ export const indicators = once(async () => {
   else failed('Les indicateurs communaux ne répondent pas.');
   repaint();
 });
-const parts = new Map(), missing = new Set();
-jobs.push(() => { parts.clear(); missing.clear(); });
+const parts = new Map(),
+  missing = new Set();
+jobs.push(() => {
+  parts.clear();
+  missing.clear();
+});
 function part(name, put) {
-  if (!parts.has(name)) parts.set(name, Promise.all([getJson(`data/indicateurs/${name}.json`), indicators()]).then(([d]) => {
-    if (d && indic) put(d); else { missing.add(name); failed('Les indicateurs communaux ne répondent pas.'); }
-    repaint();
-  }));
+  if (!parts.has(name))
+    parts.set(
+      name,
+      Promise.all([getJson(`data/indicateurs/${name}.json`), indicators()]).then(([d]) => {
+        if (d && indic) put(d);
+        else {
+          missing.add(name);
+          failed('Les indicateurs communaux ne répondent pas.');
+        }
+        repaint();
+      }),
+    );
 }
 /** Valeurs d'un thème pour toutes les communes, pour colorier la carte. */
-export const column = (key) => part(`t-${key}`, (d) => { indic.columns[key] = d; });
+export const column = (key) =>
+  part(`t-${key}`, (d) => {
+    indic.columns[key] = d;
+  });
 /** Portrait d'une commune : prêt (true), en route (null) ou indisponible (false). */
 export function portrait(code) {
   const d = `d-${depOf(code)}`;

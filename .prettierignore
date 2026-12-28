@@ -1,0 +1,29 @@
+# Fichiers engendrés ou repris tels quels
+vendor/
+data/
+prix/
+acheter/
+mentions/
+nouveautes/
+*.html
+*.css
+*.md
+*.json
+*.webmanifest
+.github/
+# Reformater ces fichiers referait toute la récolte des données : à faire le jour où l'un d'eux change pour une autre raison.
+js/base.js
+js/equip.js
+js/immeuble.js
+js/autour.js
+scripts/build-data.mjs
+scripts/build-communes.mjs
+scripts/build-immeubles.mjs
+scripts/build-autour.mjs
+scripts/build-equipements.mjs
+scripts/climat.mjs
+scripts/csv.mjs
+scripts/editions.mjs
+scripts/equipe.mjs
+scripts/exposition.mjs
+scripts/ventes.mjs
