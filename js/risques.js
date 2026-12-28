@@ -151,7 +151,14 @@ export async function officialRisks(at, id, mark = () => {}) {
     ],
     !report && [
       h('p', {}, 'Le rapport à l’adresse ne répond pas en ce moment.'),
-      declared?.length > 0 && h('p', {}, `Risques recensés dans la commune : ${inSentence(dangers(declared))}.`),
+      declared &&
+        h(
+          'p',
+          {},
+          declared.length
+            ? `Risques recensés dans la commune : ${inSentence(dangers(declared))}.`
+            : 'La base nationale ne dit rien des risques de cette commune.',
+        ),
     ],
     catnat &&
       h(
@@ -162,7 +169,7 @@ export async function officialRisks(at, id, mark = () => {}) {
           {},
           total
             ? `${plural(total, 'catastrophe naturelle reconnue', 'catastrophes naturelles reconnues')} dans la commune`
-            : 'Aucune catastrophe naturelle reconnue dans la commune.',
+            : 'Aucune catastrophe naturelle enregistrée pour la commune.',
         ),
       ),
     total > 0 &&

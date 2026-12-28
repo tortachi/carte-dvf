@@ -17,10 +17,15 @@ export function disasters(rows) {
 }
 /** Paris, Lyon et Marseille sont suivis en entier, pas par arrondissement. */
 export const wholeCity = (code) => (/^751/.test(code) ? '75056' : /^6938/.test(code) ? '69123' : /^132/.test(code) ? '13055' : code);
-/** Une commune dans un fichier data/risques/*.json : { risks: [noms], disasters: [[type, nombre, année]], date }. */
+/** Une commune dans un fichier data/risques/*.json : { risks: [noms], disasters: [[type, nombre, année]], date, now }. Une liste vide veut dire « rien d'enregistré », pas « rien à craindre ». « now » : la commune nouvelle dont une ancienne commune fait partie. */
 export function townRisks(file, code) {
   const c = file.com[wholeCity(code)];
   return (
-    c && { risks: c[0].map((i) => file.noms[i]), disasters: c[1].map(([i, n, year]) => [file.noms[i], n, String(year)]), date: file.lu }
+    c && {
+      risks: c[0].map((i) => file.noms[i]),
+      disasters: c[1].map(([i, n, year]) => [file.noms[i], n, String(year)]),
+      date: file.lu,
+      ...(c[2] && { now: c[2] }),
+    }
   );
 }
