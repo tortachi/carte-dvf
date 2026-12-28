@@ -16,6 +16,7 @@ const SCREENS = [
   ['ventes d’une ville', `#c=${at},14`, `${text('#view', '/Prix médian/')} && !!document.querySelector('#view .hero')`],
   ['estimation', `#c=${at},14&o=estimer`, "!!document.querySelector('.est input')"],
   ['préparer un achat', 'acheter/', "document.querySelectorAll('#pret-form input').length > 2 && " + text('#pret', '/€/')],
+  ['explorer', 'explorer/', "document.querySelectorAll('.france path').length > 90 && !!document.querySelector('#classement .note')"],
   // Cette page a besoin des indicateurs, absents quand un seul département est préparé : scripts/parcours.mjs l'essaie alors.
   ...(existsSync(join(dir, 'data/indicateurs/resume.json'))
     ? [['comparer des données', 'comparer/', "document.querySelectorAll('#nuage circle').length > 0"]]

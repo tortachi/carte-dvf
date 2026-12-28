@@ -522,6 +522,34 @@ const TRIPS = {
     await p.goto('comparer/#biens');
     await p.see(/Dernière vente.*Prix au m².*Commune Ajaccio/, '#biens');
   },
+  async 'explorer la France'({ p }) {
+    await p.goto('explorer/');
+    await p.see(/Communes d’au moins 100 ventes/, '#classement'); // avec un seul département, il peut n'y avoir aucune hausse nette
+    await p.see(/Avec 200 000 € : /, '.verdict');
+    await p.eval(() => {
+      const r = document.querySelector('#e-budget');
+      r.value = 500000;
+      r.dispatchEvent(new Event('input'));
+      r.dispatchEvent(new Event('change'));
+    });
+    await p.see(/Avec 500 000 € : /, '.verdict');
+    await p.eval(() => {
+      const [el] = document.querySelectorAll('.france path:not(.empty)');
+      el.dispatchEvent(new PointerEvent('pointermove'));
+      el.dispatchEvent(new MouseEvent('click'));
+    });
+    await p.see(/environ \d+ m².*Voir ses communes/, '#france .about');
+    await p.choose('#e-tri', 'cher');
+    await p.click('texte=Voir la suite, sur');
+    await p.until('suite du classement', () => document.querySelectorAll('.ranks li').length > 10);
+    await p.choose('#e-ou', '2A');
+    await p.until('choix dans l’adresse', () => location.hash === '#budget=500000&tri=cher&ou=2A');
+    await p.click('texte=Emmenez-moi quelque part');
+    await p.see(/€\/m², prix médian.*Ouvrir sa page/, '#ville');
+    const name = await p.text('#ville h3');
+    await p.reload();
+    await p.until('même ville relue dans l’adresse', (n) => document.querySelector('#ville h3')?.innerText.replace(/\s+/g, ' ').trim() === n, name.replace(/\s+/g, ' ').trim()); // prettier-ignore
+  },
   async 'pages par commune'({ p }) {
     const [dep] = (await readdir(`${dir}/prix`, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name === 'corse-du-sud');
     await p.goto(`prix/${dep.name}/`);
