@@ -4,6 +4,7 @@ import { store } from './memoire.js';
 import { addressAt, json, wfsBox } from './acces.js';
 import { toLine } from './autour.js';
 import { disasters, townRisks, wholeCity } from './catnat.js';
+import { dangers, disasterName, inSentence } from './dangers.js';
 import { depOf } from './pages.js';
 import { day, h, n0, plural } from './ui.js';
 
@@ -150,7 +151,7 @@ export async function officialRisks(at, id, mark = () => {}) {
     ],
     !report && [
       h('p', {}, 'Le rapport à l’adresse ne répond pas en ce moment.'),
-      declared?.length > 0 && h('p', {}, `Risques recensés dans la commune : ${declared.map((t) => t.toLowerCase()).join(', ')}.`),
+      declared?.length > 0 && h('p', {}, `Risques recensés dans la commune : ${inSentence(dangers(declared))}.`),
     ],
     catnat &&
       h(
@@ -164,7 +165,8 @@ export async function officialRisks(at, id, mark = () => {}) {
             : 'Aucune catastrophe naturelle reconnue dans la commune.',
         ),
       ),
-    total > 0 && list(catnat.slice(0, 6).map(([k, n, last]) => `${k} : ${n}${last ? `, la dernière en ${last.slice(0, 4)}` : ''}`)),
+    total > 0 &&
+      list(catnat.slice(0, 6).map(([k, n, last]) => `${disasterName(k)} : ${n}${last ? `, la dernière en ${last.slice(0, 4)}` : ''}`)),
     since < Infinity &&
       h(
         'p',

@@ -62,6 +62,7 @@ test('chaque module de la carte est préchargé', () => {
         'risques.js',
         'loyers.js',
         'catnat.js',
+        'dangers.js',
         'communes.js',
         'horsligne.js',
         'comparer.js',

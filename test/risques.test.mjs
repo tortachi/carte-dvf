@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { network } from './page.mjs';
 import { editions, rents, table, zonesOf } from '../scripts/build-loyers.mjs';
+import { dangers, disasterName, inSentence } from '../js/dangers.js';
+import { risksSection } from '../scripts/risques.mjs';
 import { pack } from '../scripts/build-risques.mjs';
 import { disasters, townRisks, wholeCity } from '../js/catnat.js';
 const { insist, lastGood, sortRisks } = await import('../js/risques.js');
@@ -136,4 +138,26 @@ test('risques préparés : noms écrits une fois, relus par commune, arrondissem
   });
   assert.deepEqual(townRisks(file, '13001').disasters, []);
   assert.equal(townRisks(file, '13999'), undefined);
+});
+
+test('risques d’une commune : des noms simples, et une section qui se tait sans données', () => {
+  const names = [
+    'Inondation',
+    "Par une crue à débordement lent de cours d'eau",
+    'Par submersion marine',
+    'Tassements différentiels',
+    'Autre risque',
+    'Inconnu <b>',
+  ];
+  assert.deepEqual(dangers(names), ['Inondation', 'Submersion par la mer', 'Sols argileux (fissures possibles)', 'Inconnu <b>']);
+  assert.equal(inSentence(['Séisme', 'Feu de forêt']), 'séisme, feu de forêt');
+  assert.equal(disasterName('Sécheresse'), 'Sécheresse');
+  const row = { code_national_catnat: 'A', date_debut_evt: '01/07/2003', libelle_risque_jo: 'Sécheresse' },
+    file = pack(['75056', '33001'], new Map([['75056', names]]), new Map([['75056', [row]]]), '2026-12-01');
+  const paris = risksSection(file, '75111', 'à Paris', '../');
+  assert.match(paris, /1 catastrophe naturelle reconnue</);
+  assert.match(paris, /ville entière.*lue en décembre 2026/);
+  assert.ok(!paris.includes('Inconnu <b>'));
+  assert.match(risksSection(file, '33001', 'à Abzac', ''), /Aucun risque recensé.*Aucune catastrophe/s);
+  assert.equal(risksSection(null, '33001', '', '') + risksSection(file, '33002', '', ''), '');
 });
