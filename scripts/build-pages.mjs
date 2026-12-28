@@ -5,6 +5,7 @@
 // Ces pages sont lues par les moteurs de recherche. L'article R112 A-3 du livre des procédures
 // fiscales interdit d'y rendre les ventes identifiables ou indexables : on n'y écrit jamais de vente,
 // d'adresse ni de parcelle, et aucun chiffre de prix fondé sur moins de MIN ventes.
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -85,6 +86,9 @@ export function summarize(code, sales) {
   };
 }
 
+/** Rien ne s'exécute hors des scripts du site : seul celui du mode sombre, écrit dans la page, est admis, par son empreinte. */
+const THEME = `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`;
+export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(THEME).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
 export function shell({ title, description, path, crumbs, body, depth = 0, script, base, index = true }) {
   const up = base ?? '../'.repeat(depth),
     url = SITE + path.replace(/index\.html$/, '');
@@ -100,17 +104,17 @@ export function shell({ title, description, path, crumbs, body, depth = 0, scrip
     })),
   };
   return `<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${script ? `\n<meta http-equiv="Content-Security-Policy" content="${POLICY}">` : ''}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}apercu.jpg">
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>${THEME}</script>
 <link rel="manifest" href="${up}manifest.webmanifest">
 <link rel="apple-touch-icon" href="${up}icons/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Au m²">
 <link rel="stylesheet" href="${up}pages.css">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${script ? `\n<script type="module" src="${up}js/${script}"></script>` : ''}
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${script ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>` : ''}
 </head><body>
 <header><a class="logo" href="${up}">Au m²</a><nav aria-label="Fil d’Ariane">${trail
     .slice(1)
@@ -223,7 +227,8 @@ const buyPage = () =>
 <h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
   });
 
-export const comparePage = () =>
+/** « deps » : [code, nom] des départements qui ont leur fichier, écrits dans la page pour que le formulaire s'affiche aussitôt. */
+export const comparePage = (deps) =>
   shell({
     title: 'Comparer des données | Au m²',
     description: 'Deux données publiques croisées, commune par commune : prix, loyers, revenus, impôts, sécurité, services, climat.',
@@ -232,6 +237,7 @@ export const comparePage = () =>
     crumbs: [['Comparer', null]],
     script: 'comparer.js',
     body: `<h1>Comparer des données</h1><p>Choisissez deux données et un lieu. Chaque point est une commune, ou un département pour toute la France.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<script type="application/json" id="deps">${JSON.stringify(deps).replace(/</g, '\\u003c')}</script>
 <div id="choix" class="form"></div><div id="nuage"></div>
 <h2>Vos biens enregistrés</h2><div id="biens"></div>
 <h2>Des communes côte à côte</h2><p><a href="../acheter/">Préparer un achat</a> compare jusqu’à trois communes, ligne par ligne.</p>`,
@@ -371,7 +377,17 @@ async function main() {
   );
   await put('acheter/index.html', buyPage());
   await mkdir(`${root}comparer`, { recursive: true });
-  await put('comparer/index.html', comparePage());
+  await put('comparer/index.html', comparePage(priced.map((d) => [d, names[d]])));
+  // Un petit fichier par département : la page « Comparer » n'a pas à lire toute la France.
+  const buy = JSON.parse(await readFile(`${root}acheter/communes.json`, 'utf8'));
+  for (const [i, d] of priced.entries())
+    await writeFile(
+      `${root}comparer/${d}.json`,
+      JSON.stringify({
+        deps: [buy.deps[i]],
+        communes: buy.communes.filter((c) => c[2] === i).map(([n, c, , ...rest]) => [n, c, 0, ...rest]),
+      }),
+    );
   let bytes = 0;
   for (const d of priced) {
     const dir = `prix/${slug(names[d])}/`,

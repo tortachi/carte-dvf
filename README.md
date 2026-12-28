@@ -37,6 +37,19 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - [Votre copie privée, sur votre serveur, derrière Tailscale](docs/serveur.md)
 - [Contribuer : lancer le site, organisation du code](CONTRIBUTING.md)
 
+## L'installer chez soi
+
+Pour une copie privée sur un NUC, un NAS ou un serveur, avec Docker :
+
+```bash
+git clone https://github.com/tortachi/carte-dvf.git
+cd carte-dvf/serveur
+docker compose up -d --build
+sudo tailscale serve --bg 8080   # visible seulement depuis vos appareils Tailscale
+```
+
+Vérifications, réglages et dépannage : [mode d'emploi complet](docs/serveur.md).
+
 ## Publication
 
 Chaque envoi sur `main` publie le site, et une mise à jour automatique passe chaque mois. Pour une copie du projet, choisir **Settings > Pages > Source : GitHub Actions**.

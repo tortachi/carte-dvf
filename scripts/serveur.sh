@@ -9,10 +9,15 @@ cd "$(dirname "$0")/.."
 PUBLIC=${PUBLIC:-/srv}; JOURS=${JOURS:-30}
 mkdir -p "$PUBLIC/etat" .etat
 
+# Récolte faite mais pas encore publiée : on la reprend, même si le conteneur a été recréé.
+if [ -d "$PUBLIC/reprise" ] && [ -z "$(ls .etat)" ]; then
+  cp -rnp "$PUBLIC/reprise/data/." data/; cp -p "$PUBLIC/reprise/etat/." -r .etat/
+fi
+
 # Au premier démarrage, une page d'attente. Ensuite, on repart des données déjà servies.
 if [ -e "$PUBLIC/courant/data" ]; then
   cp -rn "$PUBLIC/courant/data/." data/
-  cp -rp "$PUBLIC/etat/." .etat/
+  cp -rnp "$PUBLIC/etat/." .etat/
   mkdir -p nouveautes; cp -n "$PUBLIC/courant/nouveautes/pr.json" nouveautes/ 2>/dev/null
 elif [ ! -e "$PUBLIC/courant" ]; then
   mkdir -p "$PUBLIC/attente"
@@ -36,6 +41,8 @@ fabriquer() {
       GITHUB_OUTPUT=$sortie scripts/recolte.sh "$f" || code=1
       if grep -q "^$f=1$" "$sortie"; then grep "^$f=" <<< "$h" | cut -d= -f2 > ".etat/$f"; fi
     done
+    rm -rf "$PUBLIC/reprise"; mkdir "$PUBLIC/reprise"
+    cp -rp data "$PUBLIC/reprise/data"; cp -rp .etat "$PUBLIC/reprise/etat"
     [ $code -eq 0 ] || return 1
   fi
   rm -rf prix
@@ -46,7 +53,7 @@ fabriquer() {
   mv "$PUBLIC/version-$v.partiel" "$PUBLIC/version-$v"
   ancien=$(readlink "$PUBLIC/courant")
   ln -sfn "version-$v" "$PUBLIC/suivant" && mv -T "$PUBLIC/suivant" "$PUBLIC/courant" || return 1
-  cp -p .etat/* "$PUBLIC/etat/"
+  cp -p .etat/* "$PUBLIC/etat/"; rm -rf "$PUBLIC/reprise"
   # Seules la version servie et la précédente restent.
   for f in "$PUBLIC"/version-* "$PUBLIC/attente"; do
     case "${f##*/}" in "version-$v" | "$ancien") ;; *) rm -rf "$f" ;; esac

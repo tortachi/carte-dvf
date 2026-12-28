@@ -1,6 +1,6 @@
 // Page « Comparer des données » : deux données croisées, puis les biens enregistrés côte à côte.
 import { readPacked, salesUrl, unpackSales, usable } from './core.js';
-import { failed, indicators, json, link, list, nice, once, picker, resume } from './communes.js';
+import { department, failed, indicators, json, link, names, nice, once, picker, resume } from './communes.js';
 import { store } from './etat.js';
 import { EXTRA, PROFILE, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
@@ -20,13 +20,14 @@ const info = (k) => PRICES[k] || { ...EXTRA[k], ...THEMES[k] };
 const KEYS = Object.values(GROUPS).flat();
 const DEFAULTS = { x: 'rev', y: 'prix', ou: 'FR', c: '' };
 const state = { ...DEFAULTS };
+const DEPS = new Map(JSON.parse($('deps').textContent));
 const departments = once(() => json('../data/stats.json'));
 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   Object.assign(state, DEFAULTS);
   for (const k of ['x', 'y']) if (KEYS.includes(p.get(k))) state[k] = p.get(k);
-  if (/^(\d\d|2[AB]|97\d)$/.test(p.get('ou') || '')) state.ou = p.get('ou');
+  if (DEPS.has(p.get('ou'))) state.ou = p.get('ou');
   if (/^[\dAB]{5}$/.test(p.get('c') || '')) state.c = p.get('c');
 }
 function writeHash() {
@@ -37,27 +38,25 @@ function writeHash() {
 /* ---------- Deux données ---------- */
 const inFrance = (ind, k) => k in PRICES || !!ind.dep[k];
 async function load() {
-  const d = await list(),
-    ind = await resume();
-  if (state.ou === 'FR') return { d, ind, stats: await departments() };
-  const own = d.communes.filter((c) => depOf(c[1]) === state.ou);
-  if (own.length) await indicators([own[0][1]]);
-  return { d, ind, own };
+  if (state.ou === 'FR') {
+    const [ind, stats] = await Promise.all([resume(), departments()]);
+    return { ind, stats };
+  }
+  const [d, ind] = await Promise.all([department(state.ou), indicators([`${state.ou}000`])]);
+  return { d, ind, own: d.communes };
 }
 /** Un point par commune du département, ou par département pour la France entière. */
 function pointsOf({ d, ind, own, stats }) {
   const get = own
     ? (k, c) => (k in PRICES ? c[PRICES[k].com]?.[0] : [ind.value(k, c[1])].flat()[0])
     : (k, code) => (k in PRICES ? stats.dep[code][PRICES[k].dep] : ind.dep[k]?.[code]);
-  const names = depNames(d),
-    rows = own
-      ? own.map((c) => ({ id: c[1], name: nice(c), href: `../${pagePath(c[1], c[0], d.deps[c[2]])}`, from: c }))
-      : Object.keys(stats.dep).map((code) => ({ id: code, name: names.get(code) ?? code, from: code }));
+  const rows = own
+    ? own.map((c) => ({ id: c[1], name: nice(c), href: `../${pagePath(c[1], c[0], d.deps[c[2]])}`, from: c }))
+    : Object.keys(stats.dep).map((code) => ({ id: code, name: DEPS.get(code) ?? code, from: code }));
   return rows.map((o) => ({ ...o, x: get(state.x, o.from), y: get(state.y, o.from) })).filter((o) => [o.x, o.y].every(Number.isFinite));
 }
-const depNames = (d) => new Map(d.communes.map((c) => [depOf(c[1]), d.deps[c[2]]]));
 
-function form({ d, ind }) {
+function form() {
   const pick = (key, label) =>
     h(
       'label',
@@ -70,17 +69,11 @@ function form({ d, ind }) {
           h(
             'optgroup',
             { label: g },
-            keys
-              .filter((k) => k in PRICES || ind.has(k))
-              .map((k) =>
-                h('option', { value: k, selected: k === state[key], disabled: state.ou === 'FR' && !inFrance(ind, k) }, info(k).label),
-              ),
+            keys.map((k) => h('option', { value: k }, info(k).label)),
           ),
         ),
       ),
     );
-  const focus = document.activeElement?.id;
-  const deps = [...depNames(d)].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
   $('choix').replaceChildren(
     pick('x', 'Première donnée'),
     pick('y', 'Deuxième donnée'),
@@ -92,15 +85,21 @@ function form({ d, ind }) {
         'select',
         { id: 'f-ou', onchange: (e) => change({ ou: e.target.value, c: '' }) },
         h('option', { value: 'FR' }, 'France, par département'),
-        deps.map(([code, name]) => h('option', { value: code, selected: code === state.ou }, `${name} (${code})`)),
+        [...DEPS].sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([code, name]) => h('option', { value: code }, `${name} (${code})`)),
       ),
     ),
-    ...picker('f-c', 'Repérer une commune (facultatif)', state.c && d.by.has(state.c) ? nice(d.by.get(state.c)) : '', (c) =>
-      change({ c: c[1], ou: depOf(c[1]) }),
-    ),
+    ...picker('f-c', 'Repérer une commune (facultatif)', '', (c) => change({ c: c[1], ou: depOf(c[1]) }), names),
   );
-  // Le champ qu'on vient de changer garde la main, pour qui se sert du clavier.
-  if (/^f-/.test(focus)) $(focus)?.focus();
+  fill();
+}
+/** Met le formulaire au diapason, sans le redessiner : ce qu'on y tape pendant le chargement reste. */
+function fill({ d, ind } = {}) {
+  for (const k of ['x', 'y', 'ou']) $(`f-${k}`).value = state[k];
+  if (!ind) return;
+  for (const o of document.querySelectorAll('#f-x option, #f-y option'))
+    o.disabled = o.value in PRICES ? false : state.ou === 'FR' ? !inFrance(ind, o.value) : !ind.has(o.value);
+  const input = $('f-c');
+  if (document.activeElement !== input || state.c) input.value = d?.by.has(state.c) ? nice(d.by.get(state.c)) : '';
 }
 function change(next) {
   Object.assign(state, next);
@@ -196,7 +195,7 @@ async function show() {
   }
   if (mine !== run) return;
   if (state.ou === 'FR') for (const k of ['x', 'y']) if (!inFrance(data.ind, state[k])) state[k] = DEFAULTS[k];
-  form(data);
+  fill(data);
   draw(data);
 }
 function draw(data) {
@@ -361,18 +360,22 @@ async function homes() {
   const items = saved.filter((x) => chosen.includes(x.id));
   if (!items.length) return out.replaceChildren(h('p', {}, 'Cochez un bien.'));
   try {
-    const [d, sales] = await Promise.all([list(), Promise.all(items.map((x) => salesAt(x.id)))]),
-      ind = await indicators(items.map((x) => x.id.slice(0, 5)).filter((c) => d.by.has(c)));
-    out.replaceChildren(sideBySide(d, ind, items, sales));
+    const codes = items.map((x) => x.id.slice(0, 5)),
+      [towns, sales, ind] = await Promise.all([
+        Promise.all(codes.map(async (c) => (DEPS.has(depOf(c)) ? department(depOf(c)) : null))),
+        Promise.all(items.map((x) => salesAt(x.id))),
+        indicators(codes),
+      ]);
+    out.replaceChildren(sideBySide(towns, ind, items, sales));
   } catch (e) {
     console.warn('Biens enregistrés', e);
     out.replaceChildren(failed(homes));
   }
 }
-function sideBySide(d, ind, items, sales) {
+function sideBySide(towns, ind, items, sales) {
   const none = () => h('span', { class: 'none' }, 'inconnu'),
     last = sales.map((l) => l.find(usable) ?? l[0]),
-    town = items.map((x) => d.by.get(x.id.slice(0, 5))),
+    town = items.map((x, i) => towns[i]?.by.get(x.id.slice(0, 5))),
     middle = items.map((_, i) => town[i]?.[{ maison: 6, appartement: 7 }[last[i]?.kind]]?.[0]),
     profiles = items.map((x) => ind.profile(x.id.slice(0, 5)).rows.filter((r) => r.key >= 0));
   const each = (f) => items.map((_, i) => f(last[i], i) || none());
@@ -384,7 +387,7 @@ function sideBySide(d, ind, items, sales) {
     ['Pièces', each((v) => v?.rooms > 0 && n0(v.rooms))],
     ['Prix au m²', each((v) => v && usable(v) && eurm2(v.ppm2))],
     ['Écart avec le prix médian de la commune', each((v, i) => v && usable(v) && middle[i] && pct(v.ppm2 / middle[i] - 1))],
-    ['Commune', each((v, i) => town[i] && link(d, town[i]))],
+    ['Commune', each((v, i) => town[i] && link(towns[i], town[i]))],
     ...labels.map(([l, year]) => [
       [l, year ? h('small', {}, ` ${year}`) : ''],
       profiles.map((p) => p.find((r) => r.label === l)?.value ?? none()),
@@ -419,5 +422,6 @@ addEventListener('hashchange', () => {
 });
 const toHomes = location.hash === '#biens';
 readHash();
+form();
 show().then(() => toHomes && $('biens').scrollIntoView());
 homes();

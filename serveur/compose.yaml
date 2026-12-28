@@ -1,20 +1,29 @@
 # Votre copie privée du site. Mode d'emploi : docs/serveur.md
 name: au-m2
+# Journaux limités : le disque ne se remplit pas.
+x-journal: &journal
+  driver: json-file
+  options: { max-size: 5m, max-file: '3' }
 services:
   site:
     image: caddy:2-alpine
+    logging: *journal
     restart: unless-stopped
     # Cette machine seulement : ni Internet ni le réseau de la maison n'y ont accès. Tailscale fait le lien.
     ports: ['127.0.0.1:${PORT:-8080}:80']
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - public:/srv:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/']
+      interval: 1m
   fabrique:
     build:
       context: ..
       dockerfile: serveur/Dockerfile
     restart: unless-stopped
     init: true
+    logging: *journal
     environment:
       SITE_URL: ${SITE_URL:-http://localhost:8080/}
       JOURS: ${JOURS:-30}

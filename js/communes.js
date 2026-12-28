@@ -16,11 +16,21 @@ export const json = async (u) => {
   if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`);
   return r.json();
 };
-export const list = once(async () => {
-  const d = await json('../acheter/communes.json');
-  d.by = new Map(d.communes.map((c) => [c[1], c]));
-  return d;
-});
+const indexed = (url) =>
+  once(async () => {
+    const d = await json(url);
+    d.by = new Map(d.communes.map((c) => [c[1], c]));
+    return d;
+  });
+export const list = indexed('../acheter/communes.json');
+/** Noms seulement, trois fois plus légers : pour une recherche. */
+export const names = indexed('../prix/communes.json');
+const own = new Map();
+/** Communes d'un seul département, avec leurs prix. */
+export function department(code) {
+  if (!own.has(code)) own.set(code, indexed(`../comparer/${code}.json`));
+  return own.get(code)();
+}
 export const resume = once(async () => new Indicators(await json('../data/indicateurs/resume.json'), {})),
   slices = new Map();
 /** Indicateurs des communes comparées : seuls leurs départements sont chargés. */
@@ -48,10 +58,12 @@ export const failed = (retry) =>
     h('button', { type: 'button', class: 'link', onclick: retry }, 'Réessayer'),
   );
 /** Recherche d'une commune par son nom. */
-export function picker(id, label, value, pick) {
+export function picker(id, label, value, pick, source = list) {
   const hits = h('ul', { class: 'near found', hidden: true }),
     input = h('input', { type: 'search', id, autocomplete: 'off', placeholder: 'Soulac-sur-Mer', value });
+  let hurry = false; // Entrée touchée avant l'arrivée de la liste : la première réponse sera la bonne
   input.addEventListener('input', async () => {
+    hurry = false;
     const q = slug(input.value);
     if (q.length < 2) {
       hits.hidden = true;
@@ -59,7 +71,7 @@ export function picker(id, label, value, pick) {
     }
     let d;
     try {
-      d = await list();
+      d = await source();
     } catch {
       hits.hidden = false;
       hits.replaceChildren(h('li', {}, 'Les communes ne répondent pas. Réessayez dans un instant.'));
@@ -96,11 +108,13 @@ export function picker(id, label, value, pick) {
         : [h('li', {}, 'Aucune commune de ce nom avec assez de ventes.')]),
     );
     hits.hidden = false;
+    if (hurry) hits.querySelector('button')?.click();
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (!hits.hidden) hits.querySelector('button')?.click();
+      if (hits.hidden) hurry = true;
+      else hits.querySelector('button')?.click();
     }
   });
   return [h('label', { class: 'wide' }, label, input), hits];
