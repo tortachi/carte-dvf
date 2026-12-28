@@ -1,5 +1,5 @@
 // Chargement des ventes et des données nationales.
-import { breaks, communesIn, frameOf, LOCAL_ZOOM, matches, MAX_COMMUNES, mergeSales, partsIn, salesUrl, tilesIn, usable } from './core.js';
+import { boxOf, breaks, communesIn, frameOf, LOCAL_ZOOM, matches, MAX_COMMUNES, merged, mergeSales, partsIn, salesUrl, tilesIn, usable } from './core.js';
 import { getJson, worker } from './depart.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
@@ -53,7 +53,8 @@ async function communesAt(box) {
   }));
   return communesIn(parts, box);
 }
-const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+/** Cadre affiché par la carte [ouest, sud, est, nord]. */
+export const frame = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
 /** Cadre qu'aura la carte à une position donnée : on charge les ventes pendant le déplacement. */
 function frameAt([lon, lat], zoom) {
   const { clientWidth, clientHeight } = map.getContainer();
@@ -64,20 +65,31 @@ export function prepare(center, zoom) {
   const box = frameAt(center, zoom);
   communesAt(box).then((l) => l.slice(0, MAX_COMMUNES).forEach((c) => load(c, box))).catch(() => {});
 }
-let active = [], scan = 0, more = false;
+let active = [], zoned = [], scan = 0, more = false;
 /** Charge ce que montre la carte. Un cadre plus large (reach) étend la lecture des mêmes communes. */
 export async function loadVisible(reach) {
   const run = ++scan;
   if (!isLocal()) { active = []; scanned = true; $('progress').hidden = true; if (state.tab !== 'estimer') render(); return; }
-  const box = frame();
+  const box = frame(), zone = state.zone && boxOf(state.zone);
   let found;
-  try { found = await communesAt(box); } catch (e) { console.warn(e); if (run === scan) { scanned = true; status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => { status(null); loadVisible(); }); render(); } return; }
-  if (run !== scan) return;
+  try {
+    // La zone dessinée garde ses ventes même quand la carte s'en éloigne.
+    const [here, there] = await Promise.all([communesAt(box), zone ? communesAt(zone) : []]);
+    if (run !== scan) return;
+    found = here;
+    zoned = there.slice(0, MAX_COMMUNES);
+  } catch (e) {
+    console.warn(e);
+    if (run !== scan) return;
+    scanned = true;
+    status('Les ventes n’ont pas pu être chargées. Vérifiez votre connexion.', 'Réessayer', () => { status(null); loadVisible(); });
+    return render();
+  }
   more = found.length > MAX_COMMUNES;
   const codes = found.slice(0, MAX_COMMUNES), before = active.join();
-  const wide = reach ? [Math.min(box[0], reach[0]), Math.min(box[1], reach[1]), Math.max(box[2], reach[2]), Math.max(box[3], reach[3])] : box;
-  codes.forEach((c) => load(c, wide));
-  active = codes.map((c) => c.code);
+  codes.forEach((c) => load(c, reach ? merged(box, reach) : box));
+  zoned.forEach((c) => load(c, zone));
+  active = [...new Set([...codes, ...zoned].map((c) => c.code))];
   state.place = found[0] ? { code: found[0].code, name: found[0].name } : null;
   if (communes.size > 40) [...communes].filter(([c]) => !active.includes(c)).sort((a, b) => a[1].used - b[1].used).slice(0, communes.size - 40).forEach(([c]) => communes.delete(c));
   scanned = true;
@@ -149,7 +161,7 @@ export const national = once(async () => {
   stats = st;
   if (!st || !dg) failed('Les prix par département ne répondent pas.');
   if (st) { YEARS = st.years; controls.grid(); }
-  if (dg) deps = Object.fromEntries(dg.features.map((f) => { let b = [180, 90, -180, -90]; const walk = (c) => (typeof c[0] === 'number' ? (b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]) : c.forEach(walk)); walk(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[b[0], b[1]], [b[2], b[3]]] }]; }));
+  if (dg) deps = Object.fromEntries(dg.features.map((f) => { const [w, s, e, n] = boxOf(f.geometry.coordinates); return [f.properties.code_insee, { name: f.properties.nom_officiel, box: [[w, s], [e, n]] }]; }));
   repaint();
 });
 export const towns = once(async () => { const [com] = await Promise.all([getJson('data/stats-com.json'), national()]); if (stats && com) stats.com = com; else if (!com) failed('Les prix par commune ne répondent pas.'); repaint(); });

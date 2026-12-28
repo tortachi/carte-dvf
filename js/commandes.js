@@ -3,9 +3,9 @@ import { KINDS } from './core.js';
 import { $, h } from './ui.js';
 import { isLocal, map, NUM_KEYS, state, store, writeHash } from './etat.js';
 import { prepare, refresh, status, YEARS } from './donnees.js';
-import { drawHint, drawTarget, drawZone, phone, selectParcel, stopDraw, stopPick, syncTools } from './carte.js';
+import { drawHint, drawTarget, drawZone, eraseZone, phone, selectParcel, stopDraw, stopPick, syncTools } from './carte.js';
 import { closeLayers, layersPanel } from './couches.js';
-import { openSheet, render, setSheet, sheetDrag } from './panneau.js';
+import { openSheet, setSheet, sheetDrag } from './panneau.js';
 import { suggest } from './recherche.js';
 
 /* ---------- Commandes ---------- */
@@ -18,14 +18,19 @@ export function controls() {
   types.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(order[(order.indexOf(state.f.type) + d + order.length) % order.length]); } });
   paint();
   const grid = () => {
-    const pair = (label, a, b, u) => h('div', {}, h('span', {}, label), ...[[a, 'min'], [b, 'max']].map(([k, w]) => h('input', { type: 'number', min: 0, inputmode: 'numeric', placeholder: w, 'aria-label': `${label} ${w}. ${u}`, value: state.f[k] ?? '', onchange: (e) => { state.f[k] = e.target.value === '' ? null : +e.target.value; if (state.f[a] != null && state.f[b] != null && state.f[a] > state.f[b]) { [state.f[a], state.f[b]] = [state.f[b], state.f[a]]; grid(); } changed(); } })));
+    const pair = (label, a, b, u) => h('div', {}, h('span', {}, label),
+        ...[[a, 'min'], [b, 'max']].map(([k, w]) => h('input',
+            { type: 'number', min: 0, inputmode: 'numeric', placeholder: w, 'aria-label': `${label} ${w}. ${u}`, value: state.f[k] ?? '',
+            onchange: (e) => { state.f[k] = e.target.value === '' ? null : +e.target.value; if (state.f[a] != null && state.f[b] != null && state.f[a] > state.f[b]) { [state.f[a], state.f[b]] = [state.f[b], state.f[a]]; grid(); } changed(); } })));
     const yr = (k, w) => h('select', { 'aria-label': w, onchange: (e) => { state.f[k] = e.target.value ? +e.target.value : null; changed(); } }, h('option', { value: '' }, w), YEARS.map((y) => h('option', { value: y, selected: state.f[k] === y }, y)));
-    $('fgrid').replaceChildren(h('div', {}, h('span', {}, 'Années'), yr('from', 'Depuis'), yr('to', 'Jusqu’à')), pair('Prix (€)', 'priceMin', 'priceMax', 'euros'), pair('Surface (m²)', 'areaMin', 'areaMax', 'm²'), pair('Pièces', 'roomsMin', 'roomsMax', 'pièces'), pair('Terrain (m²)', 'landMin', 'landMax', 'm²'));
+    $('fgrid').replaceChildren(h('div', {}, h('span', {}, 'Années'), yr('from', 'Depuis'), yr('to', 'Jusqu’à')), pair('Prix (€)', 'priceMin', 'priceMax', 'euros'),
+        pair('Surface (m²)', 'areaMin', 'areaMax', 'm²'), pair('Pièces', 'roomsMin', 'roomsMax', 'pièces'), pair('Terrain (m²)', 'landMin', 'landMax', 'm²'));
   };
   controls.grid = grid; grid(); countFilters();
   $('freset').onclick = () => { for (const k of NUM_KEYS) state.f[k] = null; grid(); changed(); };
   $('search').onsubmit = (e) => e.preventDefault();
-  suggest($('q'), $('hits'), (x) => { store.set('recent', [x, ...store.get('recent').filter((y) => y.label !== x.label)].slice(0, 5)); $('q').value = x.label; $('q').blur(); openSheet(false); if (state.tab === 'estimer') { state.tab = 'marche'; drawTarget(); } prepare(x.center, x.zoom); selectParcel(x.parcel || null, null, x.parcel ? x.center : null); map.flyTo({ center: x.center, zoom: x.zoom, speed: 2.2 }); });
+  suggest($('q'), $('hits'), (x) => { store.set('recent', [x, ...store.get('recent').filter((y) => y.label !== x.label)].slice(0, 5)); $('q').value = x.label; $('q').blur(); openSheet(false);
+      if (state.tab === 'estimer') { state.tab = 'marche'; drawTarget(); } prepare(x.center, x.zoom); selectParcel(x.parcel || null, null, x.parcel ? x.center : null); map.flyTo({ center: x.center, zoom: x.zoom, speed: 2.2 }); });
   let snap = null;
   $('q').addEventListener('focus', () => { if (phone()) { snap = $('panel').dataset.snap; setSheet('full'); } });
   $('q').addEventListener('blur', () => { if (snap) setSheet(snap); snap = null; });
@@ -35,10 +40,11 @@ export function controls() {
   $('t-draw').onclick = () => {
     stopPick();
     if (state.drawing) return stopDraw();
-    if (state.zone) { state.zone = null; drawZone(); return render(); }
+    if (state.zone) return eraseZone();
     state.drawing = []; map.doubleClickZoom.disable(); map.getCanvas().style.cursor = 'crosshair'; if (state.parcel) selectParcel(null); openSheet(false); drawHint(); syncTools();
     if (!isLocal()) { stopDraw(); status('Zoomez d’abord sur une ville pour y dessiner une zone.'); }
   };
-  $('t-share').onclick = async () => { writeHash(); if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, url: location.href }).catch(() => {}); try { await navigator.clipboard.writeText(location.href); $('t-share').textContent = 'Lien copié'; } catch { status('Copiez l’adresse affichée par votre navigateur.'); } setTimeout(() => { $('t-share').textContent = 'Partager'; }, 2000); };
+  $('t-share').onclick = async () => { writeHash(); if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, url: location.href }).catch(() => {});
+      try { await navigator.clipboard.writeText(location.href); $('t-share').textContent = 'Lien copié'; } catch { status('Copiez l’adresse affichée par votre navigateur.'); } setTimeout(() => { $('t-share').textContent = 'Partager'; }, 2000); };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('layers').hidden) closeLayers(); else if (state.drawing) stopDraw(); else if (state.picking) stopPick(); else if (state.parcel && !/INPUT|SELECT/.test(e.target.tagName)) selectParcel(null); } });
 }

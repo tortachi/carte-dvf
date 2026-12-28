@@ -45,7 +45,9 @@ const link = (d, c) => h('a', { href: `../${pagePath(c[1], c[0], d.deps[c[2]])}`
 const failed = (retry) => h('p', { role: 'alert' }, 'Les données des communes ne répondent pas. ', h('button', { type: 'button', class: 'link', onclick: retry }, 'Réessayer'));
 
 /* ---------- Champs ---------- */
-const number = (key, label, attrs = {}) => h('label', {}, label, h('input', { type: 'number', id: `f-${key}`, inputmode: 'decimal', min: LIMITS[key][0], max: LIMITS[key][1], value: state[key], ...attrs, oninput: (e) => { const v = e.target.valueAsNumber, ok = v >= LIMITS[key][0] && v <= LIMITS[key][1]; e.target.setAttribute('aria-invalid', String(!ok)); if (ok) { state[key] = v; changed(); } } }));
+const number = (key, label, attrs = {}) => h('label', {}, label,
+    h('input', { type: 'number', id: `f-${key}`, inputmode: 'decimal', min: LIMITS[key][0], max: LIMITS[key][1], value: state[key], ...attrs,
+        oninput: (e) => { const v = e.target.valueAsNumber, ok = v >= LIMITS[key][0] && v <= LIMITS[key][1]; e.target.setAttribute('aria-invalid', String(!ok)); if (ok) { state[key] = v; changed(); } } }));
 const choice = (key, label, names) => h('label', {}, label, h('select', { id: `f-${key}`, onchange: (e) => { state[key] = CHOICES[key].find((x) => String(x) === e.target.value); changed(); } }, CHOICES[key].map((v) => h('option', { value: v, selected: v === state[key] }, names(v)))));
 /** Recherche d'une commune par son nom. */
 function picker(id, label, value, pick) {
@@ -69,14 +71,17 @@ const terms = () => ({ down: state.apport, years: state.duree, rate: state.taux,
 const income = { income: '', debts: '' };
 function loanForm() {
   const own = (key, label) => h('label', {}, label, h('input', { type: 'number', min: 0, inputmode: 'numeric', value: income[key], oninput: (e) => { income[key] = e.target.value; showMax(); } }));
-  $('pret-form').replaceChildren(number('prix', 'Prix du bien (€)', { step: 1000 }), number('apport', 'Apport (€)', { step: 1000 }), choice('bien', 'Logement', (v) => (v === 'neuf' ? 'Neuf' : 'Ancien')), choice('duree', 'Durée', (v) => `${v} ans`), number('taux', 'Taux du crédit (% par an)', { step: 0.05 }), number('assurance', 'Assurance (% par an)', { step: 0.01 }));
-  $('revenus').replaceChildren(h('summary', {}, 'Partir plutôt de vos revenus'), h('div', { class: 'form' }, own('income', 'Revenus nets du foyer (€ par mois)'), own('debts', 'Crédits en cours (€ par mois)')), h('div', { id: 'max', role: 'status' }), h('p', { class: 'note' }, 'Ces deux montants ne quittent pas votre appareil et ne sont pas gardés.'));
+  $('pret-form').replaceChildren(number('prix', 'Prix du bien (€)', { step: 1000 }), number('apport', 'Apport (€)', { step: 1000 }), choice('bien', 'Logement', (v) => (v === 'neuf' ? 'Neuf' : 'Ancien')),
+      choice('duree', 'Durée', (v) => `${v} ans`), number('taux', 'Taux du crédit (% par an)', { step: 0.05 }), number('assurance', 'Assurance (% par an)', { step: 0.01 }));
+  $('revenus').replaceChildren(h('summary', {}, 'Partir plutôt de vos revenus'), h('div', { class: 'form' }, own('income', 'Revenus nets du foyer (€ par mois)'), own('debts', 'Crédits en cours (€ par mois)')),
+      h('div', { id: 'max', role: 'status' }), h('p', { class: 'note' }, 'Ces deux montants ne quittent pas votre appareil et ne sont pas gardés.'));
 }
 function showMax() {
   const inc = +income.income;
   if (!(inc > 0)) return $('max').replaceChildren();
   const r = maxPrice({ income: inc, debts: Math.max(0, +income.debts || 0), ...terms() }), price = Math.floor(r.price / 1000) * 1000;
-  $('max').replaceChildren(r.monthly > 0 && price >= LIMITS.prix[0] ? h('p', {}, 'Prix maximal : ', h('b', {}, eur(price)), `, avec une mensualité de ${eur(r.monthly)}. `, h('button', { type: 'button', class: 'link', onclick: () => { state.prix = Math.min(price, LIMITS.prix[1]); $('f-prix').value = state.prix; changed(); } }, 'Utiliser ce prix'))
+  $('max').replaceChildren(r.monthly > 0 && price >= LIMITS.prix[0] ? h('p', {}, 'Prix maximal : ', h('b', {}, eur(price)), `, avec une mensualité de ${eur(r.monthly)}. `,
+      h('button', { type: 'button', class: 'link', onclick: () => { state.prix = Math.min(price, LIMITS.prix[1]); $('f-prix').value = state.prix; changed(); } }, 'Utiliser ce prix'))
     : h('p', {}, 'Vos crédits en cours atteignent déjà 35 % de vos revenus.'));
 }
 function showLoan() {
@@ -90,7 +95,8 @@ function showLoan() {
 /* ---------- Communes à portée ---------- */
 const SORT = { proche: ['Distance', (a, b) => a.d - b.d], surface: ['Surface possible', (a, b) => b.surface - a.surface], ventes: ['Nombre de ventes', (a, b) => b.n - a.n] };
 function whereForm(name = '') {
-  $('ou-form').replaceChildren(...picker('f-autour', 'Autour de la commune', name, (c, input) => { state.autour = c[1]; input.value = nice(c); changed(); }), choice('rayon', 'Distance', (v) => (v > 1000 ? 'Toute la France' : `${v} km`)), choice('type', 'Type de bien', (v) => ({ logement: 'Tous', maison: 'Maison', appartement: 'Appartement' })[v]), number('surface', 'Surface minimale (m²)'), choice('tri', 'Trier', (v) => SORT[v][0]));
+  $('ou-form').replaceChildren(...picker('f-autour', 'Autour de la commune', name, (c, input) => { state.autour = c[1]; input.value = nice(c); changed(); }), choice('rayon', 'Distance', (v) => (v > 1000 ? 'Toute la France' : `${v} km`)),
+      choice('type', 'Type de bien', (v) => ({ logement: 'Tous', maison: 'Maison', appartement: 'Appartement' })[v]), number('surface', 'Surface minimale (m²)'), choice('tri', 'Trier', (v) => SORT[v][0]));
 }
 let runWhere = 0;
 async function showWhere() {
@@ -117,7 +123,8 @@ function drop(code) { compared = compared.filter((c) => c !== code); writeHash()
 let runCompare = 0;
 async function showCompare() {
   const run = ++runCompare, box = $('comparer');
-  $('ajout').replaceChildren(...(compared.length < LAST ? picker('f-ajout', compared.length ? 'Ajouter une commune' : 'Première commune', '', (c, input) => { input.value = ''; add(c[1]); $('f-ajout')?.focus(); }) : [h('p', { class: 'note' }, 'Trois communes au plus. Retirez-en une pour en ajouter une autre.')]));
+  $('ajout').replaceChildren(...(compared.length < LAST ? picker('f-ajout', compared.length ? 'Ajouter une commune' : 'Première commune', '',
+      (c, input) => { input.value = ''; add(c[1]); $('f-ajout')?.focus(); }) : [h('p', { class: 'note' }, 'Trois communes au plus. Retirez-en une pour en ajouter une autre.')]));
   if (!compared.length) return box.replaceChildren();
   let d, ind; try { d = await list(); ind = await indicators(compared.filter((c) => d.by.has(c))); } catch { if (run === runCompare) box.replaceChildren(failed(showCompare)); return; }
   if (run !== runCompare) return;
@@ -129,7 +136,8 @@ async function showCompare() {
   const order = Object.keys(Object.fromEntries(profiles.flat().map((r) => [r.label, 1])));
   const rows = [['Prix des maisons', price('maison')], ['Prix des appartements', price('appartement')], [`Surface pour ${eur(state.prix)}`, cs.map((c) => { const v = c[TYPES[state.type]]; return v ? m2(Math.floor(state.prix / v[0])) : few(); })],
     ...order.filter((l) => labels.has(l)).map((l) => [[l, labels.get(l) ? h('small', {}, ` ${labels.get(l)}`) : ''], profiles.map((p) => p.find((r) => r.label === l)?.value ?? none())])];
-  box.replaceChildren(h('div', { class: 'scroll' }, h('table', { class: 'versus' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Indicateur'), cs.map((c) => h('th', { scope: 'col' }, link(d, c), h('button', { type: 'button', class: 'link', 'aria-label': `Retirer ${nice(c)}`, onclick: () => drop(c[1]) }, 'Retirer'))))),
+  box.replaceChildren(h('div', { class: 'scroll' }, h('table', { class: 'versus' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Indicateur'), cs.map((c) => h('th', { scope: 'col' }, link(d, c), h('button', { type: 'button', class: 'link', 'aria-label': `Retirer ${nice(c)}`, onclick: () => drop(c[1]) }, 'Retirer'))))),
     h('tbody', {}, rows.map(([l, vs]) => h('tr', {}, h('th', { scope: 'row' }, l), vs.map((v) => h('td', {}, v))))))),
   h('p', { class: 'note' }, 'Prix médians des ventes des douze derniers mois publiés.', cs.some((c) => ['maison', 'appartement'].some((k) => c[TYPES[k]] && !c[TYPES[k]][1])) ? ` * Prix ${d.span}, faute d’assez de ventes sur un an.` : ''));
 }

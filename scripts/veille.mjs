@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const GEO = 'https://data.geopf.fr/';
-/** Services lus dans js/context.js : noms de couches et adresses des légendes. */
+/** Services lus dans js/context.js et js/fiche.js : noms de couches et adresses des légendes. */
 export function services(src) {
   const all = (re) => [...new Set([...src.matchAll(re)].map((m) => m[1]))];
   return {
@@ -22,7 +22,7 @@ const get = async (url) => {
   }
 };
 async function main() {
-  const s = services(await readFile(new URL('../js/context.js', import.meta.url), 'utf8'));
+  const s = services((await Promise.all(['context', 'fiche'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'));
   let bad = 0; const warn = (t) => { bad++; console.log(`::warning::${t}`); };
   const names = async (kind, url, tag) => {
     const xml = await get(GEO + url).catch((e) => warn(`Liste ${kind} de l'IGN : ${e.message}`));
@@ -32,6 +32,7 @@ async function main() {
   const probes = { ...Object.fromEntries(s.images.map((i) => [`Légende ${i.split('/').pop()}`, GEO + i])),
     'Recherche d’adresse': `${GEO}geocodage/search?q=bordeaux&limit=1`, 'Diagnostics ADEME': 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
     'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
+    'Permis de construire': 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6513f0189d7d312c80ec5b5b',
     'Écoles': `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position` };
   await Promise.all([
     names('wmts', 'wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'ows:Identifier'), names('wms', 'wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities', 'Name'), names('wfs', 'wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', 'Name'),

@@ -35,7 +35,7 @@ header { padding: 18px 20px 12px; display: flex; align-items: center; gap: 16px;
 h1 { margin: 0; font-size: 27px; font-weight: 800; font-stretch: 75%; line-height: 1; white-space: nowrap; }
 h1 a { text-decoration: none; }
 #search { flex: 1; position: relative; }
-#q, .est input, .est select, #fgrid input, #fgrid select { width: 100%; min-width: 0; height: 40px; padding: 0 11px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); }
+#q, #ly-find, .est input, .est select, #fgrid input, #fgrid select { width: 100%; min-width: 0; height: 40px; padding: 0 11px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); }
 #q::placeholder { color: var(--ink-2); opacity: 1; }
 #hits, .hits { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--paper); border-radius: 5px; box-shadow: var(--shadow); border: 1px solid var(--line); }
 :is(#hits,.hits) li { padding: 8px 9px; border-radius: 3px; cursor: pointer; }
@@ -190,6 +190,7 @@ footer p { margin: 0 0 8px; }
 #layers { position: fixed; z-index: 4; top: 58px; left: 412px; width: 310px; max-height: calc(100dvh - 80px); overflow-y: auto; background: var(--paper); border-radius: 6px; box-shadow: var(--shadow); padding: 0 16px 14px; }
 #layers .head { position: sticky; top: 0; background: var(--paper); display: flex; justify-content: space-between; align-items: center; padding: 12px 0 6px; }
 #layers h2 { margin: 0; font-size: 18px; }
+#ly-find { margin: 2px 0 8px; }
 #layers details { border-top: 1px solid var(--line); margin-top: 10px; }
 #layers summary { padding: 10px 0 4px; font-weight: 600; cursor: pointer; }
 #layers summary small { font-weight: 400; color: var(--ink-2); }
@@ -236,7 +237,7 @@ legend { padding: 0 0 2px; font-weight: 650; }
   header:has(#hits:not([hidden])) { align-items: flex-start; }
   header:has(#hits:not([hidden])) h1 { margin-top: 7px; }
   .grey { display: none; }
-  #q, .est input, .est select, #fgrid input, #fgrid select { font-size: 16px; }
+  #q, #ly-find, .est input, .est select, #fgrid input, #fgrid select { font-size: 16px; }
   #tools { left: 10px; top: calc(10px + env(safe-area-inset-top)); }
   #tools button { flex: none; padding: 9px 11px; font-size: 14px; }
   #legend { left: 10px; bottom: calc(136px + env(safe-area-inset-bottom)); }
@@ -251,7 +252,7 @@ legend { padding: 0 0 2px; font-weight: 650; }
   .link { padding: 11px 0; }
   .links a { padding: 10px 0; }
   .links { margin-top: 0; }
-  .bar-row select, #fgrid input, #fgrid select, #q, .est input, .est select, .theme select { height: 44px; }
+  .bar-row select, #fgrid input, #fgrid select, #q, #ly-find, .est input, .est select, .theme select { height: 44px; }
   td button { min-height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #progress::before { animation-duration: 3s; } }

@@ -10,7 +10,7 @@ test('page 404 : aucun lien relatif, hors des moteurs de recherche', () => {
   assert.ok(!html.includes('rel="canonical"'));
 });
 test('mentions : tout service interrogé par le navigateur est annoncé', () => {
-  const known = { 'data.geopf.fr': 'IGN', 'data.ademe.fr': 'ADEME', 'data.education.gouv.fr': 'Éducation nationale' }, html = mentions();
+  const known = { 'data.geopf.fr': 'IGN', 'data.ademe.fr': 'ADEME', 'data.education.gouv.fr': 'Éducation nationale', 'data.statistiques.developpement-durable.gouv.fr': 'ministère de la Transition écologique' }, html = mentions();
   const links = ['www.google.com', 'www.geoportail.gouv.fr', 'www.georisques.gouv.fr', 'geoservices.ign.fr', 'github.com', 'www.data.gouv.fr']; // simples liens
   const dir = new URL('../js/', import.meta.url);
   for (const f of readdirSync(dir)) for (const [, host] of readFileSync(new URL(f, dir), 'utf8').matchAll(/https:\/\/([\w.-]+)/g)) {

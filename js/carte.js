@@ -1,11 +1,11 @@
 // Dessin de la carte et réponses aux gestes.
-import { breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, usable } from './core.js';
+import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, usable } from './core.js';
 import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
 import { css, dark, EMPTY, isLocal, map, natMetric, ramp, state, writeHash } from './etat.js';
-import { column, filtered, indic, indicators, loadParcel, national, scale, stats, status, themed, towns, trends } from './donnees.js';
+import { column, filtered, indic, indicators, loadParcel, loadVisible, national, scale, stats, status, themed, towns, trends } from './donnees.js';
 import { addRasters, closeLayers, liveAt, loadLive, shadePrices } from './couches.js';
 import { openSheet, render } from './panneau.js';
 import { runEstimate } from './estimation.js';
@@ -105,7 +105,8 @@ function dress(style) {
   add({ id: 'dep-line', type: 'line', source: 'dep', maxzoom: 8, paint: { 'line-color': paper, 'line-width': 1 } }, firstLabel);
   for (const [id, layer] of [['com', 'commune'], ['arr', 'arrondissement_municipal']]) {
     add({ id: id + '-fill', type: 'fill', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'fill-color': stateColor } }, firstLabel);
-    add({ id: id + '-line', type: 'line', source: 'adm', 'source-layer': layer, minzoom: 8, paint: { 'line-color': ['step', ['zoom'], paper, LOCAL_ZOOM, ink], 'line-opacity': ['step', ['zoom'], 0.7, LOCAL_ZOOM, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 1.2] } }, firstLabel);
+    add({ id: id + '-line', type: 'line', source: 'adm', 'source-layer': layer, minzoom: 8,
+        paint: { 'line-color': ['step', ['zoom'], paper, LOCAL_ZOOM, ink], 'line-opacity': ['step', ['zoom'], 0.7, LOCAL_ZOOM, 0.35], 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 13, 1.2] } }, firstLabel);
   }
   addRasters(firstLabel, { addSource: source, addLayer: add, getLayer: () => null });
   add({ id: 'pci-fill', type: 'fill', ...{ source: 'pci', 'source-layer': 'parcelle' }, minzoom: 15, paint: { 'fill-color': stateColor, 'fill-opacity': 0.62 } }, firstLabel);
@@ -124,9 +125,11 @@ function dress(style) {
   for (const l of LAYERS.filter((x) => x.live)) {
     const vis = state.layers.has(l.id) ? 'visible' : 'none';
     source('live-' + l.id, { type: 'geojson', data: EMPTY });
-    if (l.line) { add({ id: 'live-' + l.id, type: 'line', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis, 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['to-color', ['get', 'color']], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 4] } }, 'sales'); continue; }
+    if (l.line) { add({ id: 'live-' + l.id, type: 'line', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis, 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['to-color', ['get', 'color']], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 4] } }, 'sales'); continue; }
     add({ id: 'live-' + l.id, type: 'circle', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis }, paint: { 'circle-color': ['to-color', ['get', 'color']], 'circle-radius': 9.5, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
-    add({ id: `live-${l.id}-txt`, type: 'symbol', source: 'live-' + l.id, minzoom: l.min, layout: { visibility: vis, 'text-field': ['get', 'text'], 'text-font': ['Source Sans Pro Bold'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['to-color', ['get', 'ink']] } });
+    add({ id: `live-${l.id}-txt`, type: 'symbol', source: 'live-' + l.id, minzoom: l.min,
+        layout: { visibility: vis, 'text-field': ['get', 'text'], 'text-font': ['Source Sans Pro Bold'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['to-color', ['get', 'ink']] } });
   }
   add({ id: 'hover', type: 'circle', source: 'sales', filter: ['==', ['get', 'parcel'], ''], paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': focus, 'circle-stroke-width': 4, 'circle-radius': 14 } });
   add({ id: 'target', type: 'circle', source: 'target', paint: { 'circle-color': focus, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-radius': 9 } });
@@ -138,9 +141,9 @@ document.addEventListener('trajet', ({ detail }) => {
   trip = detail && { type: 'Feature', geometry: detail, properties: {} };
   map.getSource('trajet')?.setData(trip || EMPTY);
   if (!trip) return;
-  const xy = detail.coordinates.flat(Infinity), x = xy.filter((_, i) => i % 2 === 0), y = xy.filter((_, i) => i % 2);
+  const [w, s, e, n] = boxOf(detail.coordinates);
   openSheet(false);
-  map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: 40, maxZoom: 15 });
+  map.fitBounds([[w, s], [e, n]], { padding: 40, maxZoom: 15 });
 });
 export function drawTarget() {
   const p = state.tab === 'estimer' && state.est.point;
@@ -242,10 +245,9 @@ export function selectParcel(id, info, at, fromHistory) {
 }
 addEventListener('popstate', () => {
   if (state.back) { state.back = false; return writeHash(); }
-  const id = new URLSearchParams(location.hash.slice(1)).get('p');
-  const closing = !id && state.parcel, c = (new URLSearchParams(location.hash.slice(1)).get('c') || '').split(',').map(Number);
+  const p = new URLSearchParams(location.hash.slice(1)), id = p.get('p'), closing = !id && state.parcel, at = readPosition(p.get('c'));
   if (id !== state.parcel) selectParcel(id, null, null, true);
-  if (!closing && c.length === 3 && c.every(Number.isFinite)) map.jumpTo({ center: [c[1], c[0]], zoom: c[2] });
+  if (!closing && at) map.jumpTo(at);
 });
 export function highlight(parcel) { if (map.getLayer('hover')) map.setFilter('hover', ['==', ['get', 'parcel'], parcel || '']); }
 
@@ -259,7 +261,8 @@ export function drawHint() {
   if (state.drawing.length < 3) status(tap() + ' la carte pour placer les coins de la zone.', 'Annuler', stopDraw);
   else status((touch() ? 'Touchez à nouveau' : 'Recliquez sur') + ' le premier point pour fermer la zone.', 'Terminer', closeZone);
 }
-function closeZone() { state.zone = state.drawing; stopDraw(); state.shown = 40; render(true); openSheet(true); }
+function closeZone() { state.zone = state.drawing; stopDraw(); state.shown = 40; render(true); openSheet(true); writeHash(); loadVisible(); }
+export function eraseZone() { state.zone = null; drawZone(); writeHash(); loadVisible(); render(); }
 export function stopDraw() {
   state.drawing = null; map.doubleClickZoom.enable(); map.getCanvas().style.cursor = ''; drawZone(); status(null); syncTools();
 }

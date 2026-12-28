@@ -14,6 +14,27 @@ export const KIND_LABEL = {
   maison: 'Maison', appartement: 'Appartement', terrain: 'Terrain',
   local: 'Local professionnel', dependance: 'Dépendance', mixte: 'Ensemble mixte', plan: 'Bien vendu sur plan',
 };
+/** Cadre [ouest, sud, est, nord] de coordonnées GeoJSON, quel que soit leur emboîtement. */
+export function boxOf(coordinates) {
+  const xy = coordinates.flat(Infinity), b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < xy.length; i += 2) {
+    b[0] = Math.min(b[0], xy[i]); b[1] = Math.min(b[1], xy[i + 1]);
+    b[2] = Math.max(b[2], xy[i]); b[3] = Math.max(b[3], xy[i + 1]);
+  }
+  return b;
+}
+export const merged = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+/** Position écrite dans l'adresse de la page, « latitude,longitude,zoom ». */
+export function readPosition(text) {
+  const [lat, lon, zoom, ...more] = (text || '').split(',').map(parseFloat);
+  return !more.length && Math.abs(lat) <= 85 && Math.abs(lon) <= 180 && Number.isFinite(zoom) ? { center: [lon, lat], zoom } : null;
+}
+/** Zone dessinée, dans l'adresse de la page : « latitude,longitude » de chaque coin, séparés par « _ ». */
+export const writeZone = (ring) => ring.map(([lon, lat]) => `${lat.toFixed(5)},${lon.toFixed(5)}`).join('_');
+export function readZone(text) {
+  const ring = (text || '').split('_').map((c) => readPosition(`${c},0`)?.center);
+  return ring.length >= 3 && ring.length <= 100 && ring.every(Boolean) ? ring : null;
+}
 /** Réunit les communes chargées ; une vente présente dans deux communes n'est gardée qu'une fois. */
 export function mergeSales(lists) {
   const byId = new Map();
@@ -23,9 +44,13 @@ export function mergeSales(lists) {
 
 const undelta = (a) => { let n = 0; return a.map((x) => (n += x)); };
 const DAY = 864e5, dateOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
-const WAYS = { All: 'Allée', Av: 'Avenue', Bd: 'Boulevard', Car: 'Carrefour', Che: 'Chemin', Chs: 'Chaussée', Cite: 'Cité', Cor: 'Corniche', Crs: 'Cours', Dom: 'Domaine', Esp: 'Esplanade', Fg: 'Faubourg', Ham: 'Hameau', Imp: 'Impasse', Lot: 'Lotissement', Mte: 'Montée', Pas: 'Passage', Pl: 'Place', Prom: 'Promenade', Qu: 'Quai', Quai: 'Quai', Qua: 'Quartier', Res: 'Résidence', Rle: 'Ruelle', Rpt: 'Rond-point', Rte: 'Route', Sen: 'Sentier', Sq: 'Square', Tra: 'Traverse', Vla: 'Villa', Vge: 'Village' };
+const WAYS = {
+  All: 'Allée', Av: 'Avenue', Bd: 'Boulevard', Car: 'Carrefour', Che: 'Chemin', Chs: 'Chaussée', Cite: 'Cité', Cor: 'Corniche', Crs: 'Cours', Dom: 'Domaine', Esp: 'Esplanade', Fg: 'Faubourg', Ham: 'Hameau',
+  Imp: 'Impasse', Lot: 'Lotissement', Mte: 'Montée', Pas: 'Passage', Pl: 'Place', Prom: 'Promenade', Qu: 'Quai', Quai: 'Quai', Qua: 'Quartier', Res: 'Résidence',
+  Rle: 'Ruelle', Rpt: 'Rond-point', Rte: 'Route', Sen: 'Sentier', Sq: 'Square', Tra: 'Traverse', Vla: 'Villa', Vge: 'Village',
+};
 /** Les fichiers fiscaux abrègent le type de voie : « Imp Birouette ». */
-export const fullStreet = (s) => s.replace(/^\S+(?= \S)/, (w) => WAYS[w] || w);
+const fullStreet = (s) => s.replace(/^\S+(?= \S)/, (w) => WAYS[w] || w);
 export function unpackSales(d) {
   if (d.v !== 2) throw new Error('Version de données inconnue');
   const { table, spots: p } = d, days = new Map();
@@ -128,7 +153,7 @@ export function trend(sales) {
  * chaque type est comparé à lui-même, puis pondéré par ses ventes. « net » dit si l'écart dépasse
  * ce que le hasard des ventes explique (seuil de 95 %). Null si les ventes sont trop rares pour conclure.
  */
-export const MAX_ERROR = 0.05;
+const MAX_ERROR = 0.05;
 export function evolution(sales, end = lastMonth(sales)) {
   if (!end) return null;
   const back = (n) => `${+end.slice(0, 4) - n}${end.slice(4)}`, [mid, start] = [back(2), back(4)], kinds = {};
@@ -186,7 +211,8 @@ export function estimate(sales, t) {
 }
 
 export function toCsv(sales) {
-  const cols = [['date', 'date'], ['nature', 'nature'], ['type', 'kind'], ['prix_eur', 'price'], ['surface_m2', 'area'], ['pieces', 'rooms'], ['terrain_m2', 'land'], ['prix_m2', 'ppm2'], ['remarque', 'note'], ['adresse', 'addr'], ['code_postal', 'zip'], ['commune', 'city'], ['code_insee', 'com'], ['parcelle', 'parcel'], ['longitude', 'lon'], ['latitude', 'lat']];
+  const cols = [['date', 'date'], ['nature', 'nature'], ['type', 'kind'], ['prix_eur', 'price'], ['surface_m2', 'area'], ['pieces', 'rooms'], ['terrain_m2', 'land'], ['prix_m2', 'ppm2'],
+      ['remarque', 'note'], ['adresse', 'addr'], ['code_postal', 'zip'], ['commune', 'city'], ['code_insee', 'com'], ['parcelle', 'parcel'], ['longitude', 'lon'], ['latitude', 'lat']];
   const q = (v, c) => { v = v ?? ''; if (typeof v === 'number') v = String(+v.toFixed(c === 'lon' || c === 'lat' ? 6 : 2)).replace('.', ','); v = String(v); return /[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   return '\uFEFF' + [cols.map((c) => c[0]).join(';'), ...sales.map((s) => cols.map((c) => q(s[c[1]], c[1])).join(';'))].join('\n');
 }

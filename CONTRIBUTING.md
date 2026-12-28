@@ -29,7 +29,9 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 | `js/panneau.js` | Marché, ventes, commune, fiche de parcelle |
 | `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
 | `js/rapport.js` | Rapport d'estimation à imprimer |
-| `js/context.js` | Couches publiques et environnement d'une parcelle |
+| `js/context.js` | Couches publiques de la carte |
+| `js/fiche.js`, `js/permis.js` | Environs d'une parcelle, lus à la première fiche ouverte ; permis de construire |
+| `js/acces.js` | Accès aux services publics, commun aux couches et à la fiche |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |
 | `scripts/empreintes.mjs`, `scripts/recolte.sh` | Publication : quelles données refaire, et leur fabrication en parallèle |
@@ -52,7 +54,8 @@ npm run essai               # ouvre chaque écran dans Chrome, après npm run pa
 - Nos couches sont ajoutées au style avant de le donner à MapLibre (`dress` dans `js/carte.js`) : ajoutées une par une, elles faisaient relire tout le style à chaque fois.
 - Les fichiers nationaux ne sont demandés que par l'écran qui s'en sert (`national`, `towns`, `indicators` dans `js/donnees.js`).
 - Une variable partagée ne se modifie que dans le module qui la déclare ; les autres l'importent.
-- Un nouveau module doit être ajouté aux `modulepreload` de `index.html`.
+- Un nouveau module doit être ajouté aux `modulepreload` de `index.html`, sauf s'il n'est lu qu'à la demande, comme `js/fiche.js`.
+- Un service public lent n'est interrogé que lorsqu'on déplie sa rubrique (`later` dans `js/fiche.js`).
 
 ## Règles
 
@@ -84,7 +87,7 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 | Trop lent, abandonné | Rien : l'ancienne donnée est gardée. Si cela dure, augmenter `LIMIT` (`scripts/editions.mjs`) en restant sous les 45 minutes de la publication |
 | Communes au lieu de… | Fichier tronqué ou vraie baisse : ouvrir le fichier du producteur avant de changer le seuil `shrunk` (`scripts/editions.mjs`) |
 | Colonnes absentes, années manquantes | Le fichier DVF a changé : comparer avec `COLUMNS` (`js/core.js`), ou attendre la fin de sa mise en ligne |
-| Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et corriger `js/context.js` |
+| Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et corriger `js/context.js` ou `js/fiche.js` |
 | Un écran ne s'affiche pas | Reproduire avec `npm run essai` |
 
 - **Relancer** : onglet Actions, « Publier le site », « Run workflow ».

@@ -33,6 +33,7 @@ Préparés par `scripts/build-communes.mjs`.
 | Maisons, époque et taille des logements, entreprises | INSEE, dossier complet | dernière | automatique |
 | Dentistes, infirmiers, kinésithérapeutes, sages-femmes | DREES | dernière | automatique |
 | Électricité par logement, raccordement au gaz | Ministère de la Transition écologique, somme des quartiers INSEE | dernière | automatique |
+| Sols argileux, habitants exposés aux crues et à la mer | Ministère de la Transition écologique, par intercommunalité | 2025 | à vérifier : étude ponctuelle |
 | Température, chaleur, gel, pluie | Météo-France, dix dernières années complètes à la station la plus comparable en distance et en altitude (100 m comptent comme 10 km) | dernière | automatique |
 | Taxe de séjour d'une location non classée | Ministère de l'Économie, Delta | en cours | automatique |
 | Petites villes de demain | ANCT | dernière | automatique |
@@ -71,6 +72,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 |---|---|
 | Fonds de carte, cadastre, vues aériennes, altitude, adresses | IGN |
 | Plan d'urbanisme, règlements, servitudes | Géoportail de l'urbanisme |
+| Permis de construire, d'aménager et de démolir, par section du cadastre | Ministère de la Transition écologique, Sitadel (service DiDo) |
 | Diagnostics énergétiques à l'adresse | ADEME |
 | Écoles, indice de position sociale, carte scolaire des collèges, résultats au brevet et au bac | Éducation nationale |
 | Zone accessible en 15 minutes, altitude et pente, parkings, champs, vignobles d'appellation, sols artificialisés, cartes anciennes | IGN, INAO |
@@ -87,9 +89,11 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 - **Géorisques** (argiles, catastrophes naturelles, plans de prévention) : service en maintenance en décembre 2026. À intégrer dès son retour ; la fiche y renvoie en attendant.
 - **Inondations** : les zones de Vigicrues ne couvrent que certains cours d'eau surveillés. Hors zone ne veut pas dire sans risque.
-- **Argiles** : hors Géorisques, les chiffres ne sont publiés que par intercommunalité.
+- **Argiles** : en attendant Géorisques, seule la part du territoire par intercommunalité est affichée ; elle ne dit rien d'une parcelle précise.
+- **Permis de construire** : le registre ne reprend que les projets créant un logement ou un local, les lotissements et les démolitions. Le nom des demandeurs n'est jamais demandé.
+- **Recul du trait de côte, loyers observés, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, observatoires des loyers, Atmo France).
 - **Alsace, Moselle et Mayotte** : DVF ne couvre pas ces territoires.
-- **Qualité de l'air, demandeurs d'emploi, bruit des routes, taux légal de logements sociaux (SRU), taux des frais de notaire** : aucun fichier national officiel directement exploitable n'a été trouvé.
+- **Demandeurs d'emploi, bruit des routes, taux légal de logements sociaux (SRU), taux des frais de notaire** : aucun fichier national officiel directement exploitable n'a été trouvé.
 - **Ventes d'avant 2021** : retirées des fichiers publics. Le Cerema (DVF+) les diffuse par un service de partage qui ne permet pas une mise à jour automatique.
 - **Base nationale des bâtiments** (CSTB) : 40 Go. L'essentiel vient de la BD TOPO.
 - **Îlots de chaleur** (Cerema) : un fichier par agglomération, 93 grands territoires seulement.

@@ -1,12 +1,12 @@
 // Panneau : marché, ventes, commune, fiche de parcelle.
-import { inPolygon, KIND_LABEL, KINDS, evolution, median, niceRound, toCsv, usable } from './core.js';
+import { boxOf, evolution, inPolygon, KIND_LABEL, KINDS, median, niceRound, toCsv, usable } from './core.js';
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { grouped, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
-import { parcelContext, parcelPoint } from './context.js';
+import { parcelPoint } from './acces.js';
 import { isLocal, isSaved, locate, map, natMetric, NUM_KEYS, state, store, writeHash } from './etat.js';
-import { all, communes, deps, filtered, indic, national, portrait, scale, stats, status, themed, waiting, YEARS } from './donnees.js';
-import { areaClass, areaValue, family, drawSales, drawTarget, hidden, highlight, natScale, paintNational, selectParcel, syncTools } from './carte.js';
+import { all, communes, deps, filtered, frame, indic, national, portrait, scale, stats, status, themed, waiting, YEARS } from './donnees.js';
+import { areaClass, areaValue, family, drawSales, drawTarget, hidden, highlight, natScale, paintNational, phone, selectParcel, syncTools } from './carte.js';
 import { estimateFrom, estimateView } from './estimation.js';
 import { changed, controls } from './commandes.js';
 
@@ -30,8 +30,8 @@ export function sheetDrag() {
 /** Ventes dans la zone dessinée, sinon dans le cadre de la carte. */
 function inScope(list) {
   if (state.zone) return list.filter((s) => s.lon !== null && inPolygon(s.lon, s.lat, state.zone));
-  const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
-  return list.filter((s) => s.lon !== null && s.lon >= w && s.lon <= e && s.lat >= so && s.lat <= n);
+  const [w, s, e, n] = frame();
+  return list.filter((x) => x.lon !== null && x.lon >= w && x.lon <= e && x.lat >= s && x.lat <= n);
 }
 const TITLE = document.title;
 export function render(top) {
@@ -61,7 +61,7 @@ function summary() {
   el.replaceChildren(h('b', {}, waiting() && !ok.length ? 'Les ventes arrivent' : ok.length ? eurm2(median(ok.map((s) => s.ppm2))) : 'Aucune vente ici'), h('span', {}, `${state.zone ? 'Zone dessinée' : state.place?.name || ''}${ok.length ? `, ${plural(ok.length, 'vente')}` : ''}`));
 }
 function tabs() {
-  const set = (t) => { state.tab = t; state.shown = 40; drawTarget(); drawSales(); render(true); };
+  const set = (t) => { state.tab = t; state.shown = 40; drawTarget(); drawSales(); render(true); writeHash(); };
   const list = [['marche', 'Marché'], ['ventes', 'Ventes'], ['commune', 'Commune'], ['estimer', 'Estimer']], go = (k) => { set(k); $('tabs').querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); };
   const on = list.findIndex(([k]) => k === state.tab), held = $('tabs').contains(document.activeElement);
   $('tabs').hidden = !!state.parcel || (!isLocal() && state.tab !== 'estimer');
@@ -73,16 +73,26 @@ const period = () => { if (!stats) return ''; const a = state.f.from || YEARS[0]
 const placeName = () => (state.zone ? 'Zone dessinée' : state.place?.name || 'Secteur affiché');
 const where = () => (state.zone ? 'dans la zone dessinée' : 'dans le cadre de la carte');
 
+/** La carte s'est éloignée de la zone dessinée : les chiffres restent ceux de la zone, on propose d'y revenir. */
+function backToZone() {
+  if (!state.zone) return null;
+  const [w, s, e, n] = frame(), z = boxOf(state.zone);
+  if (z[0] < e && z[2] > w && z[1] < n && z[3] > s) return null;
+  return h('p', {}, h('button', { class: 'btn', onclick: () => { openSheet(false); map.fitBounds([[z[0], z[1]], [z[2], z[3]]], { padding: 40, maxZoom: 17, maxDuration: 1500 }); } }, 'Revenir à la zone'));
+}
 function marketView() {
   const base = inScope(state.base || []), list = inScope(filtered), ok = list.filter(usable);
   const kind = KINDS[state.f.type];
-  if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : 'Aucune vente ici'), !waiting() && h('p', { class: 'sub' }, 'Déplacez la carte, élargissez les filtres ou choisissez un autre type de bien.'), !waiting() && NUM_KEYS.some((k) => state.f[k] != null) && h('p', {}, h('button', { class: 'btn', onclick: () => $('freset').onclick() }, 'Effacer les filtres')));
-  const out = [h('h2', {}, placeName()), h('p', { class: 'sub' }, `${kind.label} ${where()}`)];
+  if (!list.length && !base.length) return h('div', {}, h('h2', {}, waiting() ? 'Les ventes arrivent' : state.zone ? 'Aucune vente dans cette zone' : 'Aucune vente ici'),
+      !waiting() && h('p', { class: 'sub' }, `${state.zone ? 'Dessinez une zone plus grande' : 'Déplacez la carte'}, élargissez les filtres ou choisissez un autre type de bien.`),
+      backToZone(), !waiting() && NUM_KEYS.some((k) => state.f[k] != null) && h('p', {}, h('button', { class: 'btn', onclick: () => $('freset').onclick() }, 'Effacer les filtres')));
+  const out = [h('h2', {}, placeName()), h('p', { class: 'sub' }, `${kind.label} ${where()}`), backToZone()];
   if (ok.length) {
     const med = median(ok.map((s) => s.ppm2)), evo = !['from', 'to', 'priceMin', 'priceMax', 'ppmMin', 'ppmMax'].some((k) => state.f[k] != null) && evolution(ok); // un filtre de prix fausserait l'évolution
     out.push(h('p', { class: 'hero' }, n0(med), h('small', {}, ' €/m²')),
       h('p', { class: 'sub' }, `Prix médian de ${plural(ok.length, 'vente')}${period()}`, evo?.net ? `, ${pct(evo.change)} en deux ans.` : '.'),
-      h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))], ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
+      h('dl', { class: 'facts' }, ...[['Prix médian', eur(niceRound(median(ok.map((s) => s.price))))], [state.f.type === 'terrain' ? 'Surface' : 'Surface médiane', m2(median(ok.map((s) => s.area)))],
+          ['Moitié des ventes entre', `${n0(quant(ok, 0.25))} à ${n0(quant(ok, 0.75))} €/m²`]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))));
     if (state.f.type === 'terrain') out.push(h('p', { class: 'note' }, 'Terrains de toute nature, à bâtir comme agricoles : le prix au m² varie énormément de l’un à l’autre.'));
   } else out.push(h('p', { class: 'sub' }, `${plural(list.length, 'vente')}, sans prix au m² exploitable.`));
   const vals = base.filter(usable).map((s) => s.ppm2);
@@ -100,10 +110,11 @@ function marketView() {
 }
 const quant = (list, q) => { const v = list.map((s) => s.ppm2).sort((a, b) => a - b); return v[Math.round((v.length - 1) * q)]; };
 
-const SORTS = { date: ['Plus récentes', (a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)], cher: ['Prix décroissant', (a, b) => b.price - a.price], bas: ['Prix croissant', (a, b) => a.price - b.price], m2: ['€/m² décroissant', (a, b) => (b.ppm2 ?? -1) - (a.ppm2 ?? -1)], m2bas: ['€/m² croissant', (a, b) => (a.ppm2 ?? 1e12) - (b.ppm2 ?? 1e12)] };
+const SORTS = { date: ['Plus récentes', (a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)], cher: ['Prix décroissant', (a, b) => b.price - a.price],
+    bas: ['Prix croissant', (a, b) => a.price - b.price], m2: ['€/m² décroissant', (a, b) => (b.ppm2 ?? -1) - (a.ppm2 ?? -1)], m2bas: ['€/m² croissant', (a, b) => (a.ppm2 ?? 1e12) - (b.ppm2 ?? 1e12)] };
 function salesView() {
   const list = inScope(filtered).sort(SORTS[state.sort][1]);
-  return h('div', {}, h('h2', {}, placeName()), h('p', { class: 'sub' }, !list.length && waiting() ? 'Les ventes arrivent' : `${plural(list.length, 'vente')} ${where()}`),
+  return h('div', {}, h('h2', {}, placeName()), h('p', { class: 'sub' }, !list.length && waiting() ? 'Les ventes arrivent' : `${plural(list.length, 'vente')} ${where()}`), backToZone(),
     h('div', { class: 'bar-row' },
       h('select', { 'aria-label': 'Trier les ventes', value: null, onchange: (e) => { state.sort = e.target.value; render(); } }, Object.entries(SORTS).map(([k, [l]]) => h('option', { value: k, selected: k === state.sort }, l))),
       list.length > 0 && h('button', { class: 'btn', onclick: () => download(list) }, 'Télécharger en CSV')),
@@ -112,7 +123,8 @@ function salesView() {
 }
 const describe = (s) => [KIND_LABEL[s.kind], s.area ? m2(s.area) : '', s.rooms ? plural(s.rooms, 'pièce') : ''].filter(Boolean).join(', ');
 export function saleRow(s, extra) {
-  return h('button', { onpointerenter: () => highlight(s.parcel), onpointerleave: () => highlight(null), onfocus: () => highlight(s.parcel), onblur: () => highlight(null), 'data-parcel': s.parcel, onclick: () => { const from = { center: map.getCenter(), zoom: map.getZoom() }, at = s.lon !== null ? [s.lon, s.lat] : null; selectParcel(s.parcel, null, at); if (at) { state.origin = from; map.easeTo({ center: at, zoom: Math.max(from.zoom, 17), offset: [0, -hidden() / 2] }); } } },
+  return h('button', { onpointerenter: () => highlight(s.parcel), onpointerleave: () => highlight(null), onfocus: () => highlight(s.parcel), onblur: () => highlight(null), 'data-parcel': s.parcel,
+      onclick: () => { const from = { center: map.getCenter(), zoom: map.getZoom() }, at = s.lon !== null ? [s.lon, s.lat] : null; selectParcel(s.parcel, null, at); if (at) { state.origin = from; map.easeTo({ center: at, zoom: Math.max(from.zoom, 17), offset: [0, -hidden() / 2] }); } } },
     h('b', {}, s.addr || 'Adresse non précisée'), h('b', {}, eur(s.price)),
     h('span', {}, describe(s)), h('span', {}, s.ppm2 ? eurm2(s.ppm2) : ''),
     h('span', {}, extra || day(s.date)), h('span', {}, s.city));
@@ -136,6 +148,19 @@ function cityMedian({ com, kind }) {
   const l = all.filter((o) => o.kind === kind && o.com === com && usable(o));
   return l.length >= 10 ? median(l.map((o) => o.ppm2)) : null;
 }
+let fiche = null; // module des environs, lu à la première fiche
+export const loadFiche = () => (fiche ??= import('./fiche.js').catch((e) => { fiche = null; throw e; }));
+let around = null; // { id, el } de la fiche ouverte
+function surroundings(id, at) {
+  if (around?.id === id) return around.el;
+  const mine = (around = { id, el: h('p', { class: 'sub' }, 'Chargement des environs…') });
+  loadFiche().then((m) => { const el = m.parcelContext(id, at); el.querySelector('h3').ariaLevel = phone() ? 2 : 3; mine.el.replaceWith(el); mine.el = el; }, (e) => {
+    console.warn(e);
+    if (around === mine) around = null;
+    mine.el.replaceChildren('Les environs n’ont pas pu être chargés. ', h('button', { class: 'link', onclick: () => render() }, 'Réessayer'));
+  });
+  return mine.el;
+}
 function parcelView() {
   const id = state.parcel, sales = all.filter((s) => s.parcels.includes(id)).sort(SORTS.date[1]);
   const code = id.slice(0, 5), c = communes.get(code), s0 = sales[0];
@@ -149,7 +174,7 @@ function parcelView() {
   const loading = !c || c.status === 'loading';
   const area = state.parcelInfo?.contenance;
   const out = [h('p', { class: 'ficheTop' }, h('button', { class: 'back', onclick: () => selectParcel(null) }, 'Résultats'), at && h('button', { class: 'btn save', 'aria-pressed': String(isSaved(id)), onclick: () => toggleSaved(id, label, at) }, isSaved(id) ? 'Enregistré' : 'Enregistrer')),
-    h('h2', {}, label),
+    h('h2', { 'aria-level': phone() ? 1 : null }, label), // sur téléphone, le titre du site est masqué par la fiche
     h('p', { class: 'sub' }, `Section ${id.slice(8, 10).replace(/^0/, '')}, parcelle ${+id.slice(10)}${area ? `, ${m2(area)}` : ''}. Référence ${id}.`),
     at && h('p', { class: 'links' }, h('a', { href: `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${at[1]},${at[0]}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir la rue'),
       h('a', { href: `https://www.geoportail.gouv.fr/carte?c=${at[0]},${at[1]}&z=19&permalink=yes`, target: '_blank', rel: 'noopener noreferrer' }, 'Géoportail'),
@@ -173,7 +198,7 @@ function parcelView() {
       s.parcels.length > 1 && h('p', { class: 'sub' }, `Vente portant sur ${s.parcels.length} parcelles.`),
       s.note && h('span', { class: 'flag' }, NOTES[s.note])));
   });
-  if (at) out.push(parcelContext(id, at));
+  if (at) out.push(surroundings(id, at));
   return out;
 }
 
@@ -186,7 +211,8 @@ function communeView() {
   return h('div', {}, h('h2', {}, p.name), h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
     dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${/^Les? /.test(p.name) ? p.name.replace(/^Le /, 'du ').replace(/^Les /, 'des ') : (/^[AEIOUYÉÈÎ]/.test(p.name) ? 'd’' : 'de ') + p.name}`)),
     h('table', { class: 'profile' }, h('thead', {}, h('tr', {}, h('th', {}, 'Indicateur'), h('th', {}, 'Ici'), h('th', {}, 'France'))),
-      grouped(rows).map(([g, list]) => h('tbody', {}, h('tr', { class: 'rubrique' }, h('th', { colspan: 3, scope: 'colgroup' }, g)), list.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france)))))),
+      grouped(rows).map(([g, list]) => h('tbody', {}, h('tr', { class: 'rubrique' }, h('th', { colspan: 3, scope: 'colgroup' }, g)),
+          list.map((r) => h('tr', { title: r.note }, h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''), h('td', {}, h('b', {}, r.value)), h('td', {}, r.france)))))),
     small && h('p', {}, h('b', {}, 'Petite ville de demain. '), 'L’État aide la commune à rénover son centre.'),
     wines.length > 0 && h('details', {}, h('summary', {}, `${plural(wines.length, 'appellation')} d’origine`), h('p', {}, wines.join(', ')), h('p', { class: 'src' }, 'Source : INAO, vins, fromages et autres produits.')),
     dep && page && h('p', {}, h('a', { href: `acheter/#c=${p.code}` }, 'Comparer avec d’autres communes')),
@@ -198,14 +224,18 @@ function setThemeKey(k) { state.theme = k; paintNational(); render(); writeHash(
 function nationalView() {
   const m = natMetric(), label = KINDS[['logement', 'maison', 'appartement'][m]].label.toLowerCase(), th = themed() && THEMES[state.theme];
   const out = [h('h2', {}, 'Combien se vendent vraiment les biens, rue par rue'), h('p', { class: 'sub' }, 'Cherchez une adresse, ou zoomez jusqu’aux parcelles pour lire chaque vente publiée par l’administration fiscale.'),
-    h('p', { class: 'actions' }, h('button', { class: 'btn main', onclick: () => { openSheet(false); locate.trigger(); } }, 'Voir autour de moi'), h('button', { class: 'btn', onclick: () => { state.tab = 'estimer'; drawTarget(); render(true); openSheet(true); } }, 'Estimer un bien'), h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat')), savedView()];
+    h('p', { class: 'actions' }, h('button', { class: 'btn main', onclick: () => { openSheet(false); locate.trigger(); } }, 'Voir autour de moi'),
+        h('button', { class: 'btn', onclick: () => { state.tab = 'estimer'; drawTarget(); render(true); openSheet(true); } }, 'Estimer un bien'), h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat')), savedView()];
   if (stats) {
-    out.push(h('label', { class: 'theme' }, 'Colorer la carte selon', h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } }, Object.entries(THEMES).filter(([k]) => k === 'prix' || k === 'tend' || !indic || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
+    out.push(h('label', { class: 'theme' }, 'Colorer la carte selon',
+        h('select', { id: 'theme-select', onchange: (e) => { setThemeKey(e.target.value); $('theme-select')?.focus(); } },
+            Object.entries(THEMES).filter(([k]) => k === 'prix' || k === 'tend' || !indic || indic.has(k)).map(([k, x]) => h('option', { value: k, selected: k === state.theme }, x.label)))));
     if (th) out.push(h('p', { class: 'note' }, `${th.note} Source : ${th.src}.`));
     else if (!['logement', 'maison', 'appartement'].includes(state.f.type)) out.push(h('p', { class: 'flag' }, `À cette échelle, la carte montre les logements. Zoomez pour voir : ${KINDS[state.f.type].label.toLowerCase()}.`));
     const rows = Object.keys(family() === 'b' ? indic.departments(state.theme) : stats.dep).map((c) => [c, areaValue('dep', c)]).filter(([c, v]) => v !== null && deps?.[c]).sort((a, b) => b[1] - a[1]);
     out.push(h('h3', {}, th ? `${th.label} par département` : `Prix médian des ${label} par département`), h('table', {}, h('thead', {}, h('tr', {}, ['Département', family() === 'e' ? 'Variation' : th ? 'Moyenne' : '€/m²', ...(th ? [] : ['Ventes'])].map((x) => h('th', {}, x)))),
-      h('tbody', {}, rows.map(([c, v]) => h('tr', {}, h('td', {}, h('i', { class: 'swatch', style: `background:var(--${family()}${areaClass('dep', c, v)})` }), h('button', { onclick: () => goDep(c) }, deps[c].name)), h('td', {}, th ? th.f(v) : n0(v)), th ? null : h('td', {}, n0(stats.dep[c][m + 3])))))),
+      h('tbody', {}, rows.map(([c, v]) => h('tr', {}, h('td', {}, h('i', { class: 'swatch', style: `background:var(--${family()}${areaClass('dep', c, v)})` }), h('button', { onclick: () => goDep(c) }, deps[c].name)),
+          h('td', {}, th ? th.f(v) : n0(v)), th ? null : h('td', {}, n0(stats.dep[c][m + 3])))))),
       family() === 'e' ? null : h('p', { class: 'note' }, th ? 'Moyenne des communes, pondérée par leur population.' : `Ventes de ${stats.years[0]} à ${stats.years.at(-1)}.`));
   }
   out.push(h('h3', {}, 'Outre-mer'), h('p', { class: 'links' }, ['971', '972', '973', '974'].map((c) => h('button', { class: 'link', onclick: () => goDep(c) }, { 971: 'Guadeloupe', 972: 'Martinique', 973: 'Guyane', 974: 'La Réunion' }[c]))));
@@ -213,8 +243,10 @@ function nationalView() {
 }
 /** Filtres actifs, retirables un par un. */
 function chips() {
-  const names = { from: (v) => `Depuis ${v}`, to: (v) => `Jusqu’à ${v}`, priceMin: (v) => `Dès ${eur(v)}`, priceMax: (v) => `Max. ${eur(v)}`, areaMin: (v) => `Dès ${m2(v)}`, areaMax: (v) => `Max. ${m2(v)}`, roomsMin: (v) => `${v} pièces et plus`, roomsMax: (v) => `${v} pièces max.`, landMin: (v) => `Terrain dès ${m2(v)}`, landMax: (v) => `Terrain max. ${m2(v)}`, ppmMin: (v) => `Dès ${eurm2(v)}`, ppmMax: (v) => `Max. ${eurm2(v)}` };
-  $('chips').replaceChildren(...NUM_KEYS.filter((k) => state.f[k] != null).map((k) => h('button', { type: 'button', 'aria-label': `Retirer le filtre : ${names[k](state.f[k])}`, onclick: () => { state.f[k] = null; controls.grid(); changed(); } }, names[k](state.f[k]), h('span', { 'aria-hidden': 'true' }, ' ×'))));
+  const names = { from: (v) => `Depuis ${v}`, to: (v) => `Jusqu’à ${v}`, priceMin: (v) => `Dès ${eur(v)}`, priceMax: (v) => `Max. ${eur(v)}`, areaMin: (v) => `Dès ${m2(v)}`, areaMax: (v) => `Max. ${m2(v)}`,
+      roomsMin: (v) => `${v} pièces et plus`, roomsMax: (v) => `${v} pièces max.`, landMin: (v) => `Terrain dès ${m2(v)}`, landMax: (v) => `Terrain max. ${m2(v)}`, ppmMin: (v) => `Dès ${eurm2(v)}`, ppmMax: (v) => `Max. ${eurm2(v)}` };
+  $('chips').replaceChildren(...NUM_KEYS.filter((k) => state.f[k] != null).map((k) => h('button',
+      { type: 'button', 'aria-label': `Retirer le filtre : ${names[k](state.f[k])}`, onclick: () => { state.f[k] = null; controls.grid(); changed(); } }, names[k](state.f[k]), h('span', { 'aria-hidden': 'true' }, ' ×'))));
 }
 function toggleSaved(id, label, at) {
   const list = store.get('saved');
