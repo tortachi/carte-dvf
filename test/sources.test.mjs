@@ -50,6 +50,7 @@ test('chaque module de la carte est préchargé', () => {
         'fiche.js',
         'permis.js',
         'sitadel.js',
+        'points.js',
         'ecoles.js',
         'immeuble.js',
         'argile.js',

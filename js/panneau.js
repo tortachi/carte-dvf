@@ -57,8 +57,32 @@ export function sheetDrag() {
     setSheet({ peek: 'half', half: 'full', full: 'peek' }[panel.dataset.snap]);
   };
 }
+/** Remplace le contenu sans détacher ce qui reste : un clic ou une saisie en cours n'est pas coupé quand des données arrivent. */
+function show(view, kids) {
+  for (const old of [...view.childNodes]) if (!kids.includes(old)) old.remove();
+  kids.forEach((k, i) => view.childNodes[i] !== k && view.insertBefore(k, view.childNodes[i] ?? null));
+}
 const TITLE = document.title;
+let pressed = false,
+  late = false;
+/** Un bouton remplacé entre l'appui et le relâchement perdrait son clic : l'affichage attend la fin du geste. */
+export function holdWhilePressed() {
+  const free = () => {
+    pressed = false;
+    if (late) render();
+  };
+  $('panel').addEventListener('pointerdown', (e) => {
+    pressed = !!e.target.closest('button, a, summary') && !e.target.closest('[role=slider]');
+  });
+  addEventListener('click', () => (pressed = false), true); // avant l'action du bouton, qui peut changer l'affichage
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => setTimeout(free));
+}
 export function render(top) {
+  if (pressed) {
+    late = true;
+    return;
+  }
+  late = false;
   const view = $('view');
   view.classList.toggle('stale', waiting() && !state.parcel);
   let kids;
@@ -67,7 +91,7 @@ export function render(top) {
   else if (state.tab === 'estimer') kids = [estimateView()];
   else if (!isLocal()) kids = nationalView();
   else kids = [state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
-  view.replaceChildren(...[kids].flat().filter(Boolean));
+  show(view, [kids].flat().filter(Boolean));
   if (top === true) $('panel').scrollTop = 0;
   $('panel').classList.toggle('fiche', !!state.parcel);
   $('controls').hidden = !!state.parcel || state.tab === 'estimer' || (state.tab === 'commune' && isLocal());

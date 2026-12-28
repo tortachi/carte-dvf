@@ -30,7 +30,7 @@ La fabrication commence aussitôt. Lors de l'essai, elle a pris 16 minutes et 2,
 docker compose logs -f fabrique   # Ctrl + C pour quitter, la fabrication continue
 ```
 
-Le site est utilisable quand s'affiche « Site à jour ». La fabrication continue ensuite seule avec les bases d'adresses (environ 5 minutes) et de diagnostics énergétiques (environ 1 h 40). Rien à attendre : jusque-là, ces deux recherches passent par les services en direct.
+Le site est utilisable quand s'affiche « Site à jour ». La fabrication continue ensuite seule avec les bases d'adresses (environ 5 minutes) et de diagnostics énergétiques (environ 1 h 30). Rien à attendre : jusque-là, ces deux recherches passent par les services en direct.
 
 ## 3. Le relier à Tailscale
 
@@ -69,7 +69,7 @@ Votre copie contient tout ce que contient le site public, et cinq sources de plu
 | Carte des sols argileux | 120 Mo | s'affiche même si data.gouv.fr est en panne |
 | Écoles, résultats, collèges de secteur | 35 Mo | s'affichent même si l'Éducation nationale est en panne |
 | Adresses de France (26 millions) | 1,2 Go | ce que vous tapez dans la recherche reste chez vous |
-| Diagnostics énergétiques (16 millions) | environ 4 Go | réponse immédiate, même si l'ADEME est en panne |
+| Diagnostics énergétiques (16 millions) | environ 3 Go | réponse immédiate, même si l'ADEME est en panne |
 
 La fiche d'une parcelle indique la date de la copie des écoles, des permis et des diagnostics. L'ADEME publie avec environ trois semaines de retard : la date affichée est celle du dernier diagnostic publié. Si une copie manque ou ne se lit pas, le site interroge le service en direct, sauf pour les sols argileux.
 
@@ -92,7 +92,7 @@ Restent demandés en direct : le fond de carte, l'urbanisme, les risques à l'ad
 
 Une mise à jour ne relit que les données dont le script a changé, et le site reste ouvert pendant ce temps. Si le dépôt devient privé, `git` demandera de vous connecter à GitHub ; le site, lui, continue sans rien demander.
 
-Rien n'est à sauvegarder : tout se refabrique. Vos biens enregistrés sont dans votre navigateur, pas sur le serveur.
+Rien n'est à sauvegarder : tout se refabrique. Vos biens enregistrés et vos notes sont dans votre navigateur, pas sur le serveur : « Sauvegarder mes biens », sur l'accueil, en fait un fichier.
 
 ## Réglages
 

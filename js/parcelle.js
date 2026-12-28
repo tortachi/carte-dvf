@@ -8,6 +8,7 @@ import { phone, selectParcel } from './carte.js';
 import { estimateFrom } from './estimation.js';
 import { render } from './panneau.js';
 import { describe, SORTS } from './ventes.js';
+import { annotated, MAX, STAGES, VIEWS } from './carnet.js';
 
 const NOTES = {
   nature: 'Ce n’est pas une vente classique : elle ne compte pas dans les médianes.',
@@ -49,6 +50,71 @@ function surroundings(id, at) {
     },
   );
   return mine.el;
+}
+const savedItem = (id) => store.get('saved').find((x) => x.id === id);
+let notes = null; // { id, el } : le même bloc est repris à chaque affichage, pour ne pas couper la saisie
+/** Notes de visite d'un bien enregistré ; chaque changement est gardé aussitôt. */
+function notebook(id, at, sale) {
+  if (notes?.id === id) return notes.el;
+  const x = savedItem(id),
+    said = h('p', { class: 'note', role: 'status' }, 'Gardé sur cet appareil seulement.');
+  const keep = (k, v) => {
+    const ok = store.set(
+      'saved',
+      store.get('saved').map((o) => (o.id === id ? { ...o, [k]: v || undefined, t: Date.now() } : o)),
+    );
+    said.textContent = ok ? 'Noté. Gardé sur cet appareil seulement.' : 'Votre navigateur bloque l’enregistrement sur cet appareil.';
+    check.hidden = !(savedItem(id)?.asked > 0);
+  };
+  const choice = (label, key, list) =>
+    h(
+      'label',
+      {},
+      label,
+      h(
+        'select',
+        { onchange: (e) => keep(key, e.target.value) },
+        ['', ...list].map((v) => h('option', { value: v, selected: v === (x[key] ?? '') }, v || 'À choisir')),
+      ),
+    );
+  const check = h(
+    'button',
+    { type: 'button', class: 'link', hidden: !(x.asked > 0), onclick: () => estimateFrom(sale, at, savedItem(id).asked) },
+    'Ce prix est-il juste ?',
+  );
+  const el = h(
+    'details',
+    { class: 'notes', open: true },
+    h('summary', {}, 'Mes notes'),
+    h(
+      'div',
+      { class: 'est' },
+      choice('Étape', 'stage', STAGES),
+      choice('Avis', 'view', VIEWS),
+      h(
+        'label',
+        { class: 'wide' },
+        'Prix demandé (€)',
+        h('input', {
+          type: 'number',
+          min: 0,
+          inputmode: 'numeric',
+          value: x.asked ?? '',
+          oninput: (e) => keep('asked', Math.round(+e.target.value)),
+        }),
+      ),
+      h(
+        'label',
+        { class: 'wide' },
+        'Notes de visite',
+        h('textarea', { rows: 4, maxlength: 4000, value: x.note ?? '', oninput: (e) => keep('note', e.target.value) }),
+      ),
+    ),
+    check,
+    said,
+  );
+  notes = { id, el };
+  return el;
 }
 export function parcelView() {
   const id = state.parcel,
@@ -116,6 +182,7 @@ export function parcelView() {
         ),
         h('button', { class: 'link', style: 'padding:0', onclick: () => estimateFrom(s0, at) }, 'Estimer ici'),
       ),
+    at && isSaved(id) && notebook(id, at, s0),
   ];
   if (!sales.length)
     out.push(
@@ -177,8 +244,14 @@ export function parcelView() {
   return out;
 }
 export function toggleSaved(id, label, at) {
-  const list = store.get('saved');
-  const ok = store.set('saved', isSaved(id) ? list.filter((x) => x.id !== id) : [{ id, label, at }, ...list].slice(0, 50));
+  const list = store.get('saved'),
+    had = list.find((x) => x.id === id);
+  if (had && annotated(had) && !confirm(`Retirer « ${had.label} » efface aussi vos notes. Continuer ?`)) return;
+  if (!had && list.length >= MAX) return status(`${MAX} biens au plus : retirez-en un d’abord.`);
+  const ok = store.set('saved', had ? list.filter((x) => x.id !== id) : [{ id, label, at, t: Date.now() }, ...list]);
   if (!ok) status('Votre navigateur bloque l’enregistrement sur cet appareil.');
+  notes = null;
   render();
 }
+/** Un carnet repris d'un fichier remplace peut-être les notes affichées. */
+export const refreshNotes = () => (notes = null);

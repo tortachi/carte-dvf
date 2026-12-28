@@ -5,7 +5,7 @@ import { isLocal, map, NUM_KEYS, state, store, writeHash } from './etat.js';
 import { prepare, refresh, status, YEARS } from './donnees.js';
 import { drawHint, drawTarget, drawZone, eraseZone, phone, selectParcel, stopDraw, stopPick, syncTools } from './carte.js';
 import { closeLayers, layersPanel } from './couches.js';
-import { openSheet, setSheet, sheetDrag } from './panneau.js';
+import { openSheet, setSheet, holdWhilePressed, sheetDrag } from './panneau.js';
 import { suggest } from './recherche.js';
 
 /* ---------- Commandes ---------- */
@@ -142,6 +142,7 @@ export function controls() {
     snap = null;
   });
   sheetDrag();
+  holdWhilePressed();
   $('t-layers').onclick = () => {
     const box = $('layers'),
       open = box.hidden;
