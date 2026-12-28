@@ -94,7 +94,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 ## Ce qui manque, et pourquoi
 
-- **Géorisques** : le service revient de maintenance. Fin décembre 2026, le rapport à l'adresse échouait encore plus d'une fois sur deux ; le site réessaie, puis donne les risques recensés dans la commune.
+- **Géorisques** : le service revient de maintenance. Le rapport à l'adresse échoue encore par moments ; le site réessaie, puis donne les risques recensés dans la commune.
 - **Inondations** : les zones de Vigicrues ne couvrent que certains cours d'eau surveillés. Hors zone ne veut pas dire sans risque.
 - **Permis de construire** : le registre ne reprend que les projets créant un logement ou un local, les lotissements et les démolitions. Le nom des demandeurs n'est jamais demandé.
 - **Recul du trait de côte, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, Atmo France).

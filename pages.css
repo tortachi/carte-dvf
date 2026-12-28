@@ -77,6 +77,9 @@ footer p { border-top: 1px solid var(--line); padding-top: 16px; }
   .none { white-space: normal; }
   .near { columns: 1; }
 }
+/* Tant qu'un formulaire se dessine, la suite reste invisible : rien ne saute sous les yeux. */
+.form:empty ~ :not(noscript) { visibility: hidden; }
+#nuage:empty { min-height: 1000px; }
 .verdict { font-size: 18px; margin: 24px 0 4px; }
 .axis { margin: 12px 0 4px; font-size: 14px; color: var(--ink-2); }
 .axis.x { text-align: right; margin: 2px 0 0; }

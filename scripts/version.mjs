@@ -15,14 +15,18 @@ export const stampJs = (s, v) => s.replace(/(\bfrom |\bimport[ (]|\bnew URL\()'(
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , dir, v] = process.argv;
   if (!dir || !/^\w+$/.test(v || '')) throw new Error('Usage : version.mjs <dossier> <version>');
-  const all = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith('.html') || /^js[\\/][\w-]+\.js$/.test(f));
+  const all = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith('.html') || /^(js[\\/][\w-]+|sw)\.js$/.test(f));
   let n = 0;
   await Promise.all(
     Array.from({ length: 16 }, async () => {
       while (all.length) {
         const f = join(dir, all.pop()),
           old = await readFile(f, 'utf8'),
-          s = f.endsWith('.js') ? stampJs(old, v) : stampHtml(old, v);
+          s = f.endsWith('sw.js')
+            ? old.replace("VERSION = 'dev'", `VERSION = '${v}'`)
+            : f.endsWith('.js')
+              ? stampJs(old, v)
+              : stampHtml(old, v);
         if (s !== old) {
           await writeFile(f, s);
           n++;

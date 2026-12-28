@@ -54,6 +54,7 @@ test('chaque module de la carte est préchargé', () => {
         'risques.js',
         'loyers.js',
         'communes.js',
+        'horsligne.js',
         'comparer.js',
         'relation.js',
       ].includes(f)
