@@ -12,6 +12,8 @@ export const FAMILIES = {
   equip: 'build-equipements.mjs',
   loyers: 'build-loyers.mjs',
 };
+/** Copies locales de services publics, faites seulement par une installation privée : « --copies » les ajoute. */
+export const COPIES = { argile: 'build-copie.mjs', ecoles: 'build-copie.mjs', permis: 'build-copie.mjs' };
 /** Le script et tous les fichiers du projet qu'il importe, de proche en proche. */
 export function sources(url, seen = new Set()) {
   if (seen.has(url.href)) return seen;
@@ -26,4 +28,5 @@ export function fingerprint(script) {
   return hash.digest('hex').slice(0, 16);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url))
-  for (const [k, f] of Object.entries(FAMILIES)) console.log(`${k}=${fingerprint(f)}`);
+  for (const [k, f] of Object.entries({ ...FAMILIES, ...(process.argv.includes('--copies') && COPIES) }))
+    console.log(`${k}=${fingerprint(f)}`);

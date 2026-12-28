@@ -27,4 +27,5 @@ data/indicateurs/
 .insee/
 data/loyers.json
 /comparer/
+data/copie/
 serveur/.env

@@ -2,7 +2,8 @@
 # Lance en même temps la fabrication des familles de données demandées, puis montre leurs journaux l'un après l'autre.
 # Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
 set -u
-declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers)
+declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers
+  [argile]=data:argile [ecoles]=data:ecoles [permis]=data:permis)
 declare -A PID
 dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
 for f in "$@"; do
@@ -15,7 +16,13 @@ for f in "$@"; do
   a=$(grep '^::warning::' "$dir/$f.log" | sed 's/^::warning:://' || true)
   # Les commerces en panne n'arrêtent pas la publication : les carreaux déjà en ligne sont repris.
   if [ $c -ne 0 ]; then
-    if [ "$f" = equip ]; then a='Commerces et services non actualisés'; echo "::warning::$a"; else echo "::error::$f : fabrication interrompue"; ko=1; fi
+    case "$f" in
+      equip) a='Commerces et services non actualisés' ;;
+      # Copie locale manquée : la précédente reste, ou le site interroge le service en direct.
+      argile | ecoles | permis) a="Copie « $f » non actualisée" ;;
+      *) a= ;;
+    esac
+    if [ -n "$a" ]; then echo "::warning::$a"; else echo "::error::$f : fabrication interrompue"; ko=1; fi
   fi
   if [ $c -eq 0 ] && [ -z "$a" ]; then echo "$f=1" >> "$out"; fi
   [ -z "$a" ] || alertes+="$a"$'\n'

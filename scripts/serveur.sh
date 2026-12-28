@@ -27,7 +27,7 @@ fi
 
 fabriquer() {
   local liste='' h f v ancien code sortie=/tmp/recolte.txt
-  h=$(node scripts/empreintes.mjs) || return 1
+  h=$(node scripts/empreintes.mjs --copies) || return 1
   # Une famille est relue si son script a changé ou si sa copie a vieilli.
   while IFS='=' read -r f v; do
     if [ "$(cat ".etat/$f" 2>/dev/null)" != "$v" ] || [ -n "$(find ".etat/$f" -mtime "+$((JOURS - 1))")" ]; then liste+=" $f"; fi

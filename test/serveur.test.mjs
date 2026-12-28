@@ -45,15 +45,15 @@ test('copie privée : une récolte réussie n’est jamais refaite, le site serv
   try {
     assert.equal(start(true), 1);
     assert.equal(readlinkSync(join(PUBLIC, 'courant')), 'attente'); // la page d'attente reste
-    assert.equal(harvests(), 6);
+    assert.equal(harvests(), 9);
     assert.equal(start(false), 0);
-    assert.equal(harvests(), 6);
+    assert.equal(harvests(), 9);
     const first = readlinkSync(join(PUBLIC, 'courant'));
-    assert.equal(readdirSync(join(PUBLIC, 'courant/data')).length, 6);
+    assert.equal(readdirSync(join(PUBLIC, 'courant/data')).length, 9);
     assert.ok(!existsSync(join(PUBLIC, 'reprise')));
     assert.equal(start(true), 1); // une mise à jour ratée laisse le site en place
     assert.equal(readlinkSync(join(PUBLIC, 'courant')), first);
-    assert.equal(harvests(), 6);
+    assert.equal(harvests(), 9);
   } finally {
     rmSync(dir, { recursive: true });
   }
