@@ -408,6 +408,12 @@ const TRIPS = {
     await p.until('prix dans l’adresse', () => location.hash.includes('prix=300000'));
     await p.see(/communes où 300/, '#ou');
     await p.choose('#f-tri', 'surface');
+    await p.until('tri dans l’adresse', () => location.hash.includes('tri=surface'));
+    // La première de ce tri n'a pas d'indicateurs dans les exemples : la comparaison doit quand même s'afficher.
+    await p.until('grandes surfaces d’abord', () => {
+      const l = [...document.querySelectorAll('#ou tbody tr')].map((r) => +r.cells[2].textContent.replace(/\D/g, ''));
+      return l.length > 1 && l.every((v, i) => !i || v <= l[i - 1]);
+    });
     await p.click('texte=Comparer');
     await p.see(/Prix des maisons/, '#comparer');
     await p.fill('#f-ajout', 'ajaccio');

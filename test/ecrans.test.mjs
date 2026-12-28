@@ -106,3 +106,8 @@ test('recherche : liste des adresses, choix au clavier', async () => {
   await input.fire('keydown', { key: 'ArrowDown' });
   assert.equal(list.hidden, true);
 });
+test('indicateurs : une commune sans aucune valeur publiée a un portrait vide, pas une erreur', async () => {
+  const { Indicators } = await import('../js/indicators.js');
+  const ind = new Indicators({ fields: ['loyA', 'pop'], years: {}, fr: {} }, {});
+  assert.deepEqual(ind.profile('2A330').rows, []);
+});
