@@ -53,6 +53,9 @@ test('chaque module de la carte est préchargé', () => {
         'argile.js',
         'risques.js',
         'loyers.js',
+        'communes.js',
+        'comparer.js',
+        'relation.js',
       ].includes(f)
     )
       assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);

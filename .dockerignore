@@ -1,0 +1,12 @@
+.git
+.insee
+node_modules
+data/*
+!data/departements.json
+prix
+acheter
+comparer
+mentions
+nouveautes
+404.html
+sitemap.xml

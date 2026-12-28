@@ -177,6 +177,7 @@ function savedView() {
             ),
           ),
         ),
+        list.length > 1 && h('p', {}, h('a', { href: 'comparer/#biens' }, 'Comparer ces biens')),
         h('p', { class: 'note' }, 'Gardés sur cet appareil seulement.'),
       )
     : null;

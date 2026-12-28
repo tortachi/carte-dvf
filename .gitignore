@@ -26,3 +26,5 @@ data/zfe-cadres.json
 data/indicateurs/
 .insee/
 data/loyers.json
+/comparer/
+serveur/.env

@@ -35,6 +35,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/context.js` | Couches publiques de la carte |
 | `js/fiche.js`, `js/permis.js` | Environs d'une parcelle, lus à la première fiche ouverte ; permis de construire |
 | `js/risques.js`, `js/argile.js`, `js/loyers.js` | Géorisques ; carte des sols argileux ; loyers observés |
+| `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
+| `serveur/`, `scripts/serveur.sh` | copie privée du site sur un serveur à soi, voir `docs/serveur.md` |
 | `js/acces.js` | Accès aux services publics, commun aux couches et à la fiche |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |

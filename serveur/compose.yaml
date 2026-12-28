@@ -1,0 +1,24 @@
+# Votre copie privée du site. Mode d'emploi : docs/serveur.md
+name: au-m2
+services:
+  site:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Cette machine seulement : ni Internet ni le réseau de la maison n'y ont accès. Tailscale fait le lien.
+    ports: ['127.0.0.1:${PORT:-8080}:80']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - public:/srv:ro
+  fabrique:
+    build:
+      context: ..
+      dockerfile: serveur/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:8080/}
+      JOURS: ${JOURS:-30}
+      COEURS: ${COEURS:-2}
+    volumes: ['public:/srv']
+volumes:
+  public:

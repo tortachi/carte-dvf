@@ -88,7 +88,8 @@ async function main() {
     // GitHub ne répond pas : on garde les entrées déjà en ligne.
     console.warn(`::warning::Nouveautés : PR illisibles (${e.message})`);
     news = await fetch(`${SITE}nouveautes/pr.json`)
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => r.json())
+      .catch(() => readFile(`${root}nouveautes/pr.json`, 'utf8').then(JSON.parse))
       .catch(() => []);
   }
   await mkdir(`${root}nouveautes`, { recursive: true });

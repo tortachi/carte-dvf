@@ -452,6 +452,29 @@ const TRIPS = {
     await p.click('texte=Utiliser ce prix');
     await p.click('texte=Retirer');
   },
+  async 'comparer des données'({ p }) {
+    await p.goto('comparer/');
+    await p.see(/Choisissez un autre lieu|sur \d+ départements/, '#nuage'); // un seul département préparé : le site le dit
+    await p.choose('#f-ou', '2A');
+    await p.see(/communes\./, '#nuage .verdict');
+    await p.eval(() => document.querySelector('#f-x').focus());
+    await p.choose('#f-x', 'loyA');
+    await p.until('choix dans l’adresse', () => location.hash === '#x=loyA&ou=2A');
+    assert.equal(await p.eval(() => document.activeElement.id), 'f-x');
+    await p.fill('#f-c', 'ajaccio');
+    await p.key('Enter');
+    await p.see(/Ajaccio : loyer des appartements.*Ouvrir sa page/, '#nuage .about');
+    await p.click('texte=Voir tous les chiffres');
+    await p.until('tableau des communes', () => document.querySelectorAll('#nuage tbody tr').length > 7);
+    await p.see(/Aucun bien enregistré/, '#biens');
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.click('texte=Enregistrer');
+    await p.goto('comparer/#biens');
+    await p.see(/Dernière vente.*Prix au m².*Commune Ajaccio/, '#biens');
+  },
   async 'pages par commune'({ p }) {
     const [dep] = (await readdir(`${dir}/prix`, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name === 'corse-du-sud');
     await p.goto(`prix/${dep.name}/`);

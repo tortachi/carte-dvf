@@ -1,6 +1,7 @@
 // Ouvre un site assemblé dans Chrome et vérifie que chaque écran s'affiche, sans erreur de script.
 // Usage : node scripts/essai.mjs [dossier] [latitude,longitude d'une ville présente dans les données]
 // Il dit seulement que tout s'ouvre ; scripts/parcours.mjs vérifie que chaque geste fait ce qu'il promet.
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openBrowser, serve } from './navigateur.mjs';
@@ -15,6 +16,10 @@ const SCREENS = [
   ['ventes d’une ville', `#c=${at},14`, `${text('#view', '/Prix médian/')} && !!document.querySelector('#view .hero')`],
   ['estimation', `#c=${at},14&o=estimer`, "!!document.querySelector('.est input')"],
   ['préparer un achat', 'acheter/', "document.querySelectorAll('#pret-form input').length > 2 && " + text('#pret', '/€/')],
+  // Cette page a besoin des indicateurs, absents quand un seul département est préparé : scripts/parcours.mjs l'essaie alors.
+  ...(existsSync(join(dir, 'data/indicateurs/resume.json'))
+    ? [['comparer des données', 'comparer/', "document.querySelectorAll('#nuage circle').length > 0"]]
+    : []),
   ['liste des communes', `prix/${dep}/`, "!!document.querySelector('.tools input') && document.querySelectorAll('tbody tr').length > 0"],
   ['page de commune', `prix/${dep}/${town}`, text('.hero', '/€/')],
 ];

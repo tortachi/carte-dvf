@@ -173,25 +173,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       # Mieux vaut garder l'ancien site que publier des données manquantes.
       - name: Contrôler les données
-        run: |
-          au_moins() { n=$(find "$2" -type f | wc -l); echo "$2 : $n fichiers"; [ "$n" -ge "$1" ] || { echo "::error::$2 est incomplet"; exit 1; }; }
-          au_moins 30000 data/ventes
-          au_moins 1500 data/index
-          au_moins 1500 data/equip
-          au_moins 15000 data/copro
-          au_moins 1500 data/mobile
-          au_moins 1500 data/accidents
-          au_moins 1300 data/lieux
-          au_moins 3000 data/velo
-          au_moins 120 data/indicateurs
-          au_moins 300 data/qpv
-          au_moins 18000 prix
-          for f in data/stats.json data/stats-com.json data/evolution.json data/communes.json data/qpv.json data/irve.json data/zfe.json data/zfe-cadres.json data/aoc.json data/indicateurs/resume.json data/departements.json sitemap.xml; do test -s "$f" || { echo "::error::$f manque"; exit 1; }; done
+        run: scripts/controle.sh
       - name: Assembler le site
         run: |
-          mkdir _site
-          cp -r index.html manifest.webmanifest icons sitemap.xml apercu.jpg style.css pages.css js vendor fonts data prix nouveautes mentions acheter 404.html _site/
-          node scripts/version.mjs _site "${GITHUB_SHA::8}"
+          scripts/assembler.sh _site "${GITHUB_SHA::8}"
           mo=$(du -sm --apparent-size _site | cut -f1); echo "Site : $mo Mo"
           du -sm --apparent-size _site/data/* _site/prix | sort -rn | head -12
           [ "$mo" -lt 900 ] || echo "::warning::Le site pèse $mo Mo ; GitHub Pages s'arrête à 1 000"
@@ -220,7 +205,7 @@ jobs:
           timeout: 600000
       - name: Vérifier le site en ligne
         run: |
-          for p in "" js/app.js data/indicateurs/resume.json manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json nouveautes/ mentions/ sitemap.xml; do
+          for p in "" js/app.js data/indicateurs/resume.json manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json comparer/ nouveautes/ mentions/ sitemap.xml; do
             curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}$p"
           done
 
