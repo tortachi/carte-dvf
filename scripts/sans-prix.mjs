@@ -44,6 +44,31 @@ export const around = (c, list) =>
     .slice(0, 10)
     .map(([, o]) => o);
 
+/** Aperçus des liens : les départements, et leurs communes les plus peuplées. Rend [identifiant, carte] ; sans prix, donc sans chiffre de prix. */
+export function unsoldPictures(unsold, names, count = 60) {
+  const under = 'Impôts, services, risques et vie sur place',
+    motto = 'Les données publiques, commune par commune',
+    all = Object.entries(unsold);
+  return [
+    ...all.map(([d, l]) => [d, { title: names[d], sub: 'Commune par commune', big: plural(l.length, 'commune'), under, motto, on: d }]),
+    ...all
+      .flatMap(([, l]) => l)
+      .filter((c) => c.people)
+      .sort((a, b) => b.people - a.people)
+      .slice(0, count)
+      .map((c) => [
+        c.code,
+        {
+          title: c.name,
+          sub: names[c.dep],
+          big: people(c.people),
+          under,
+          motto,
+          ...(c.dep.startsWith('97') ? {} : { at: [+c.lon.toFixed(3), +c.lat.toFixed(3)] }),
+        },
+      ]),
+  ];
+}
 const people = (n) => (n ? plural(n, 'habitant') : '');
 /** « near » : [{ href, name, people }]. */
 export function unsoldBody(c, { title, profile, risks, near }) {

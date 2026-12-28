@@ -80,7 +80,7 @@ export async function banner(card) {
   say(card.under, 70, 404, 34, room, { color: SOFT });
   if (card.more) say(card.more, 70, 456, 34, room);
   say('Au m²', 70, 566, 44, 200, { weight: 800 });
-  say('Les prix de vente réels, commune par commune', 212, 564, 27, 500, { color: SOFT });
+  say(card.motto ?? 'Les prix de vente réels, commune par commune', 212, 564, 27, 500, { color: SOFT });
   if (card.map) france(card.map, 730, 100, 400);
   return canvas;
 }

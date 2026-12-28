@@ -55,7 +55,7 @@ test('aperçu d’un lien : chaque page de commune ou de département nomme une 
   const page = { title: 'T', description: 'D', path: 'x/index.html', crumbs: [['X', null]], body: '' };
   assert.match(shell(page), /og:image" content="https:[^"]+\/apercu\.jpg"/);
   assert.match(shell({ ...page, picture: 'partage/33.jpg' }), /og:image" content="https:[^"]+\/partage\/33\.jpg"/);
-  assert.equal(src.match(/picture: `partage\//g).length, 2);
+  assert.equal(src.match(/picture: `partage\//g).length, 4); // communes et départements, avec ou sans prix
 });
 
 test('situer une commune : la phrase ne force jamais le trait, la courbe s’interrompt sans ventes', () => {
