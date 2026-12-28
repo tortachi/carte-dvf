@@ -1,17 +1,16 @@
 // Fiche d'une parcelle : ce que les services publics disent de ses environs. Module lu à la première fiche ouverte.
 import { distance, inPolygon, tilesIn } from './core.js';
 import {
-  ADEME,
   coproText,
   coproTiles,
   DPE,
-  DPE_FIELDS,
   equipment,
   GEO,
   json,
   lanes,
   latlon,
   managerText,
+  ratings,
   SCHOOL,
   tileLists,
   wfsBox,
@@ -205,9 +204,7 @@ const phones = async (at) => {
 };
 
 const energy = async (at) => {
-  const { results, total } = await json(
-    `${ADEME}?size=500&geo_distance=${at[0]},${at[1]},300&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`,
-  );
+  const { results, total } = await ratings(`geo_distance=${at[0]},${at[1]},300`, { autour: `${at[0]},${at[1]},300` }, 500);
   const all = results.filter((r) => DPE[r.etiquette_dpe] && r._geopoint).map((r) => ({ ...r, d: distance(...at, ...latlon(r._geopoint)) }));
   if (!all.length) return ['aucun diagnostic voisin', h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
   const count = Object.keys(DPE).map((k) => [k, all.filter((r) => r.etiquette_dpe === k).length]);
@@ -662,7 +659,7 @@ const SECTIONS = [
   { title: 'Risques connus', src: 'Géorisques (BRGM, ministère de la Transition écologique), IGN', fn: officialRisks },
   { title: 'Inondation et pente', src: 'Vigicrues, IGN, Géoportail de l’urbanisme', fn: risks },
   { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism },
-  { title: 'Énergie', src: 'ADEME', fn: energy },
+  { title: 'Énergie', src: 'ADEME', fn: energy, copy: 'dpe' },
   { title: 'Bâtiment', src: 'IGN et DGFiP, Anah', fn: estate },
   { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },

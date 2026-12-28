@@ -24,6 +24,8 @@
     "start": "python3 -m http.server 8000",
     "data:argile": "node scripts/build-copie.mjs argile",
     "data:ecoles": "node scripts/build-copie.mjs ecoles",
-    "data:permis": "node scripts/build-copie.mjs permis"
+    "data:permis": "node scripts/build-copie.mjs permis",
+    "base:adresses": "node scripts/build-adresses.mjs",
+    "base:dpe": "node scripts/build-dpe.mjs"
   }
 }

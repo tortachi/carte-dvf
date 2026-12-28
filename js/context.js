@@ -1,12 +1,10 @@
 // Couches publiques de la carte et leurs points lus en direct.
 import { boxOf, tilesIn } from './core.js';
 import {
-  ADEME,
   cap,
   coproText,
   coproTiles,
   DPE,
-  DPE_FIELDS,
   eduUrl,
   equipment,
   GEO,
@@ -14,6 +12,7 @@ import {
   lanes,
   latlon,
   managerText,
+  ratings,
   SCHOOL,
   tileLists,
   wfsBox,
@@ -553,8 +552,10 @@ const point = (coordinates, properties) => ({ type: 'Feature', geometry: { type:
 /** Points d'une couche en direct dans le cadre [ouest, sud, est, nord]. */
 export async function livePoints(id, [w, s, e, n], signal) {
   if (id === 'dpe') {
-    const { results } = await json(
-      `${ADEME}?size=1500&bbox=${[w, s, e, n].map((x) => x.toFixed(5))}&select=${DPE_FIELDS}&sort=-date_etablissement_dpe`,
+    const { results } = await ratings(
+      `bbox=${[w, s, e, n].map((x) => x.toFixed(5))}`,
+      { cadre: [w, s, e, n].map((x) => x.toFixed(5)) },
+      1500,
       signal,
     );
     // Les diagnostics d'un même immeuble partagent un point : on affiche leur classe médiane.

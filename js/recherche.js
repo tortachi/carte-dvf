@@ -1,16 +1,24 @@
 // Recherche d’adresse, de commune ou de parcelle.
 import { h } from './ui.js';
-import { parcelPoint } from './acces.js';
+import { base, json, parcelPoint } from './acces.js';
+import { first } from './copie.js';
 import { map, store } from './etat.js';
 import { status } from './donnees.js';
 
 const GEOCODE = 'https://data.geopf.fr/geocodage/search';
 /* ---------- Recherche ---------- */
 export async function geocode(q, index = 'address') {
-  const near = map.getZoom() > 9 ? `&lon=${map.getCenter().lng.toFixed(3)}&lat=${map.getCenter().lat.toFixed(3)}` : '';
-  const r = await fetch(`${GEOCODE}?q=${encodeURIComponent(q)}&index=${index}&limit=6&autocomplete=1${near}`);
-  if (!r.ok) throw new Error(r.status);
-  return (await r.json()).features.map(({ geometry, properties: p }) => ({
+  const near = map.getZoom() > 9 && { lon: map.getCenter().lng.toFixed(3), lat: map.getCenter().lat.toFixed(3) };
+  const live = () => json(`${GEOCODE}?${new URLSearchParams({ q, index, limit: 6, autocomplete: 1, ...near })}`);
+  const answer = await first(
+    'adresses',
+    async () => {
+      const r = await base('adresses', 'adresse', { q, ...near });
+      return r.features.length ? r : live(); // le service de l'IGN tolère mieux les fautes de frappe
+    },
+    live,
+  );
+  return answer.features.map(({ geometry, properties: p }) => ({
     center: geometry.coordinates,
     label: p.label || p.city,
     sub: p.type === 'municipality' ? `Commune, ${p.context}` : p.context || '',

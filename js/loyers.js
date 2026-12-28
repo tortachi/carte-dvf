@@ -1,5 +1,5 @@
 // « Combien louer ce bien ? » : loyers observés par les observatoires locaux, là où il y en a un.
-import { GEO, json } from './acces.js';
+import { addressAt, json } from './acces.js';
 import { eur, h, plural } from './ui.js';
 
 let data = null;
@@ -44,7 +44,6 @@ export function rentText(r, b, price) {
   ];
 }
 export async function rentBlock(b, price) {
-  const [lon, lat] = b.point,
-    [d, place] = await Promise.all([observed(), json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`)]);
-  return rentText(rentFor(d, place.features[0]?.properties.citycode, b), b, price);
+  const [d, place] = await Promise.all([observed(), addressAt(b.point)]);
+  return rentText(rentFor(d, place?.citycode, b), b, price);
 }

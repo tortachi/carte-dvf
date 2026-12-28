@@ -6,7 +6,7 @@ set -u
 # Chaque cœur employé demande environ 1 Go de mémoire : COEURS limite leur nombre.
 if [ -n "${COEURS:-}" ] && [ -z "${LIMITE:-}" ] && taskset -c "0-$((COEURS - 1))" true 2>/dev/null; then LIMITE=1 exec taskset -c "0-$((COEURS - 1))" "$0" "$@"; fi
 cd "$(dirname "$0")/.."
-PUBLIC=${PUBLIC:-/srv}; JOURS=${JOURS:-30}
+PUBLIC=${PUBLIC:-/srv}; JOURS=${JOURS:-30}; export BASES=${BASES:-oui}
 mkdir -p "$PUBLIC/etat" .etat
 
 # Récolte faite mais pas encore publiée : on la reprend, même si le conteneur a été recréé.
@@ -61,9 +61,25 @@ fabriquer() {
   echo "Site à jour : version $v"
 }
 
+# Bases lues par le service (serveur/api.mjs), faites une fois le site ouvert. En attendant, il interroge les services en direct.
+bases() {
+  local b f code=0
+  [ "$BASES" = oui ] || return 0
+  mkdir -p "$PUBLIC/bases"
+  for b in adresses dpe; do
+    f=$PUBLIC/bases/$b.sqlite
+    if [ -e "$f" ] && [ -z "$(find "$f" -mtime "+$((JOURS - 1))")" ]; then continue; fi
+    echo "Base « $b » : lecture"
+    npm run -s "base:$b" -- "$f" || { echo "Base « $b » non actualisée"; code=1; }
+  done
+  return $code
+}
+
 while :; do
   if fabriquer; then pause=$((JOURS * 86400)); else pause=21600; echo "Mise à jour manquée : le site garde sa version précédente. Nouvel essai dans 6 heures."; fi
-  [ "${1:-}" != --une-fois ] || exit $((pause == 21600))
+  site=$pause
+  bases || pause=21600
+  [ "${1:-}" != --une-fois ] || exit $((site == 21600))
   # Attendre sans bloquer l'arrêt du conteneur.
   sleep "$pause" & wait $!
 done

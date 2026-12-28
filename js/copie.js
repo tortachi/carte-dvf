@@ -26,5 +26,7 @@ export async function first(k, local, live) {
     }
   return live();
 }
+/** Retient la date annoncée par une base du serveur avec sa réponse. */
+export const dated = (k, date) => copyOf(k) && date && held.set(k, date);
 /** Date de la copie qui a servi à la dernière lecture, ou null si le service a répondu en direct. */
 export const servedBy = (k) => (missed.has(k) ? null : copyOf(k));

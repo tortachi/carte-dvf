@@ -33,7 +33,7 @@ test('copie privée : une récolte réussie n’est jamais refaite, le site serv
     writeFileSync(join(site, 'scripts/controle.sh'), '');
     writeFileSync(join(site, 'scripts/assembler.sh'), 'mkdir "$1"; cp -r data "$1/"');
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, 'npm'), `#!/bin/bash\ncase "$3" in data*) echo "$3" >> ${dir}/recoltes; echo x > "data/\${3/:/-}";; pages) ${broken ? 'exit 1' : ':'};; esac\n`); // prettier-ignore
+    writeFileSync(join(bin, 'npm'), `#!/bin/bash\ncase "$3" in data*) echo "$3" >> ${dir}/recoltes; echo x > "data/\${3/:/-}";; base*) echo "$3" >> ${dir}/bases; echo x > "$5";; pages) ${broken ? 'exit 1' : ':'};; esac\n`); // prettier-ignore
     chmodSync(join(bin, 'npm'), 0o755);
     const r = spawnSync('bash', [join(site, 'scripts/serveur.sh'), '--une-fois'], {
       env: { ...process.env, PUBLIC, PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: '' },
@@ -51,6 +51,9 @@ test('copie privée : une récolte réussie n’est jamais refaite, le site serv
     const first = readlinkSync(join(PUBLIC, 'courant'));
     assert.equal(readdirSync(join(PUBLIC, 'courant/data')).length, 9);
     assert.ok(!existsSync(join(PUBLIC, 'reprise')));
+    // Chaque base est faite une fois, puis gardée jusqu'à la prochaine échéance, hors du dossier servi.
+    assert.equal(readFileSync(join(dir, 'bases'), 'utf8'), 'base:adresses\nbase:dpe\n');
+    assert.deepEqual(readdirSync(join(PUBLIC, 'bases')), ['adresses.sqlite', 'dpe.sqlite']);
     assert.equal(start(true), 1); // une mise à jour ratée laisse le site en place
     assert.equal(readlinkSync(join(PUBLIC, 'courant')), first);
     assert.equal(harvests(), 9);

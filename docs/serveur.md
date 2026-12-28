@@ -10,7 +10,7 @@ Le site complet, sur votre machine, visible par vous seul grâce à Tailscale. I
 docker compose version   # doit afficher une version 2 ou plus
 tailscale status         # doit lister vos appareils
 free -h                  # 4 Go de mémoire au moins
-df -h ~                  # 20 Go libres au moins
+df -h ~                  # 30 Go libres au moins
 sudo tailscale serve status
 ```
 
@@ -30,7 +30,7 @@ La fabrication commence aussitôt. Lors de l'essai, elle a pris 16 minutes et 2,
 docker compose logs -f fabrique   # Ctrl + C pour quitter, la fabrication continue
 ```
 
-Elle est finie quand s'affiche « Site à jour ».
+Le site est utilisable quand s'affiche « Site à jour ». La fabrication continue ensuite seule avec les bases d'adresses (environ 5 minutes) et de diagnostics énergétiques (environ 1 h 40). Rien à attendre : jusque-là, ces deux recherches passent par les services en direct.
 
 ## 3. Le relier à Tailscale
 
@@ -61,17 +61,23 @@ Ouvrez ensuite l'adresse sur un appareil où Tailscale est activé.
 
 ## Ce qui est gardé chez vous
 
-Votre copie contient tout ce que contient le site public, et trois sources de plus, trop lourdes pour lui :
+Votre copie contient tout ce que contient le site public, et cinq sources de plus, trop lourdes pour lui :
 
 | Source | Place | Ce que cela change |
 | --- | --- | --- |
 | Permis de construire depuis 2013 | 380 Mo | réponse immédiate, au lieu d'une dizaine de secondes |
 | Carte des sols argileux | 120 Mo | s'affiche même si data.gouv.fr est en panne |
 | Écoles, résultats, collèges de secteur | 35 Mo | s'affichent même si l'Éducation nationale est en panne |
+| Adresses de France (26 millions) | 1,2 Go | ce que vous tapez dans la recherche reste chez vous |
+| Diagnostics énergétiques (16 millions) | environ 4 Go | réponse immédiate, même si l'ADEME est en panne |
 
-La fiche d'une parcelle indique la date de la copie des écoles et des permis. Si une copie manque ou ne se lit pas, le site interroge le service en direct pour ces deux sources.
+La fiche d'une parcelle indique la date de la copie des écoles, des permis et des diagnostics. L'ADEME publie avec environ trois semaines de retard : la date affichée est celle du dernier diagnostic publié. Si une copie manque ou ne se lit pas, le site interroge le service en direct, sauf pour les sols argileux.
 
-Restent demandés en direct : le fond de carte, la recherche d'adresse, l'urbanisme, les risques à l'adresse et les diagnostics énergétiques. Le collège de secteur a aussi besoin du service d'adresses de l'IGN pour connaître la rue.
+Une adresse introuvable dans la copie est aussi demandée à l'IGN, qui comprend mieux les fautes de frappe.
+
+La première lecture des diagnostics reprend où elle en était si la machine s'éteint. Les suivantes ne demandent que les nouveautés, et tout est relu une fois par an.
+
+Restent demandés en direct : le fond de carte, l'urbanisme, les risques à l'adresse, les bâtiments et la recherche par référence de parcelle.
 
 ## Au quotidien
 
@@ -98,6 +104,7 @@ Dans `serveur/.env`, une ligne par réglage, puis `docker compose up -d`.
 | `JOURS` | jours entre deux lectures des données | 30 |
 | `COEURS` | cœurs employés ; moins il y en a, moins il faut de mémoire | 2 |
 | `PORT` | port sur la machine | 8080 |
+| `BASES` | `non` pour se passer des bases d'adresses et de diagnostics | `oui` |
 
 ## En cas de souci
 
@@ -123,9 +130,9 @@ L'adresse devient `https://nuc.votre-reseau.ts.net:8443/` ; indiquez-la aussi da
 
 Une source publique était en panne. La version précédente reste servie, et un nouvel essai a lieu six heures plus tard, sans refaire ce qui a réussi. Pour réessayer tout de suite : `docker compose restart fabrique`.
 
-### « Copie … non actualisée » dans les messages
+### « Copie … non actualisée » ou « Base … non actualisée » dans les messages
 
-La source ne répondait pas. La copie précédente reste en service et le site fonctionne. Elle sera retentée à la prochaine lecture ; pour réessayer tout de suite : `docker compose restart fabrique`.
+La source ne répondait pas. La copie précédente reste en service et le site fonctionne. Une base est retentée six heures plus tard ; une copie, à la prochaine lecture. Pour réessayer tout de suite : `docker compose restart fabrique`.
 
 ### La fabrication s'arrête sans explication
 
