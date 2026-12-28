@@ -21,6 +21,7 @@ import { EQUIP } from './equip.js';
 import { antennas, building, coownerships, keyword, sectorOf } from './immeuble.js';
 import { around, crashes, crops, LIEUX, lowEmission, slope, slopeText, surface, toLine } from './autour.js';
 import { permitsAround } from './permis.js';
+import { officialRisks } from './risques.js';
 import { day, eur, h, m2, n0, plural } from './ui.js';
 
 /* ---------- Environnement d'une parcelle ---------- */
@@ -746,15 +747,6 @@ const risks = async (at) => {
         ? `Terrain couvert par un ${[...pm].map((s) => SUP[s].toLowerCase()).join(' et un ')}.`
         : 'Aucun plan de prévention des risques numérisé sur ce terrain. Cela ne prouve pas l’absence de risque.',
     ),
-    h(
-      'p',
-      {},
-      h(
-        'a',
-        { href: 'https://www.georisques.gouv.fr/', target: '_blank', rel: 'noopener noreferrer' },
-        'Obtenir le rapport complet sur Géorisques',
-      ),
-    ),
   ].filter(Boolean);
 };
 
@@ -763,7 +755,8 @@ const risks = async (at) => {
  * Chaque fonction rend d'abord ce résumé, puis le détail. « later » : service lent, interrogé seulement quand on déplie.
  */
 const SECTIONS = [
-  { title: 'Risques et terrain', src: 'Vigicrues, IGN, Géoportail de l’urbanisme', fn: risks },
+  { title: 'Risques connus', src: 'Géorisques (BRGM, ministère de la Transition écologique), IGN', fn: officialRisks },
+  { title: 'Inondation et pente', src: 'Vigicrues, IGN, Géoportail de l’urbanisme', fn: risks },
   { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism },
   { title: 'Énergie', src: 'ADEME', fn: energy },
   { title: 'Bâtiment', src: 'IGN et DGFiP, Anah', fn: estate },
@@ -778,7 +771,7 @@ const SECTIONS = [
 const cache = new Map();
 export const parcelContext = (id, at) => context(id, at, 'Autour de cette parcelle', SECTIONS);
 /** Ce qu'un acheteur doit vérifier à une adresse, sans connaître la parcelle. */
-export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0, 2));
+export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0, 3));
 /** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
 function context(id, at, heading, sections) {
   if (cache.has(id)) return cache.get(id);

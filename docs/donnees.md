@@ -66,6 +66,10 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - les [maisons France services](https://www.data.gouv.fr/datasets/liste-des-structures-labellisees-france-services) (ANCT), les [déchèteries](https://data.ademe.fr/datasets/sinoe-(r)-annuaire-des-decheteries-dma) (ADEME) et les [friches](https://www.data.gouv.fr/datasets/sites-references-dans-cartofriches) (Cerema), sans le nom de leur propriétaire ;
 - les [zones à faibles émissions](https://www.data.gouv.fr/datasets/base-nationale-consolidee-des-zones-a-faibles-emissions) déclarées par les villes. Celle du Grand Paris n'y figure pas.
 
+## Loyers observés
+
+`scripts/build-loyers.mjs` lit chaque mois les [résultats des observatoires locaux des loyers](https://www.data.gouv.fr/datasets/resultats-des-observatoires-locaux-des-loyers-par-agglomeration) : dernière édition non vide de chaque agglomération, de quatre ans au plus. Un loyer fondé sur moins de 50 relevés n'est pas repris. Une commune partagée entre plusieurs zones, comme Bordeaux, prend le loyer de toute l'agglomération.
+
 ## En direct dans le navigateur
 
 | Donnée | Producteur |
@@ -82,16 +86,18 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 | Santé, sport, culture | IGN, BD TOPO |
 | Bornes de recharge | transport.data.gouv.fr, IGN (dernière édition retrouvée à la publication) |
 | Zones d'inondation potentielles, par hauteur d'eau à la station | Vigicrues, par la Géoplateforme |
+| Risques connus à l'adresse, catastrophes naturelles reconnues depuis 1982 | BRGM et ministère de la Transition écologique, Géorisques |
+| Sols argileux par terrain, édition 2026 | BRGM, fichier PMTiles de la DINUM sur data.gouv.fr, lu par petits morceaux (`js/argile.js`) ; adresse **à changer à chaque édition** |
+| Lignes à haute tension et pylônes | IGN, BD TOPO |
 | Bruit des aéroports | DGAC |
 | Sismicité, débroussaillement, forêts publiques, espaces naturels | IGN, ONF, INPN, Conservatoire du littoral |
 
 ## Ce qui manque, et pourquoi
 
-- **Géorisques** (argiles, catastrophes naturelles, plans de prévention) : service en maintenance en décembre 2026. À intégrer dès son retour ; la fiche y renvoie en attendant.
+- **Géorisques** : le service revient de maintenance. Fin décembre 2026, le rapport à l'adresse échouait encore plus d'une fois sur deux ; le site réessaie, puis donne les risques recensés dans la commune.
 - **Inondations** : les zones de Vigicrues ne couvrent que certains cours d'eau surveillés. Hors zone ne veut pas dire sans risque.
-- **Argiles** : en attendant Géorisques, seule la part du territoire par intercommunalité est affichée ; elle ne dit rien d'une parcelle précise.
 - **Permis de construire** : le registre ne reprend que les projets créant un logement ou un local, les lotissements et les démolitions. Le nom des demandeurs n'est jamais demandé.
-- **Recul du trait de côte, loyers observés, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, observatoires des loyers, Atmo France).
+- **Recul du trait de côte, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, Atmo France).
 - **Alsace, Moselle et Mayotte** : DVF ne couvre pas ces territoires.
 - **Demandeurs d'emploi, bruit des routes, taux légal de logements sociaux (SRU), taux des frais de notaire** : aucun fichier national officiel directement exploitable n'a été trouvé.
 - **Ventes d'avant 2021** : retirées des fichiers publics. Le Cerema (DVF+) les diffuse par un service de partage qui ne permet pas une mise à jour automatique.

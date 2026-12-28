@@ -40,7 +40,21 @@ test('inondation : hauteur la plus basse par station', () => {
 test('chaque module de la carte est préchargé', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const f of readdirSync(new URL('../js/', import.meta.url)))
-    if (!['app.js', 'worker.js', 'listes.js', 'achat.js', 'pret.js', 'fiche.js', 'permis.js', 'immeuble.js'].includes(f))
+    if (
+      ![
+        'app.js',
+        'worker.js',
+        'listes.js',
+        'achat.js',
+        'pret.js',
+        'fiche.js',
+        'permis.js',
+        'immeuble.js',
+        'argile.js',
+        'risques.js',
+        'loyers.js',
+      ].includes(f)
+    )
       assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);
 });
 test('chaque nom importé entre modules est bien exporté', () => {

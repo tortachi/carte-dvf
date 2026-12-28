@@ -242,21 +242,20 @@ function judgeAgain(key) {
   $('verdict').replaceChildren(verdict(o) ?? '');
   $('est-loan').href = `acheter/#prix=${budget(o)}`;
 }
-/** Risques, urbanisme et bâtiment à cet endroit, lus à l'ouverture. */
-function place(o) {
+/** Rubrique remplie à sa première ouverture. */
+function later(title, fill) {
   const body = h('div', {}, h('p', { class: 'sub' }, 'Chargement…')),
-    at = o.subject.point;
-  const box = h('details', {}, h('summary', {}, h('span', {}, 'Risques et règles à cet endroit')), body);
-  box.addEventListener('toggle', () => {
+    box = h('details', {}, h('summary', {}, h('span', {}, title)), body);
+  box.addEventListener('toggle', async () => {
     if (!box.open || body.dataset.ready) return;
     body.dataset.ready = '1';
-    loadFiche().then(
-      (m) => body.replaceChildren(m.placeContext(at)),
-      () => {
-        delete body.dataset.ready;
-        body.replaceChildren(h('p', { class: 'sub' }, 'Les environs n’ont pas pu être chargés. Refermez puis rouvrez cette rubrique.'));
-      },
-    );
+    try {
+      body.replaceChildren(...(await fill()));
+    } catch (e) {
+      console.warn(title, e);
+      delete body.dataset.ready;
+      body.replaceChildren(h('p', { class: 'sub' }, 'Ces données ne répondent pas. Refermez puis rouvrez cette rubrique.'));
+    }
   });
   return box;
 }
@@ -280,7 +279,8 @@ function estimateResult(o) {
       'div',
       { class: 'folds' },
       h('details', {}, h('summary', {}, h('span', {}, 'Questions à poser à la visite')), ...checklist(o.subject)),
-      place(o),
+      later('Risques et règles à cet endroit', async () => [(await loadFiche()).placeContext(o.subject.point)]),
+      later('Combien le louer ?', async () => (await import('./loyers.js')).rentBlock(o.subject, budget(o))),
     ),
     h('h3', {}, 'Les ventes les plus comparables'),
     h(

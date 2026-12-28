@@ -3,6 +3,7 @@
 // Usage : node scripts/veille.mjs   (une ligne « ::warning:: » par problème)
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { CLAY } from '../js/argile.js';
 
 const GEO = 'https://data.geopf.fr/';
 /** Services lus dans js/context.js et js/fiche.js : noms de couches et adresses des légendes. */
@@ -29,7 +30,7 @@ const get = async (url) => {
 };
 async function main() {
   const s = services(
-    (await Promise.all(['context', 'fiche'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'),
+    (await Promise.all(['context', 'fiche', 'risques'].map((f) => readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')))).join('\n'),
   );
   let bad = 0;
   const warn = (t) => {
@@ -48,6 +49,7 @@ async function main() {
     'Diagnostics ADEME':
       'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?size=1&select=etiquette_dpe,surface_habitable_logement,adresse_ban,_geopoint',
     'Trajets IGN': `${GEO}navigation/isochrone?resource=bdtopo-valhalla&point=-0.5735,44.8405&costType=time&costValue=15&timeUnit=minute&profile=pedestrian&crs=EPSG:4326`,
+    'Risques, catastrophes naturelles': 'https://www.georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=33063&page_size=1',
     'Permis de construire': 'https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6513f0189d7d312c80ec5b5b',
     Écoles: `${EDU}fr-en-annuaire-education/records?limit=1&select=nom_etablissement,type_etablissement,statut_public_prive,position`,
   };
@@ -55,6 +57,13 @@ async function main() {
     names('wmts', 'wmts?SERVICE=WMTS&REQUEST=GetCapabilities', 'ows:Identifier'),
     names('wms', 'wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities', 'Name'),
     names('wfs', 'wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', 'Name'),
+    // Le fichier des argiles pèse 122 Mo : on n'en lit que l'en-tête.
+    fetch(CLAY, { headers: { Range: 'bytes=0-6' }, signal: AbortSignal.timeout(60000) })
+      .then(async (r) => {
+        if (r.status !== 206) await r.body?.cancel();
+        if (r.status !== 206 || (await r.text()) !== 'PMTiles') warn('Carte des sols argileux : lecture partielle impossible');
+      })
+      .catch((e) => warn(`Carte des sols argileux : ${e.message}`)),
     ...Object.entries(probes).map(([name, url]) => get(url).catch((e) => warn(`${name} : ${e.message}`))),
   ]);
   console.log(

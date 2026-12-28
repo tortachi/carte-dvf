@@ -23,7 +23,7 @@ test('fiche : quand tous les services sont en panne, chaque rubrique le dit et p
   const el = parcelContext('33514000AA0001', [-1.12, 45.51]);
   await until(() => !Object.values(facts(el)).includes('…'));
   const f = facts(el);
-  assert.equal(Object.keys(f).length, 11);
+  assert.equal(Object.keys(f).length, 12);
   assert.equal(f['Permis de construire'], 'à ouvrir');
   assert.equal(f['Écoles'], 'ne répond pas');
   assert.ok(el.all('button').some((b) => b.textContent === 'Réessayer'));
@@ -40,7 +40,7 @@ test('fiche : la panne d’un service n’empêche pas les autres de répondre',
   await until(() => !Object.values(facts(el)).includes('…'));
   const f = facts(el);
   assert.equal(f.Urbanisme, 'zone UB, 1 servitude');
-  assert.equal(f['Risques et terrain'], 'zone inondable');
+  assert.equal(f['Inondation et pente'], 'zone inondable');
   assert.match(f['Réseau mobile'], /^5G à 80/);
   assert.equal(f['Énergie'], 'ne répond pas');
   assert.match(el.textContent, /à partir de 5,2\u00a0m à la station Pont/);

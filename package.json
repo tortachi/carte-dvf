@@ -9,6 +9,7 @@
     "data": "node scripts/build-data.mjs",
     "data:communes": "node scripts/build-communes.mjs",
     "data:equipements": "node scripts/build-equipements.mjs",
+    "data:loyers": "node scripts/build-loyers.mjs",
     "data:immeubles": "node scripts/build-immeubles.mjs",
     "data:autour": "node scripts/build-autour.mjs",
     "pages": "node scripts/build-pages.mjs",

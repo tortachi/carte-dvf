@@ -27,6 +27,21 @@ export function addRasters(before, to = map) {
         );
         continue;
       }
+      if (l.vector) {
+        to.addSource('ov-' + l.id, { type: 'vector', tiles: [l.tiles], minzoom: l.min, maxzoom: l.max });
+        to.addLayer(
+          {
+            id: 'ov-' + l.id,
+            type: 'fill',
+            source: 'ov-' + l.id,
+            'source-layer': l.vector,
+            minzoom: l.min,
+            paint: { 'fill-color': l.color, 'fill-opacity': l.opacity, 'fill-antialias': false },
+          },
+          before,
+        );
+        continue;
+      }
       to.addSource('ov-' + l.id, { type: 'raster', tiles: [l.tiles], tileSize: l.size || 256, minzoom: l.min, maxzoom: l.max });
       to.addLayer(
         { id: 'ov-' + l.id, type: 'raster', source: 'ov-' + l.id, minzoom: l.min, paint: { 'raster-opacity': l.opacity } },
@@ -224,7 +239,7 @@ function fullList() {
     h(
       'p',
       { class: 'note' },
-      'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, ANCT, INAO, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr.',
+      'Sources : IGN, INSEE, ADEME, Éducation nationale, ministère de la Culture, DGAC, Météo-France, INPN, ONF, Anah, Arcep, SNCF, Cerema, ANCT, INAO, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr, BRGM (Géorisques).',
     ),
   ];
 }
