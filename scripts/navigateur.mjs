@@ -96,7 +96,7 @@ class Page {
   }
   /** Attend qu'un texte (expression régulière) s'affiche, et le rend. */
   async see(re, selector = '#view') {
-    return this.until(
+    const found = this.until(
       `« ${re.source} » dans ${selector}`,
       (s, source, flags) => {
         const t = (document.querySelector(s)?.innerText || '').replace(/\s+/g, ' ').trim();
@@ -106,6 +106,12 @@ class Page {
       re.source,
       re.flags,
     );
+    return found.catch(async (e) => {
+      const near = re.source.match(/[\p{L} ]{5,}/u)?.[0] ?? '',
+        t = await this.text(selector).catch(() => ''),
+        at = Math.max(0, t.indexOf(near));
+      throw new Error(`${e.message} | ${selector} : ${t.slice(at, at + 700)}`);
+    });
   }
   param(name) {
     return this.eval((k) => new URLSearchParams(location.hash.slice(1)).get(k), name);
@@ -116,14 +122,17 @@ class Page {
       await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     await pause(120);
   }
-  /** Clic réel, au milieu de l'élément : un bouton recouvert par un autre fait échouer le parcours. */
+  /** Clic réel, au milieu de l'élément, une fois la page immobile : un bouton recouvert par un autre fait échouer le parcours. */
   async click(target) {
     const [x, y] = await this.until(
       `« ${target} » à toucher`,
-      `(target) => {
+      `async (target) => {
         const e = (${locate})(target);
         if (!e || e.disabled) return null;
         e.scrollIntoView({ block: 'center' });
+        const top = e.getBoundingClientRect().top;
+        await new Promise((ok) => setTimeout(ok, 50));
+        if (!e.isConnected || e.getBoundingClientRect().top !== top) return null;
         const r = e.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2, over = document.elementFromPoint(x, y);
         return over && (e.contains(over) || over.contains(e)) ? [x, y] : null;
       }`,

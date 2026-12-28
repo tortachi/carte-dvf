@@ -536,7 +536,7 @@ async function run(name) {
   } catch (e) {
     problem = e.message;
   }
-  problem = [problem, ...p.errors].filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 700);
+  problem = [problem, ...p.errors].filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 1300);
   if (problem) failed++;
   console.log(problem ? `::error::${name} : ${problem}` : `${name} : réussi en ${((Date.now() - start) / 1000).toFixed(1)} s`);
   await p.close();
