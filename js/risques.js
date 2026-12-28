@@ -1,8 +1,10 @@
 // Risques connus à une adresse et catastrophes passées, lus chez Géorisques.
 import * as points from './points.js';
 import { store } from './memoire.js';
-import { addressAt, cap, json, wfsBox } from './acces.js';
+import { addressAt, json, wfsBox } from './acces.js';
 import { toLine } from './autour.js';
+import { disasters, townRisks, wholeCity } from './catnat.js';
+import { depOf } from './pages.js';
 import { day, h, n0, plural } from './ui.js';
 
 const API = 'https://www.georisques.gouv.fr/api/v1';
@@ -55,30 +57,24 @@ export function sortRisks(report) {
   const rank = (r) => ['fort', 'important', 'modéré', 'moyen', '', 'faible', 'très faible'].indexOf(r.level);
   return { here: here.sort((a, b) => rank(a) - rank(b)), town };
 }
-/** Arrêtés de catastrophe naturelle par type, le plus fréquent d'abord : [type, nombre, dernière date]. */
-export function disasters(rows) {
-  const by = new Map(),
-    seen = new Set();
-  for (const r of rows) {
-    const date = r.date_debut_evt?.split('/').reverse().join('-') || '',
-      key = `${r.code_national_catnat}|${r.libelle_risque_jo}|${date}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const type = cap(r.libelle_risque_jo.toLowerCase().replace(/ et\/ou /g, ' ou ')),
-      o = by.get(type) ?? [0, ''];
-    by.set(type, [o[0] + 1, date > o[1] ? date : o[1]]);
-  }
-  return [...by].map(([k, [n, last]]) => [k, n, last]).sort((a, b) => b[1] - a[1]);
-}
-/** Paris, Lyon et Marseille sont suivis en entier, pas par arrondissement. */
-export const wholeCity = (code) => (/^751/.test(code) ? '75056' : /^6938/.test(code) ? '69123' : /^132/.test(code) ? '13055' : code);
-
 const list = (items) =>
   h(
     'ul',
     {},
     items.map((t) => h('li', {}, t)),
   );
+const files = new Map();
+/** Risques de la commune lus d'avance à la publication (scripts/build-risques.mjs) ; rien si le fichier manque. */
+async function prepared(code) {
+  const d = depOf(code);
+  if (!files.has(d)) files.set(d, json(`data/risques/${d}.json`));
+  try {
+    return townRisks(await files.get(d), code) ?? null;
+  } catch {
+    files.delete(d);
+    return null;
+  }
+}
 async function past(code, tries) {
   const rows = [];
   for (let page = 1, last = 1; page <= last && page <= 5; page++) {
@@ -112,29 +108,31 @@ async function powerLine([x, y]) {
 }
 export async function officialRisks(at, id, mark = () => {}) {
   const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
-    town = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
-    code = (town ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
+    known = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
+    code = (known ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
   let since = Infinity; // date de la plus ancienne réponse reprise de l'appareil
   const read = (key, ask) =>
     lastGood(key, ask).then(([d, t]) => {
       if (t) since = Math.min(since, t);
       return d;
     });
-  const [report, declared, catnat, line] = await Promise.all([
+  const town = code.then((c) => c && prepared(c)),
+    // Sans fichier préparé, la commune est demandée au service, comme l'adresse.
+    live = (ask) => Promise.all([code, town]).then(([c, ready]) => c && !ready && ask(c));
+  const [report, ready, declaredLive, catnatLive, line] = await Promise.all([
     read(where, (tries) => insist(`${API}/resultats_rapport_risque?${where}`, tries).then(sortRisks)).catch(() => null),
-    code
-      .then(
-        (c) =>
-          c &&
-          read(`c${c}`, async (tries) => {
-            const d = await insist(`${API}/gaspar/risques?code_insee=${c}`, tries);
-            return [...new Set((d.data[0]?.risques_detail ?? []).map((r) => r.libelle_risque_long))];
-          }),
-      )
-      .catch(() => null),
-    code.then((c) => c && read(`n${c}`, (tries) => past(c, tries))).catch(() => null),
+    town,
+    live((c) =>
+      read(`c${c}`, async (tries) => {
+        const d = await insist(`${API}/gaspar/risques?code_insee=${c}`, tries);
+        return [...new Set((d.data[0]?.risques_detail ?? []).map((r) => r.libelle_risque_long))];
+      }),
+    ).catch(() => null),
+    live((c) => read(`n${c}`, (tries) => past(c, tries))).catch(() => null),
     powerLine(at).catch(() => undefined),
   ]);
+  const declared = ready ? ready.risks : declaredLive,
+    catnat = ready ? ready.disasters : catnatLive;
   if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
   mark(points.risks(report, line), !!report && line !== undefined, since < Infinity || catnat === null);
   const total = catnat?.reduce((s, x) => s + x[1], 0);
@@ -174,6 +172,7 @@ export async function officialRisks(at, id, mark = () => {}) {
         `Géorisques ne répond pas en ce moment : réponse du ${day(new Date(since).toLocaleDateString('sv-SE'))}, gardée sur cet appareil.`,
       ),
     catnat === null && h('p', {}, 'La liste des catastrophes naturelles ne répond pas.'),
+    ready && h('p', { class: 'src' }, `Commune : base GASPAR de Géorisques, lue le ${day(ready.date)}.`),
     line &&
       h(
         'p',

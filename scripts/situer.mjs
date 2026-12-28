@@ -14,11 +14,16 @@ export function trend(years) {
     // Au moins 12 % du prix de part et d'autre : un écart minime ne doit pas ressembler à une chute.
     half = Math.max((Math.max(...values) - Math.min(...values)) / 2, middle * 0.12),
     x = (i) => +(((i + 0.5) / years.length) * 100).toFixed(1),
-    y = (v) => +(60 - ((v - middle) / half) * 32).toFixed(1);
+    y = (v) => +(48 - ((v - middle) / half) * 22).toFixed(1),
+    // Un creux porte son chiffre en dessous : au-dessus, la ligne passerait dessus.
+    low = (i) => {
+      const around = [years[i - 1]?.med, years[i + 1]?.med].filter((v) => v != null);
+      return around.length > 0 && years[i].med < around.reduce((s, v) => s + v, 0) / around.length;
+    };
   const path = years.map(({ med }, i) => (med === null ? '' : `${i && years[i - 1].med !== null ? 'L' : 'M'}${x(i)} ${y(med)}`)).join('');
   const [first, last] = [known[0], known.at(-1)];
   return `<div class="trend" role="img" aria-label="Prix médian au m² : ${eurm2(first.med)} en ${first.y}, ${eurm2(last.med)} en ${last.y}."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>${years
-    .map((p, i) => (p.med === null ? '' : `<b style="left:${x(i)}%;top:${y(p.med)}%">${n0(p.med)}</b>`))
+    .map((p, i) => (p.med === null ? '' : `<b${low(i) ? ' class="low"' : ''} style="left:${x(i)}%;top:${y(p.med)}%">${n0(p.med)}</b>`))
     .join('')}${years.map((p, i) => `<span style="left:${x(i)}%">${p.y}</span>`).join('')}</div>`;
 }
 

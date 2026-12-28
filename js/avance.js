@@ -8,6 +8,7 @@ export const sheet = () =>
     import('./terrain.js'),
     import('./quotidien.js'),
     import('./risques.js'),
+    import('./catnat.js'),
     import('./permis.js'),
     import('./immeuble.js'),
     import('./sitadel.js'),

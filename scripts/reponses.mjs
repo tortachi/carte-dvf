@@ -8,6 +8,7 @@ export const SAMPLES = {
   '/data/indicateurs/d-2A.json': await example('d-2A'),
   '/acheter/communes.json': await example('achat'),
   '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
+  '/data/risques/2A.json': JSON.stringify({ lu: '2026-12-01', noms: ['Séisme', 'Sécheresse'], com: { '2A004': [[0], [[1, 3, 2017]]] } }),
   '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
   '/data/zfe-cadres.json': '[]',
 };

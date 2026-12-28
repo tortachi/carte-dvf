@@ -37,7 +37,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/terrain.js`, `js/logement.js`, `js/quotidien.js`, `js/permis.js` | Les rubriques de la fiche, par thème |
 | `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
 | `js/carnet.js` | Biens enregistrés : notes de visite, sauvegarde et reprise d'un fichier |
-| `js/risques.js`, `js/argile.js`, `js/loyers.js` | Géorisques ; carte des sols argileux ; loyers observés |
+| `js/risques.js`, `js/catnat.js`, `js/argile.js`, `js/loyers.js` | Géorisques et risques par commune préparés d'avance ; carte des sols argileux ; loyers observés |
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |

@@ -70,6 +70,10 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 `scripts/build-loyers.mjs` lit chaque mois les [résultats des observatoires locaux des loyers](https://www.data.gouv.fr/datasets/resultats-des-observatoires-locaux-des-loyers-par-agglomeration) : dernière édition non vide de chaque agglomération, de quatre ans au plus. Un loyer fondé sur moins de 50 relevés n'est pas repris. Une commune partagée entre plusieurs zones, comme Bordeaux, prend le loyer de toute l'agglomération.
 
+## Risques par commune
+
+`scripts/build-risques.mjs` lit chaque mois, par lots de vingt communes, les risques recensés et les arrêtés de catastrophe naturelle de la base GASPAR ([Géorisques](https://www.georisques.gouv.fr/donnees/bases-de-donnees/base-gaspar)). Ils s'affichent donc même quand ce service est en panne. Le rapport à l'adresse, lui, reste demandé en direct.
+
 ## En direct dans le navigateur
 
 | Donnée | Producteur |
