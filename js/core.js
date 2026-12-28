@@ -176,7 +176,8 @@ export function unpackSales(d) {
 
 /** À partir de ce niveau de zoom, la carte montre les ventes elles-mêmes, commune par commune. */
 export const LOCAL_ZOOM = 11.7,
-  MAX_COMMUNES = 12;
+  MAX_COMMUNES = 12,
+  SLOW = 30000; // un fichier du site muet aussi longtemps ne viendra plus : on propose de réessayer
 /** Cadre [ouest, sud, est, nord] d'une carte de w sur hh pixels, d'après son centre et son zoom. */
 export function frameOf([lon, lat], zoom, w, hh) {
   const deg = 360 / (512 * 2 ** zoom),

@@ -414,6 +414,20 @@ const TRIPS = {
     await p.click('texte=Réessayer');
     await town(p);
   },
+  async 'réseau qui cale en route'({ p, hold }) {
+    await p.goto('');
+    await p.see(/par département/);
+    await p.eval(() => {
+      const real = AbortSignal.timeout.bind(AbortSignal);
+      AbortSignal.timeout = (ms) => real(ms / 30); // une seconde au lieu de trente
+    });
+    const release = hold(/^\/data\/index\//);
+    await move(p, [8.735, 41.92], 14);
+    await p.see(/n’ont pas pu être chargées/, '#status');
+    release();
+    await p.click('texte=Réessayer');
+    await town(p);
+  },
   async 'là où les ventes ne sont pas publiées'({ p }) {
     await p.goto('#c=48.5818,7.751,16');
     await p.see(/ne publie pas les ventes/, '#view');

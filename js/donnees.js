@@ -14,6 +14,7 @@ import {
   tilesIn,
   unpackSales,
   usable,
+  SLOW,
 } from './core.js';
 import { getJson, worker } from './depart.js';
 import { $, h } from './ui.js';
@@ -86,7 +87,7 @@ async function communesAt(box) {
       if (!tiles.has(k))
         tiles.set(
           k,
-          fetch(`data/index/${k}.json`)
+          fetch(`data/index/${k}.json`, { signal: AbortSignal.timeout(SLOW) })
             .then((r) => {
               if (r.status === 404) return {};
               if (!r.ok) throw new Error(`HTTP ${r.status}`);

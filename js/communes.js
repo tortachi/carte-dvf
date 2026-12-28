@@ -1,4 +1,5 @@
 // Liste des communes et de leurs indicateurs, pour les pages hors de la carte.
+import { SLOW } from './core.js';
 import { h } from './ui.js';
 import { depOf, slug, pagePath } from './pages.js';
 import { Indicators } from './indicators.js';
@@ -12,7 +13,7 @@ export const once = (fn) => {
     }));
 };
 export const json = async (u) => {
-  const r = await fetch(u);
+  const r = await fetch(u, { signal: AbortSignal.timeout(SLOW) });
   if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`);
   return r.json();
 };
