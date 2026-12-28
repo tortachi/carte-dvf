@@ -14,6 +14,7 @@ import { grouped, Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
 import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
+import { standing, trend } from './situer.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
@@ -172,11 +173,10 @@ function townFigures(c, depName, span) {
     foot: `Ventes publiées par l’administration fiscale, ${span}`,
   };
 }
-function communePage(c, { depName, depMed, near, indic, span, picture }) {
+function communePage(c, { depName, depMed, near, indic, span, picture, prices }) {
   const name = nice(c.name),
     main = c.recent ?? c.all,
     path = pagePath(c.code, c.name, depName);
-  const top = Math.max(...c.years.map((y) => y.med || 0));
   const map = c.lon === null ? '../../' : `../../#c=${c.lat.toFixed(4)},${c.lon.toFixed(4)},13.5`;
   const { rows, abc } = indic ? indic.profile(c.code) : { rows: [] };
   const lead =
@@ -187,9 +187,16 @@ function communePage(c, { depName, depMed, near, indic, span, picture }) {
     c.evo?.net && `${pct(c.evo.change)} en deux ans.`,
     depMed && c.name !== depName && `Sur toute la période, ${span}\u00a0: ${eurm2(c.all)} ici, ${eurm2(depMed)} dans le département.`,
   ].filter(Boolean);
+  const place = standing(c.all, prices, { paris: depName === 'Paris', district: / arrondissement$/.test(name) });
+  const curve = trend(c.years),
+    yearly = table(
+      ['Année', 'Prix médian au m²', 'Ventes'],
+      c.years.map((y) => [y.y, cell(y.med, eurm2), y.n < MIN ? `moins de ${MIN}` : n0(y.n)]),
+    ),
+    byYear = curve ? `${curve}<details><summary>Prix et ventes de chaque année</summary>${yearly}</details>` : yearly;
   const body = `<h1>Prix au m² ${esc(at(name))}${c.zip ? ` <span>${c.zip}</span>` : ''}</h1>
 <p class="hero">${n0(main)}<small> €/m²</small></p>
-<p>${lead}${facts.length ? ` ${facts.join(' ')}` : ''}</p>
+<p>${lead}${facts.length ? ` ${facts.join(' ')}` : ''}</p>${place && `\n<p class="place">${place} <small>D’après les ventes ${span}, parmi les ${prices.length} ${depName === 'Paris' ? 'arrondissements' : 'communes'} qui en ont assez.</small></p>`}
 <p class="actions"><a class="btn main" href="${map}">Voir les ventes sur la carte</a>${c.lon === null ? '' : `<a class="btn" href="${map}&amp;o=estimer">Estimer un bien</a>`}<a class="btn" href="../../acheter/#autour=${c.code}">Préparer un achat</a></p>
 ${
   c.kinds.length
@@ -207,15 +214,7 @@ ${
       )}${c.kinds.some((k) => k.label === 'Terrains') ? '<p class="note">Terrains de toute nature, à bâtir comme agricoles.</p>' : ''}`
     : ''
 }
-<h2>Évolution des prix</h2>${table(
-    ['Année', 'Prix médian au m²', 'Ventes'],
-    c.years.map((y) => [
-      y.y,
-      y.med === null ? cell(null) : `<i class="bar" style="width:${Math.round((y.med / top) * 100)}px"></i>${eurm2(y.med)}`,
-      y.n < MIN ? `moins de ${MIN}` : n0(y.n),
-    ]),
-    'years',
-  )}
+<h2>Évolution des prix</h2>${byYear}
 ${
   c.rooms.length > 1
     ? `<h2>Prix selon le nombre de pièces</h2>${table(
@@ -505,6 +504,7 @@ async function main() {
         )}<p class="note">Seules figurent les communes d’au moins ${PAGE_MIN} ventes. Les autres sont sur la <a href="../../">carte</a>.</p>`,
       }),
     );
+    const prices = own.map((c) => c.all);
     for (const c of own) {
       const [path, html] = communePage(c, {
         depName: names[d],
@@ -512,6 +512,7 @@ async function main() {
         near: near(c),
         indic,
         span,
+        prices,
         picture: `partage/${shown.has(c.code) ? c.code : d}.jpg`,
       });
       bytes += Buffer.byteLength(html);

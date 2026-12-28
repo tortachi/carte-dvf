@@ -42,6 +42,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `js/jeu.js`, `js/partie.js` | jeu « Devinez le prix » ; tirage, curseur et points, testés |
 | `js/image.js`, `js/partager.js`, `js/ville.js` | images à partager, dessinées sur l'appareil ; leur bouton ; celui des pages de communes |
+| `scripts/situer.mjs` | pages de communes : courbe des prix et place dans le département |
+| `js/entrees.js` | les trois entrées de l'accueil : ma ville, explorer, jouer |
 | `scripts/build-partage.mjs` | aperçus des liens : départements et 1 000 communes, dessinés dans Chrome à la publication |
 | `js/zone.js` | zone dessinée à la main |
 | `scripts/reponses.mjs` | réponses fixes des services publics, pour les parcours |

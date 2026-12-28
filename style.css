@@ -157,7 +157,14 @@ footer p { margin: 0 0 8px; }
 :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 :root[data-theme=dark] .maplibregl-ctrl-scale { background: rgb(22 29 51 / .8); color: var(--ink); border-color: var(--ink-2); }
 
+.entries { display: grid; gap: 8px; margin: 14px 0; }
+.entries > * { display: block; width: 100%; padding: 10px 14px; border: 0; border-radius: 6px; background: var(--wash); text-align: left; text-decoration: none; }
+.entries > :hover { text-decoration: underline; text-underline-offset: 3px; }
+.entries > :first-child { background: var(--ink); color: var(--paper); }
+.entries :is(b, span) { display: block; }
+.entries span { font-size: 14px; }
 #summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#summary:has(.links) { display: none; }
 #chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #chips:not(:empty) { margin-top: 8px; }
 #chips button { border: 0; background: var(--wash); border-radius: 4px; padding: 5px 9px; font-size: 13.5px; }
@@ -245,6 +252,9 @@ legend { padding: 0 0 2px; font-weight: 650; }
   #panel[data-snap=peek] :is(#tabs, #controls, #view, footer), #panel:not([data-snap=peek]) #summary, #panel.fiche:not([data-snap=peek]) header { display: none; }
   #panel.drag { transition: none; }
   #summary { position: static; width: auto; height: auto; clip-path: none; display: flex; gap: 10px; align-items: baseline; padding: 0 20px 12px; white-space: nowrap; }
+  #summary:has(.links) { display: block; padding-bottom: 0; }
+  #summary .links { margin: 0; gap: 22px; align-items: center; }
+  #summary .links > * { font-weight: 650; }
   #summary span { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
   #layers { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 72dvh; border-radius: 12px 12px 0 0; }
   .opt label { min-height: 44px; }
