@@ -3,6 +3,7 @@ vendor/
 data/
 prix/
 acheter/
+explorer/
 mentions/
 nouveautes/
 *.html

@@ -54,6 +54,7 @@ export function nationalView() {
         'Estimer un bien ou vérifier un prix',
       ),
       h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat'),
+      h('a', { class: 'btn', href: 'explorer/' }, 'Explorer la France'),
     ),
     savedView(),
   ];

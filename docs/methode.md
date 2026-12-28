@@ -49,6 +49,8 @@ L'ancien calcul donnait 15,4 % d'écart et 73 % dans la fourchette, qui était u
 
 **Résumé d'une parcelle.** « À vérifier » et « points forts » suivent des règles fixes, écrites dans `js/points.js` : par exemple une zone inondable, un risque d'un niveau au moins moyen, 35 % de logements F ou G dans un rayon de 300 m, dix accidents avec blessé ou un accident mortel à moins de 200 m, une école à moins de 800 m. Les niveaux faibles et le radon modéré, très courants, restent dans leur rubrique. Le niveau de vie, les quartiers prioritaires et l'indice social des écoles n'y entrent pas : ils décrivent des habitants, pas un logement. Une source muette est signalée ; un point absent ne prouve rien.
 
+**Explorer.** La surface est le budget divisé par le prix médian au m² du département, sur toute la période, hors frais ; il faut 100 ventes du type choisi. Les classements portent sur les communes d'au moins 100 ventes sur la période ; une hausse ou une baisse n'y figure que si l'écart dépasse le hasard (voir l'évolution des prix). Les traits d'une ville tirée au hasard sont ceux où elle s'écarte le plus des autres communes de son département. La pauvreté, le chômage, les logements sociaux et la sécurité en sont exclus.
+
 **Prix demandé.** Le prix, travaux compris, est comparé à la fourchette et aux ventes semblables ramenées au bien. En deçà de l'écart habituel du calcul, le site dit « dans les prix voisins » : il ne sait pas faire mieux. Il n'enregistre ni n'envoie ce prix.
 
 L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une indication, pas une expertise. Un bien à rénover se vend en général moins cher que ses voisins.

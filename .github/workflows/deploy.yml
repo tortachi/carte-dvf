@@ -205,7 +205,7 @@ jobs:
           timeout: 600000
       - name: Vérifier le site en ligne
         run: |
-          for p in "" js/app.js data/indicateurs/resume.json manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json comparer/ nouveautes/ mentions/ sitemap.xml; do
+          for p in "" js/app.js data/indicateurs/resume.json manifest.webmanifest icons/icone-512.png data/stats.json data/evolution.json data/ventes/33/33063.json.gz prix/ prix/gironde/bordeaux-33063.html acheter/ acheter/communes.json comparer/ explorer/ explorer/communes.json nouveautes/ mentions/ sitemap.xml; do
             curl -sf --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $p\n" "${{ steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}$p"
           done
 

@@ -39,6 +39,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/carnet.js` | Biens enregistrés : notes de visite, sauvegarde et reprise d'un fichier |
 | `js/risques.js`, `js/argile.js`, `js/loyers.js` | Géorisques ; carte des sols argileux ; loyers observés |
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
+| `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
 | `serveur/`, `scripts/serveur.sh` | copie privée du site sur un serveur à soi, voir `docs/serveur.md` |
 | `serveur/api.mjs`, `scripts/build-adresses.mjs`, `scripts/build-dpe.mjs` | bases SQLite d'une copie privée et le service qui les lit (`scripts/lire-*.mjs`) |

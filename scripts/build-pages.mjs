@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } from '../js/core.js';
 import { grouped, Indicators } from '../js/indicators.js';
 import { slices } from './tranches.mjs';
+import { explorePage, outline, townRows } from './explorer.mjs';
 import { isMainThread, serve, team } from './equipe.mjs';
 import { n0, eur, eurm2, m2, pct, plural } from '../js/ui.js';
 import { PAGE_MIN, slug, depOf, pagePath } from '../js/pages.js';
@@ -123,7 +124,7 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
+<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>
 </body></html>
 `;
 }
@@ -388,6 +389,11 @@ async function main() {
         communes: buy.communes.filter((c) => c[2] === i).map(([n, c, , ...rest]) => [n, c, 0, ...rest]),
       }),
     );
+  await mkdir(`${root}explorer`, { recursive: true });
+  await put('explorer/index.html', shell(explorePage(priced.map((d) => [d, names[d]]))));
+  await writeFile(`${root}explorer/carte.json`, JSON.stringify(outline(geo)));
+  const people = (code) => indic?.value('pop', code) ?? null;
+  await writeFile(`${root}explorer/communes.json`, JSON.stringify({ span, communes: townRows(list, (d) => priced.indexOf(d), people) }));
   let bytes = 0;
   for (const d of priced) {
     const dir = `prix/${slug(names[d])}/`,
