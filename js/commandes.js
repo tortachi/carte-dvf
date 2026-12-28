@@ -1,6 +1,7 @@
 // Filtres, boutons et raccourcis.
 import { KINDS } from './core.js';
 import { $, h } from './ui.js';
+import { FRANCE } from './attente.js';
 import { isLocal, map, NUM_KEYS, state, store, writeHash } from './etat.js';
 import { prepare, refresh, status, YEARS } from './donnees.js';
 import { drawHint, drawTarget, drawZone, eraseZone, phone, selectParcel, stopDraw, stopPick, syncTools } from './carte.js';
@@ -160,10 +161,7 @@ export function controls() {
     drawZone();
     drawTarget();
     selectParcel(null);
-    map.fitBounds([
-      [-5.2, 41.3],
-      [9.6, 51.1],
-    ]);
+    map.fitBounds(FRANCE);
   };
   $('t-draw').onclick = () => {
     stopPick();
