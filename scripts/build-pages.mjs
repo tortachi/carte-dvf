@@ -370,6 +370,7 @@ async function main() {
     }),
   );
   await put('acheter/index.html', buyPage());
+  await mkdir(`${root}comparer`, { recursive: true });
   await put('comparer/index.html', comparePage());
   let bytes = 0;
   for (const d of priced) {
