@@ -1,0 +1,41 @@
+// Pages par commune : la courbe des prix et la phrase qui situe la commune dans son département.
+import { eurm2, n0 } from '../js/ui.js';
+
+/**
+ * Prix médian de chaque année. La ligne s'étire avec la page, les chiffres gardent leur taille : ils sont écrits en HTML.
+ * Une année qui a trop peu de ventes n'a pas de prix, et la ligne s'interrompt.
+ */
+export function trend(years) {
+  const known = years.filter((y) => y.med !== null);
+  if (known.length < 3) return '';
+  const values = known.map((y) => y.med),
+    middle = (Math.min(...values) + Math.max(...values)) / 2,
+    // Au moins 12 % du prix de part et d'autre : un écart minime ne doit pas ressembler à une chute.
+    half = Math.max((Math.max(...values) - Math.min(...values)) / 2, middle * 0.12),
+    x = (i) => +(((i + 0.5) / years.length) * 100).toFixed(1),
+    y = (v) => +(60 - ((v - middle) / half) * 32).toFixed(1);
+  const path = years.map(({ med }, i) => (med === null ? '' : `${i && years[i - 1].med !== null ? 'L' : 'M'}${x(i)} ${y(med)}`)).join('');
+  const [first, last] = [known[0], known.at(-1)];
+  return `<div class="trend" role="img" aria-label="Prix médian au m² : ${eurm2(first.med)} en ${first.y}, ${eurm2(last.med)} en ${last.y}."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>${years
+    .map((p, i) => (p.med === null ? '' : `<b style="left:${x(i)}%;top:${y(p.med)}%">${n0(p.med)}</b>`))
+    .join('')}${years.map((p, i) => `<span style="left:${x(i)}%">${p.y}</span>`).join('')}</div>`;
+}
+
+const OTHERS = 10; // en dessous, « sur 10 » n'aurait pas de sens
+/** « Plus chère que 8 communes sur 10 du département. » : « prices » sont les prix de toutes ses communes, celle-ci comprise. */
+export function standing(price, prices, { paris = false, district = false } = {}) {
+  const others = prices.length - 1;
+  if (others < OTHERS) return '';
+  const below = prices.filter((p) => p < price).length,
+    above = prices.filter((p) => p > price).length,
+    tenths = (n) => Math.min(9, Math.floor((n / others) * 10));
+  const dear = district ? 'cher' : 'chère',
+    many = paris ? 'arrondissements' : 'communes',
+    where = paris ? 'de Paris' : 'du département',
+    whole = district && !paris; // un arrondissement de Lyon ou de Marseille se compare à des communes entières
+  if (below === others && !whole) return `${district ? 'L’arrondissement le' : 'La commune la'} plus ${dear} ${where}.`;
+  if (above === others && !whole) return `${district ? 'L’arrondissement le' : 'La commune la'} moins ${dear} ${where}.`;
+  if (tenths(below) >= 6) return `Plus ${dear} que ${tenths(below)} ${many} sur 10 ${paris ? 'à Paris' : 'dans le département'}.`;
+  if (tenths(above) >= 6) return `Moins ${dear} que ${tenths(above)} ${many} sur 10 ${paris ? 'à Paris' : 'dans le département'}.`;
+  return `Dans la moyenne des ${many} ${where}.`;
+}

@@ -523,6 +523,16 @@ const TRIPS = {
     await p.reload();
     await p.see(/Ce défi n’est plus disponible.*Commune 1 sur 5/, '#jeu');
   },
+  async 'entrées de l’accueil'({ p }) {
+    await p.goto('');
+    await p.click('texte=Ma ville');
+    await p.until('la recherche attend un nom', () => document.activeElement.id === 'q');
+    await p.click('.entries a[href="explorer/"]');
+    await p.see(/Explorer la France/, 'h1');
+    await p.goto('');
+    await p.click('.entries a[href="deviner/"]');
+    await p.see(/Devinez le prix/, 'h1');
+  },
   async 'image d’une commune'({ p }) {
     await p.goto(TOWN);
     await town(p);

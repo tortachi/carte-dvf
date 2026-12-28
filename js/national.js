@@ -5,6 +5,7 @@ import { THEMES } from './indicators.js';
 import { locate, map, natMetric, state, store, writeHash } from './etat.js';
 import { fromFile, merge, summary, toFile } from './carnet.js';
 import { deps, indic, stats, status, themed } from './donnees.js';
+import { entries } from './entrees.js';
 import { areaClass, areaValue, drawTarget, family, paintNational, selectParcel } from './carte.js';
 import { openSheet, render } from './panneau.js';
 import { refreshNotes, toggleSaved } from './parcelle.js';
@@ -26,13 +27,14 @@ export function nationalView() {
       { class: 'sub' },
       'Cherchez une adresse, ou zoomez jusqu’aux parcelles pour lire chaque vente publiée par l’administration fiscale.',
     ),
+    entries(),
     h(
       'p',
       { class: 'actions' },
       h(
         'button',
         {
-          class: 'btn main',
+          class: 'btn',
           onclick: () => {
             openSheet(false);
             locate.trigger();
@@ -51,10 +53,9 @@ export function nationalView() {
             openSheet(true);
           },
         },
-        'Estimer un bien ou vérifier un prix',
+        'Estimer un bien',
       ),
       h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat'),
-      h('a', { class: 'btn', href: 'explorer/' }, 'Explorer la France'),
     ),
     savedView(),
   ];

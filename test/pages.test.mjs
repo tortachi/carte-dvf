@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarize, at, MIN } from '../scripts/build-pages.mjs';
+import { standing, trend } from '../scripts/situer.mjs';
 import { slug, pagePath, depOf } from '../js/pages.js';
 
 const sale = (i, o = {}) => ({
@@ -54,4 +55,25 @@ test('aperçu d’un lien : chaque page de commune ou de département nomme une 
   assert.match(shell(page), /og:image" content="https:[^"]+\/apercu\.jpg"/);
   assert.match(shell({ ...page, picture: 'partage/33.jpg' }), /og:image" content="https:[^"]+\/partage\/33\.jpg"/);
   assert.equal(src.match(/picture: `partage\//g).length, 2);
+});
+
+test('situer une commune : la phrase ne force jamais le trait, la courbe s’interrompt sans ventes', () => {
+  const prices = Array.from({ length: 21 }, (_, i) => 1000 + i * 100),
+    of = (p, o = {}) => standing(p, prices, o);
+  assert.match(of(3000), /^La commune la plus chère du département\.$/);
+  assert.match(of(1000), /^La commune la moins chère/);
+  assert.match(of(2700), /^Plus chère que 8 communes sur 10/); // 17 sur 20
+  assert.match(of(1100), /^Moins chère que 9 communes sur 10/);
+  assert.match(of(2000), /^Dans la moyenne/);
+  assert.equal(of(2700, { paris: true, district: true }), 'Plus cher que 8 arrondissements sur 10 à Paris.');
+  assert.equal(of(1000, { district: true }), 'Moins cher que 9 communes sur 10 dans le département.');
+  assert.equal(standing(2000, prices.slice(0, 10)), '');
+  const y = (...m) => m.map((med, i) => ({ y: String(2021 + i), med, n: 20 }));
+  assert.equal(trend(y(1000, null, 1100)), '');
+  const cut = trend(y(1000, 1050, null, 1100, 1200));
+  assert.equal(cut.match(/M\d/g).length, 2);
+  assert.equal(cut.match(/<b /g).length, 4);
+  // Prix presque stables : la ligne reste presque plate.
+  const tops = [...trend(y(1000, 1010, 1005)).matchAll(/top:([\d.]+)%/g)].map((m) => +m[1]);
+  assert.ok(Math.max(...tops) - Math.min(...tops) < 5);
 });

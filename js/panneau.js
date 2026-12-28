@@ -11,6 +11,7 @@ import { inScope, marketView, salesView } from './ventes.js';
 import { parcelView } from './parcelle.js';
 import { communeView } from './commune.js';
 import { nationalView } from './national.js';
+import { shortEntries } from './entrees.js';
 
 export function setSheet(s) {
   const p = $('panel');
@@ -108,11 +109,16 @@ export function render(top) {
   chips();
   highlight(null);
 }
+let ways = null; // gardées d'un affichage à l'autre, pour ne pas perdre le clavier
 /** Sur mobile, l'essentiel reste lisible quand le panneau est replié. */
 function summary() {
   const el = $('summary'),
     ok = isLocal() ? inScope(filtered).filter(usable) : [];
-  if (!isLocal()) return el.replaceChildren(h('b', {}, 'Touchez un département'));
+  if (!isLocal()) {
+    ways ??= shortEntries();
+    if (el.firstChild !== ways) el.replaceChildren(ways);
+    return;
+  }
   el.replaceChildren(
     h('b', {}, waiting() && !ok.length ? 'Les ventes arrivent' : ok.length ? eurm2(median(ok.map((s) => s.ppm2))) : 'Aucune vente ici'),
     h('span', {}, `${state.zone ? 'Zone dessinée' : state.place?.name || ''}${ok.length ? `, ${plural(ok.length, 'vente')}` : ''}`),
