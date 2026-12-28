@@ -18,6 +18,7 @@ import {
   tileLists,
   wfsBox,
 } from './acces.js';
+import { first } from './copie.js';
 import { EQUIP } from './equip.js';
 import { GRAVITY, LANES, LIEUX } from './autour.js';
 import { m2, n0, plural } from './ui.js';
@@ -746,14 +747,28 @@ export async function livePoints(id, [w, s, e, n], signal) {
     );
   }
   // L'export n'est pas plafonné à 100 réponses, contrairement à la recherche.
-  const results = await json(
-    eduUrl(
-      'fr-en-annuaire-education',
-      `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`,
-      'nom_etablissement,type_etablissement,statut_public_prive,position',
-      1000,
-    ).replace('/records?', '/exports/json?'),
-    signal,
+  const live = () =>
+    json(
+      eduUrl(
+        'fr-en-annuaire-education',
+        `in_bbox(position,${s},${w},${n},${e}) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`,
+        'nom_etablissement,type_etablissement,statut_public_prive,position',
+        1000,
+      ).replace('/records?', '/exports/json?'),
+      signal,
+    );
+  const results = await first(
+    'ecoles',
+    async () =>
+      (await (await import('./ecoles.js')).kept([w, s, e, n])).map(
+        ([, nom_etablissement, type_etablissement, statut_public_prive, lon, lat]) => ({
+          nom_etablissement,
+          type_etablissement,
+          statut_public_prive,
+          position: { lon, lat },
+        }),
+      ),
+    live,
   );
   return results
     .filter((r) => r.position)

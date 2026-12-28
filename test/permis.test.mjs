@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiguous, editions, permits, permitText, sectionQuery } from '../js/permis.js';
+import { ambiguous, permits, permitText, sectionQuery } from '../js/permis.js';
+import { editions } from '../js/sitadel.js';
 import { boxOf, readPosition, readZone, writeZone } from '../js/core.js';
 import { exposure } from '../scripts/exposition.mjs';
 

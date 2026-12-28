@@ -48,7 +48,7 @@ docker compose up -d --build
 sudo tailscale serve --bg 8080   # visible seulement depuis vos appareils Tailscale
 ```
 
-Vérifications, réglages et dépannage : [mode d'emploi complet](docs/serveur.md).
+Elle garde aussi sur place les permis de construire, les sols argileux et les écoles, que le site public demande en direct. Vérifications, réglages et dépannage : [mode d'emploi complet](docs/serveur.md).
 
 ## Publication
 

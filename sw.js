@@ -63,6 +63,13 @@ async function keep(c, request, r) {
 }
 addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(registration.scope)) return;
+  // Un morceau de gros fichier (carte des argiles d'une copie privée) ne se garde pas.
+  if (
+    e.request.headers.has('range') ||
+    e.request.method !== 'GET' ||
+    u.origin !== location.origin ||
+    !u.href.startsWith(registration.scope)
+  )
+    return;
   e.respondWith(isProgram(u) ? fromDevice(e.request) : fromNetwork(e.request, (p) => e.waitUntil(p)));
 });

@@ -34,6 +34,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
     }),
   );
+  // Copies locales présentes (installation privée) : la page l'annonce, et le site les lit au lieu des services publics.
+  const held = [];
+  for (const f of await readdir(join(dir, 'data/copie')).catch(() => []))
+    if (/^[a-z]+\.txt$/.test(f))
+      held.push(`${f.slice(0, -4)}=${(await readFile(join(dir, 'data/copie', f), 'utf8')).replace(/[^\d-]/g, '')}`);
+  if (held.length) {
+    const f = join(dir, 'index.html');
+    await writeFile(f, (await readFile(f, 'utf8')).replace('name="copie" content=""', `name="copie" content="${held.sort().join(' ')}"`));
+  }
   if (!n) throw new Error('Aucun fichier marqué');
   console.log(`${n} fichiers marqués ${v}`);
 }

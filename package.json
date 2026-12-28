@@ -3,7 +3,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "data": "node scripts/build-data.mjs",
@@ -19,6 +21,9 @@
     "parcours": "node scripts/parcours.mjs",
     "mesure": "node scripts/mesure.mjs",
     "veille": "node scripts/veille.mjs",
-    "start": "python3 -m http.server 8000"
+    "start": "python3 -m http.server 8000",
+    "data:argile": "node scripts/build-copie.mjs argile",
+    "data:ecoles": "node scripts/build-copie.mjs ecoles",
+    "data:permis": "node scripts/build-copie.mjs permis"
   }
 }

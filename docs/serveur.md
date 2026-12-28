@@ -10,7 +10,7 @@ Le site complet, sur votre machine, visible par vous seul grâce à Tailscale. I
 docker compose version   # doit afficher une version 2 ou plus
 tailscale status         # doit lister vos appareils
 free -h                  # 4 Go de mémoire au moins
-df -h ~                  # 15 Go libres au moins
+df -h ~                  # 20 Go libres au moins
 sudo tailscale serve status
 ```
 
@@ -24,7 +24,7 @@ cd carte-dvf/serveur
 docker compose up -d --build
 ```
 
-La fabrication commence aussitôt. Lors de l'essai, elle a pris 16 minutes et 2,6 Go de mémoire au plus fort ; comptez davantage sur une petite machine. Pour la suivre :
+La fabrication commence aussitôt. Lors de l'essai, elle a pris 16 minutes et 2,6 Go de mémoire au plus fort, plus environ 3 minutes pour les copies décrites plus bas ; comptez davantage sur une petite machine. Pour la suivre :
 
 ```bash
 docker compose logs -f fabrique   # Ctrl + C pour quitter, la fabrication continue
@@ -57,7 +57,21 @@ Ouvrez ensuite l'adresse sur un appareil où Tailscale est activé.
 - N'utilisez pas `tailscale funnel` : cette commande rend un site public.
 - Si vous partagez votre réseau Tailscale avec d'autres personnes, elles verront aussi le site. Limitez l'accès dans les règles de Tailscale.
 - Le HTTPS de Tailscale inscrit le nom de la machine dans un registre public de certificats. Choisissez un nom neutre ; le contenu, lui, reste privé.
-- Votre navigateur interroge toujours en direct l'IGN, l'ADEME, Géorisques et d'autres services publics pour le fond de carte et les fiches. Ils voient votre adresse IP et l'adresse du site, comme avec la version publique.
+- Votre navigateur interroge toujours en direct l'IGN, l'ADEME, Géorisques et d'autres services publics pour le fond de carte et une partie des fiches ([voir le détail](#ce-qui-est-gardé-chez-vous)). Ils voient votre adresse IP et l'adresse du site, comme avec la version publique.
+
+## Ce qui est gardé chez vous
+
+Votre copie contient tout ce que contient le site public, et trois sources de plus, trop lourdes pour lui :
+
+| Source | Place | Ce que cela change |
+| --- | --- | --- |
+| Permis de construire depuis 2013 | 380 Mo | réponse immédiate, au lieu d'une dizaine de secondes |
+| Carte des sols argileux | 120 Mo | s'affiche même si data.gouv.fr est en panne |
+| Écoles, résultats, collèges de secteur | 35 Mo | s'affichent même si l'Éducation nationale est en panne |
+
+La fiche d'une parcelle indique la date de la copie des écoles et des permis. Si une copie manque ou ne se lit pas, le site interroge le service en direct pour ces deux sources.
+
+Restent demandés en direct : le fond de carte, la recherche d'adresse, l'urbanisme, les risques à l'adresse et les diagnostics énergétiques. Le collège de secteur a aussi besoin du service d'adresses de l'IGN pour connaître la rue.
 
 ## Au quotidien
 
@@ -108,6 +122,10 @@ L'adresse devient `https://nuc.votre-reseau.ts.net:8443/` ; indiquez-la aussi da
 ### « Mise à jour manquée » dans les messages
 
 Une source publique était en panne. La version précédente reste servie, et un nouvel essai a lieu six heures plus tard, sans refaire ce qui a réussi. Pour réessayer tout de suite : `docker compose restart fabrique`.
+
+### « Copie … non actualisée » dans les messages
+
+La source ne répondait pas. La copie précédente reste en service et le site fonctionne. Elle sera retentée à la prochaine lecture ; pour réessayer tout de suite : `docker compose restart fabrique`.
 
 ### La fabrication s'arrête sans explication
 

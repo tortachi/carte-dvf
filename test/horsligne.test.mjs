@@ -47,7 +47,8 @@ function worker(others = {}) {
     await Promise.all(waits);
     return out;
   };
-  const get = (path, method = 'GET') => send('fetch', { request: { url: new URL(path, `${origin}/carte/`).href, method } });
+  const get = (path, method = 'GET', headers) =>
+    send('fetch', { request: { url: new URL(path, `${origin}/carte/`).href, method, headers: new Headers(headers) } });
   return { asked, stores, box, send, get };
 }
 test('hors connexion : le programme est lu sur l’appareil, les données au réseau d’abord', async () => {

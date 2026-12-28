@@ -6,7 +6,6 @@ import {
   coproTiles,
   DPE,
   DPE_FIELDS,
-  eduUrl,
   equipment,
   GEO,
   json,
@@ -17,8 +16,10 @@ import {
   tileLists,
   wfsBox,
 } from './acces.js';
+import { copyOf, servedBy } from './copie.js';
+import { schoolsAround } from './ecoles.js';
 import { EQUIP } from './equip.js';
-import { antennas, building, coownerships, keyword, sectorOf } from './immeuble.js';
+import { antennas, building, coownerships } from './immeuble.js';
 import { around, crashes, crops, LIEUX, lowEmission, slope, slopeText, surface, toLine } from './autour.js';
 import { permitsAround } from './permis.js';
 import { officialRisks } from './risques.js';
@@ -551,103 +552,10 @@ const nearby = async (at) => {
   ];
 };
 
-/** Collèges publics de secteur : la rue vient de l'IGN, le découpage de la carte scolaire. */
-async function sector([lon, lat]) {
-  const p = (await json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`)).features[0]?.properties;
-  if (!p?.citycode || p.distance > 200) return [];
-  const road = p.street || p.name || '',
-    q = `code_insee="${p.citycode}"`,
-    word = keyword(road).replace(/\W/g, '');
-  const { results } = await json(
-    eduUrl(
-      'fr-en-carte-scolaire-colleges-publics',
-      `${q} and (secteur_unique="O"${word ? ` or search(type_et_libelle,"${word}")` : ''})`,
-      'type_et_libelle,n_de_voie_debut,n_de_voie_fin,parite,code_rne,secteur_unique',
-    ),
-  );
-  return sectorOf(results, road, p.housenumber);
-}
-const versus = (v) =>
-  typeof v !== 'number'
-    ? ''
-    : Math.abs(v) < 1
-      ? ', comme attendu'
-      : `, ${plural(Math.abs(v), 'point')} ${v > 0 ? 'au-dessus' : 'au-dessous'} de l’attendu`;
-/** Réussite au brevet et au bac, session la plus récente : Map(établissement → texte). */
-async function exams(ids) {
-  const out = new Map(),
-    get = async (set, year, exam, n, rate, gap) => {
-      const r = await json(
-        eduUrl(set, `uai in (${ids})`, `uai,${year} as an,${n} as n,${rate} as taux,${gap} as va`) +
-          `&order_by=${encodeURIComponent(`${year} desc`)}`,
-      ).catch(() => ({ results: [] }));
-      for (const x of r.results)
-        if (!out.has(x.uai) && x.taux !== null && x.n >= 10)
-          out.set(x.uai, `${exam} ${String(x.an).slice(0, 4)} : ${Math.round(x.taux)} % de réussite${versus(x.va)}`);
-    };
-  await Promise.all([
-    get(
-      'fr-en-indicateurs-valeur-ajoutee-colleges',
-      'session',
-      'brevet',
-      'nb_candidats_g',
-      'taux_de_reussite_g',
-      'va_du_taux_de_reussite_g',
-    ),
-    get('fr-en-indicateurs-de-resultat-des-lycees-gt_v2', 'annee', 'bac', 'presents_total', 'taux_reu_total', 'va_reu_total'),
-  ]);
-  return out;
-}
 const schools = async (at) => {
-  const zone = sector(at).catch(() => null);
-  const { results } = await json(
-    eduUrl(
-      'fr-en-annuaire-education',
-      `within_distance(position,geom'POINT(${at[0]} ${at[1]})',5km) and etat="OUVERT" and type_etablissement in ("Ecole","Collège","Lycée")`,
-      'identifiant_de_l_etablissement as uai,nom_etablissement as nom,type_etablissement as type,statut_public_prive as statut,position',
-    ) + `&order_by=${encodeURIComponent(`distance(position,geom'POINT(${at[0]} ${at[1]})')`)}`,
-  );
-  const list = results
-    .filter((r) => r.position)
-    .map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) }))
-    .sort((a, b) => a.d - b.d);
-  const mine = await zone,
-    near = [
-      ['Ecole', 3],
-      ['Collège', 2],
-      ['Lycée', 2],
-    ].flatMap(([t, n]) => list.filter((r) => r.type === t).slice(0, n));
-  const far5 = (mine || []).filter((u) => !near.some((r) => r.uai === u));
-  if (far5.length)
-    near.push(
-      ...(
-        await json(
-          eduUrl(
-            'fr-en-annuaire-education',
-            `identifiant_de_l_etablissement in (${far5.map((u) => `"${u}"`).join(',')})`,
-            'identifiant_de_l_etablissement as uai,nom_etablissement as nom,type_etablissement as type,statut_public_prive as statut,position',
-          ),
-        ).catch(() => ({ results: [] }))
-      ).results
-        .filter((r) => r.position && r.type === 'Collège')
-        .map((r) => ({ ...r, d: distance(...at, r.position.lon, r.position.lat) })),
-    );
+  const { near, mine } = await schoolsAround(at);
   if (!near.length) return ['aucune à moins de 5 km', h('p', {}, 'Aucun établissement à moins de 5 km.')];
-  const ips = new Map(),
-    ids = near.map((r) => `"${r.uai}"`).join(',');
-  const marks = exams(ids);
-  await Promise.all(
-    ['fr-en-ips-ecoles-ap2022', 'fr-en-ips-colleges-ap2023'].map(async (set) => {
-      // L'indice social est un complément : son absence n'empêche pas d'afficher la liste.
-      const r = await json(eduUrl(set, `uai in (${ids})`, 'uai,ips,rentree_scolaire')).catch(() => ({ results: [] }));
-      for (const x of r.results) {
-        const o = ips.get(x.uai);
-        if (!o || x.rentree_scolaire > o.y) ips.set(x.uai, { y: x.rentree_scolaire, v: Math.round(+x.ips) });
-      }
-    }),
-  );
-  const exam = await marks,
-    own = near.filter((r) => mine?.includes(r.uai));
+  const own = near.filter((r) => mine?.includes(r.uai));
   return [
     `${{ Ecole: 'école', Collège: 'collège', Lycée: 'lycée' }[near[0].type]} à ${far(near[0].d)}`,
     own.length
@@ -670,12 +578,8 @@ const schools = async (at) => {
             'span',
             {},
             r.nom,
-            h(
-              'small',
-              {},
-              `${far(r.d)}, ${(r.statut || '').toLowerCase()}${ips.get(r.uai)?.v ? `, indice social ${ips.get(r.uai).v}` : ''}`,
-            ),
-            exam.has(r.uai) && h('small', {}, exam.get(r.uai)),
+            h('small', {}, `${far(r.d)}, ${(r.statut || '').toLowerCase()}${r.ips ? `, indice social ${r.ips}` : ''}`),
+            r.exam && h('small', {}, r.exam),
           ),
         ),
       ),
@@ -760,14 +664,20 @@ const SECTIONS = [
   { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism },
   { title: 'Énergie', src: 'ADEME', fn: energy },
   { title: 'Bâtiment', src: 'IGN et DGFiP, Anah', fn: estate },
-  { title: 'Écoles', src: 'Éducation nationale', fn: schools },
+  { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
   { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
   { title: 'Niveau de vie', src: 'INSEE', fn: area },
   { title: 'Réseau mobile', src: 'Arcep', fn: phones },
   { title: 'Champs et friches', src: 'IGN, INAO, Cerema (Cartofriches)', fn: land },
-  { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, later: true },
+  { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, copy: 'permis', later: true },
 ];
+/** « 2026-12-28 » → « du 28 décembre 2026 » ; « 2026-11 » → « de novembre 2026 ». */
+const edition = (d) => {
+  if (d.length > 7) return `du ${day(d)}`;
+  const month = day(`${d}-15`).replace(/^\d+\s/, '');
+  return /^[ao]/.test(month) ? `d’${month}` : `de ${month}`;
+};
 const cache = new Map();
 export const parcelContext = (id, at) => context(id, at, 'Autour de cette parcelle', SECTIONS);
 /** Ce qu'un acheteur doit vérifier à une adresse, sans connaître la parcelle. */
@@ -776,7 +686,8 @@ export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0
 function context(id, at, heading, sections) {
   if (cache.has(id)) return cache.get(id);
   const el = h('section', { class: 'context' }, heading && h('h3', {}, heading));
-  for (const { title, src, fn, later } of sections) {
+  for (const { title, src, fn, copy, later: slow } of sections) {
+    const later = slow && !copyOf(copy);
     const body = h('div', { class: 'body' }),
       fact = h('small', {}, later ? 'à ouvrir' : '…');
     const run = async () => {
@@ -786,7 +697,10 @@ function context(id, at, heading, sections) {
       try {
         const [main, ...rest] = await fn(at, id);
         fact.textContent = main;
-        body.replaceChildren(...rest.flat().filter(Boolean), h('p', { class: 'src' }, `Source : ${src}`));
+        body.replaceChildren(
+          ...rest.flat().filter(Boolean),
+          h('p', { class: 'src' }, `Source : ${src}${copy && servedBy(copy) ? `, copie ${edition(servedBy(copy))}` : ''}`),
+        );
       } catch (e) {
         console.warn(title, e);
         fact.textContent = 'ne répond pas';

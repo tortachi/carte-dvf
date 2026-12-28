@@ -1,4 +1,6 @@
 // Carte nationale des sols argileux : un seul gros fichier public (PMTiles), dont on ne lit que les morceaux affichés.
+import { copyOf } from './copie.js';
+
 export const CLAY =
   'https://static.data.gouv.fr/resources/carte-des-risques-retrait-gonflement-des-argiles-2026/20260401-081931/argile-2026.pmtiles';
 
@@ -47,7 +49,10 @@ export function directory(bytes) {
 const inflate = async (buffer) =>
   new Uint8Array(await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 async function part(start, length, signal) {
-  const r = await fetch(CLAY, { headers: { Range: `bytes=${start}-${start + length - 1}` }, signal });
+  const r = await fetch(copyOf('argile') ? 'data/copie/argile/carte.pmtiles' : CLAY, {
+    headers: { Range: `bytes=${start}-${start + length - 1}` },
+    signal,
+  });
   if (r.status !== 206) {
     await r.body?.cancel(); // sans lecture partielle, le serveur enverrait 122 Mo
     throw new Error(`HTTP ${r.status}`);
