@@ -372,6 +372,26 @@ const TRIPS = {
     );
     assert.equal(real.cursor, 'crosshair');
   },
+  async 'zone tracée avant le fond de carte'({ p, hold }) {
+    const release = hold(/^\/vendor\/maplibre-gl\.mjs$/);
+    await p.goto(TOWN);
+    await town(p);
+    const all = await sales(p);
+    await p.eval(() => {
+      const real = window.fetch,
+        gate = new Promise((ok) => (window.__fond = ok));
+      window.fetch = (url, o) => (/gris\.json/.test(url) ? gate.then(() => real(url, o)) : real(url, o));
+    });
+    await p.click('#t-draw');
+    release();
+    await p.until('moteur prêt', () => !!window.__map && !!document.querySelector('.maplibregl-canvas'));
+    for (const [x, y] of [[600, 250], [1000, 250], [1000, 600], [600, 600], [600, 250]]) await p.mouse(x, y); // prettier-ignore
+    await p.see(/Zone dessinée/);
+    assert.ok(!(await p.eval(() => !!window.__map.getLayer('target'))), 'le fond de carte ne devait pas encore être là');
+    assert.ok((await sales(p)) < all);
+    await p.eval(() => window.__fond());
+    await p.until('zone sur la carte', () => !!window.__map.getLayer('zone-fill') && window.__map.querySourceFeatures('zone').length > 0);
+  },
   async 'sans moteur de carte'({ p, cut }) {
     cut(/^\/vendor\/maplibre-gl\.mjs$/);
     await p.goto(TOWN);
