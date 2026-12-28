@@ -67,7 +67,10 @@ export function render(top) {
   else if (state.tab === 'estimer') kids = [estimateView()];
   else if (!isLocal()) kids = nationalView();
   else kids = [state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
+  const held = document.activeElement;
   view.replaceChildren(...[kids].flat().filter(Boolean));
+  // Des données arrivent pendant qu'on écrit une note : le champ garde la main.
+  if (held !== document.activeElement && view.contains(held)) held.focus({ preventScroll: true });
   if (top === true) $('panel').scrollTop = 0;
   $('panel').classList.toggle('fiche', !!state.parcel);
   $('controls').hidden = !!state.parcel || state.tab === 'estimer' || (state.tab === 'commune' && isLocal());

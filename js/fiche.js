@@ -17,6 +17,7 @@ import {
 } from './acces.js';
 import { copyOf, servedBy } from './copie.js';
 import { schoolsAround } from './ecoles.js';
+import * as points from './points.js';
 import { EQUIP } from './equip.js';
 import { antennas, building, coownerships } from './immeuble.js';
 import { around, crashes, crops, LIEUX, lowEmission, slope, slopeText, surface, toLine } from './autour.js';
@@ -73,9 +74,15 @@ const SUP = {
   int1: 'Voisinage d’un cimetière',
 };
 
-const urbanism = async (at) => {
+const urbanism = async (at, id, mark) => {
   const [zones, sups] = await Promise.all([wfs('wfs_du:zone_urba', 'the_geom', at, 3), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
   const seen = new Map(sups.map((s) => [String(s.suptype).toLowerCase(), s]));
+  mark(
+    points.planning(
+      zones.map((z) => z.typezone || ''),
+      seen,
+    ),
+  );
   const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))];
   return [
     zones.length ? `zone ${zones[0].libelle}${labels.length ? `, ${plural(labels.length, 'servitude')}` : ''}` : 'pas de plan numérisé',
@@ -110,7 +117,7 @@ const urbanism = async (at) => {
   ];
 };
 
-const estate = async (at, id) => {
+const estate = async (at, id, mark) => {
   const [x, y] = at,
     box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d];
   const [b, co] = await Promise.all([
@@ -126,6 +133,7 @@ const estate = async (at, id) => {
       .then((l) => coownerships(l, id, at))
       .catch(() => null),
   ]);
+  mark(points.building(b?.d === 0 && parseInt(b.year, 10), co?.list.length > 0), co !== null);
   const rows =
     b &&
     [
@@ -203,12 +211,13 @@ const phones = async (at) => {
   ];
 };
 
-const energy = async (at) => {
+const energy = async (at, id, mark) => {
   const { results, total } = await ratings(`geo_distance=${at[0]},${at[1]},300`, { autour: `${at[0]},${at[1]},300` }, 500);
   const all = results.filter((r) => DPE[r.etiquette_dpe] && r._geopoint).map((r) => ({ ...r, d: distance(...at, ...latlon(r._geopoint)) }));
   if (!all.length) return ['aucun diagnostic voisin', h('p', {}, 'Aucun diagnostic publié à moins de 300 m.')];
   const count = Object.keys(DPE).map((k) => [k, all.filter((r) => r.etiquette_dpe === k).length]);
   const fg = (count[5][1] + count[6][1]) / all.length;
+  mark(points.energy(fg, all.length));
   return [
     `${Math.round(fg * 100)} % de F ou G alentour`,
     h(
@@ -381,7 +390,7 @@ const CRITAIR = (v) =>
     : v
       ? `les voitures Crit’Air ${v} et plus anciennes n’y sont pas admises`
       : 'aucune règle déclarée pour les voitures';
-const moving = async (at, id) => {
+const moving = async (at, id, mark) => {
   const [x, y] = at,
     box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d],
     ko = () => null;
@@ -398,6 +407,7 @@ const moving = async (at, id) => {
     all = n && n[0] + n[1] + n[2];
   const near = paths && [1, 2].map((k) => Math.min(...paths.filter((p) => p[0] === k).map((p) => toLine(at, p.slice(1))), Infinity)),
     rule = zones && lowEmission(zones, at, today);
+  mark(points.streets(n, near?.[0]), !!n);
   return [
     rule?.length
       ? 'zone à faibles émissions'
@@ -446,7 +456,7 @@ const moving = async (at, id) => {
   ].filter(Boolean);
 };
 
-const land = async (at) => {
+const land = async (at, id, mark) => {
   const [x, y] = at,
     box = (d) => [x - d * 1.4, y - d, x + d * 1.4, y + d],
     ko = () => null;
@@ -464,6 +474,7 @@ const land = async (at) => {
       .filter((s) => s[5] <= 1000)
       .sort((a, b) => a[5] - b[5]);
   if (!list && !wasted) throw new Error('aucune réponse');
+  mark(points.fields(list?.length > 0, wasted?.[0]?.[5]), !!list && !!wasted);
   const names = [...new Set((wine || []).map((p) => p.denom).filter(Boolean))];
   return [
     list?.length ? 'champs à moins de 150 m' : wasted?.length ? plural(wasted.length, 'friche') : 'aucun champ voisin',
@@ -510,7 +521,7 @@ const land = async (at) => {
 };
 
 const far = (d) => (d < 1000 ? `${n0(Math.round(d / 10) * 10)}\u00a0m` : `${(d / 1000).toFixed(1).replace('.', ',')}\u00a0km`);
-const nearby = async (at) => {
+const nearby = async (at, id, mark) => {
   const list = await equipment(tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09]));
   const more = (await tileLists('lieux', tilesIn([at[0] - 0.14, at[1] - 0.09, at[0] + 0.14, at[1] + 0.09])).catch(() => []))
     .flat()
@@ -522,6 +533,7 @@ const nearby = async (at) => {
   }
   const kinds = [...Object.keys(EQUIP), 'fs', 'dechet'],
     close = kinds.filter((k) => best[k]?.d <= 1000).length;
+  mark(points.services(close, kinds.length));
   return [
     close ? `${close} sur ${kinds.length} à moins de 1 km` : 'aucun à moins de 1 km',
     h(
@@ -549,8 +561,9 @@ const nearby = async (at) => {
   ];
 };
 
-const schools = async (at) => {
+const schools = async (at, id, mark) => {
   const { near, mine } = await schoolsAround(at);
+  mark(points.school(near));
   if (!near.length) return ['aucune à moins de 5 km', h('p', {}, 'Aucun établissement à moins de 5 km.')];
   const own = near.filter((r) => mine?.includes(r.uai));
   return [
@@ -600,7 +613,7 @@ export function floodLevels(zones) {
     }
   return [...low];
 }
-const risks = async (at) => {
+const risks = async (at, id, mark) => {
   const four = around(at),
     rgealti = (l) =>
       json(
@@ -616,6 +629,7 @@ const risks = async (at) => {
   const z = alt?.elevations?.[0],
     tilt = alt?.elevations?.length === 5 ? slope(alt.elevations.slice(1)) : null,
     pm = new Set(sup.map((s) => String(s.suptype).toLowerCase()).filter((s) => /^pm[13]$/.test(s)));
+  mark(points.water(flood?.length > 0, pm.size > 0), flood !== null);
   return [
     flood?.length
       ? 'zone inondable'
@@ -654,6 +668,7 @@ const risks = async (at) => {
 /**
  * Rubriques de la fiche, de la plus utile à un acheteur à la plus rare. Toutes sont repliées : l'essentiel se lit sur leur titre.
  * Chaque fonction rend d'abord ce résumé, puis le détail. « later » : service lent, interrogé seulement quand on déplie.
+ * Chaque fonction signale aussi au résumé ce qu'elle a trouvé (mark), et si sa lecture est complète. « mute » : rien à y signaler.
  */
 const SECTIONS = [
   { title: 'Risques connus', src: 'Géorisques (BRGM, ministère de la Transition écologique), IGN', fn: officialRisks },
@@ -664,10 +679,17 @@ const SECTIONS = [
   { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
   { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
-  { title: 'Niveau de vie', src: 'INSEE', fn: area },
-  { title: 'Réseau mobile', src: 'Arcep', fn: phones },
+  { title: 'Niveau de vie', src: 'INSEE', fn: area, mute: true },
+  { title: 'Réseau mobile', src: 'Arcep', fn: phones, mute: true },
   { title: 'Champs et friches', src: 'IGN, INAO, Cerema (Cartofriches)', fn: land },
-  { title: 'Permis de construire', src: 'Sitadel, ministère de la Transition écologique', fn: permitsAround, copy: 'permis', later: true },
+  {
+    title: 'Permis de construire',
+    src: 'Sitadel, ministère de la Transition écologique',
+    fn: permitsAround,
+    copy: 'permis',
+    later: true,
+    mute: true,
+  },
 ];
 /** « 2026-12-28 » → « du 28 décembre 2026 » ; « 2026-11 » → « de novembre 2026 ». */
 const edition = (d) => {
@@ -679,11 +701,76 @@ const cache = new Map();
 export const parcelContext = (id, at) => context(id, at, 'Autour de cette parcelle', SECTIONS);
 /** Ce qu'un acheteur doit vérifier à une adresse, sans connaître la parcelle. */
 export const placeContext = (at) => context(`@${at}`, at, null, SECTIONS.slice(0, 3));
+/** Résumé des rubriques : il s'affiche d'un coup, une fois les services lus, pour ne pas bouger sous le doigt. */
+function brief(boxes) {
+  const el = h('div', { class: 'brief' }, h('p', { class: 'sub', role: 'status' }, 'Lecture des données publiques…')),
+    found = new Map(),
+    missing = new Set(),
+    names = (l) => [...l].join(', ').toLowerCase();
+  let shown = false;
+  const item = ([title, p]) =>
+    h(
+      'li',
+      {},
+      h(
+        'button',
+        {
+          class: 'link',
+          onclick: () => {
+            const box = boxes.get(title);
+            box.open = true;
+            box.scrollIntoView({ block: 'start' });
+            box.querySelector('summary').focus({ preventScroll: true });
+          },
+        },
+        p.text,
+      ),
+    );
+  const paint = () => {
+    shown = true;
+    const level = +(el.parentElement?.querySelector('h3')?.ariaLevel ?? 3) + 1; // sur téléphone, les titres montent d'un cran
+    const waiting = [...boxes.keys()].filter((t) => !found.has(t) && !missing.has(t));
+    const all = [...boxes.keys()].flatMap((t) => (found.get(t) ?? []).map((p) => [t, p])),
+      group = (name, l) => l.length > 0 && [h('h4', { 'aria-level': level }, name), h('ul', {}, l.map(item))];
+    el.replaceChildren(
+      ...[
+        h('p', { role: 'status' }, h('b', {}, points.headline(all.map(([, p]) => p)), '.')),
+        group(
+          'À vérifier',
+          all.filter(([, p]) => p.see),
+        ),
+        group(
+          'Points forts',
+          all.filter(([, p]) => !p.see),
+        ),
+        waiting.length > 0 && h('p', { class: 'note' }, `Encore en lecture : ${names(waiting)}.`),
+        missing.size > 0 && h('p', { class: 'note' }, `Résumé incomplet, réponse absente ou partielle : ${names(missing)}.`),
+        h('p', { class: 'note' }, 'D’après les données publiques seulement. Rien ne remplace une visite.'),
+      ]
+        .flat()
+        .filter(Boolean),
+    );
+  };
+  return {
+    el,
+    paint,
+    set(title, list, whole) {
+      if (list) found.set(title, list);
+      if (whole) missing.delete(title);
+      else missing.add(title);
+      if (shown) paint(); // une rubrique relancée après une panne
+    },
+  };
+}
 /** Blocs repliables ; chacun se charge à part, une panne n'affecte pas les autres. */
 function context(id, at, heading, sections) {
   if (cache.has(id)) return cache.get(id);
-  const el = h('section', { class: 'context' }, heading && h('h3', {}, heading));
-  for (const { title, src, fn, copy, later: slow } of sections) {
+  const el = h('section', { class: 'context' }, heading && h('h3', {}, heading)),
+    boxes = new Map(),
+    sum = heading && brief(boxes),
+    runs = [];
+  if (sum) el.append(sum.el);
+  for (const { title, src, fn, copy, mute, later: slow } of sections) {
     const later = slow && !copyOf(copy);
     const body = h('div', { class: 'body' }),
       fact = h('small', {}, later ? 'à ouvrir' : '…');
@@ -692,7 +779,9 @@ function context(id, at, heading, sections) {
         h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
       );
       try {
-        const [main, ...rest] = await fn(at, id);
+        let found = [[], true];
+        const [main, ...rest] = await fn(at, id, (list, whole = true) => (found = [list, whole]));
+        if (!mute) sum?.set(title, ...found);
         fact.textContent = main;
         body.replaceChildren(
           ...rest.flat().filter(Boolean),
@@ -700,6 +789,7 @@ function context(id, at, heading, sections) {
         );
       } catch (e) {
         console.warn(title, e);
+        if (!mute) sum?.set(title, null, false);
         fact.textContent = 'ne répond pas';
         body.replaceChildren(
           h('p', { class: 'sub' }, 'Ce service public ne répond pas. '),
@@ -709,9 +799,15 @@ function context(id, at, heading, sections) {
     };
     const box = h('details', {}, h('summary', {}, h('span', {}, title), fact), body);
     if (later) box.addEventListener('toggle', run, { once: true });
-    else run();
+    else {
+      const done = run();
+      if (!mute) runs.push(done);
+    }
+    if (!mute) boxes.set(title, box);
     el.append(box);
   }
+  // Un service très lent ne retient pas le résumé plus de huit secondes.
+  if (sum) Promise.race([Promise.all(runs), new Promise((ok) => setTimeout(ok, 8000))]).then(sum.paint);
   if (cache.size > 30) cache.delete(cache.keys().next().value);
   cache.set(id, el);
   return el;

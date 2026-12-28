@@ -249,6 +249,53 @@ const TRIPS = {
     await p.click('texte=Retirer');
     await p.until('bien retiré', () => !/Vos biens enregistrés/.test(document.querySelector('#view').innerText));
   },
+  async 'résumé, carnet de visites et sauvegarde'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.see(/point.*À vérifier.*D’après les données publiques seulement/, '.brief');
+    await p.click('.brief li button');
+    await p.until('rubrique ouverte par le résumé', () => document.querySelector('.context > details[open]'));
+    await p.click('texte=Enregistrer');
+    await p.fill('.notes textarea', 'Toit refait, cave humide');
+    await p.fill('.notes input', '250000');
+    await p.eval(() => {
+      const s = document.querySelector('.notes select');
+      s.value = 'Visité';
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await p.see(/Noté\. Ce prix|Ce prix est-il juste \?.*Noté\./, '.notes');
+    await p.reload();
+    assert.equal(await p.until('note relue', () => document.querySelector('.notes textarea')?.value), 'Toit refait, cave humide');
+    await p.click('texte=Ce prix est-il juste ?');
+    await p.until('prix demandé repris', () => [...document.querySelectorAll('.est input')].some((i) => i.value === '250000'));
+    await p.click('#home');
+    await p.see(/Visité, demandé 250 000 €/);
+    // La sauvegarde est lue telle qu'elle part au téléchargement, puis reprise sur un appareil vide.
+    await p.eval(() => {
+      const make = URL.createObjectURL;
+      URL.createObjectURL = (b) => ((window.saved = b), make(b));
+    });
+    await p.click('texte=Sauvegarder mes biens');
+    await p.eval(async () => (window.saved = await window.saved.text()));
+    const give = (text) =>
+      p.eval((t) => {
+        const input = document.querySelector('#view input[type=file]'),
+          d = new DataTransfer();
+        d.items.add(new File([t ?? window.saved], 'biens.json'));
+        input.files = d.files;
+        input.dispatchEvent(new Event('change'));
+      }, text);
+    await p.eval(() => (window.confirm = () => true));
+    await p.click('texte=Retirer');
+    await p.see(/Un bien enregistré s’affiche ici/);
+    await give('{}');
+    await p.see(/n’est pas une sauvegarde/, '#status');
+    await give(null);
+    await p.see(/1 bien ajouté/, '#status');
+    await p.see(/Visité, demandé 250 000 €/);
+  },
   async 'zone dessinée'({ p }) {
     await p.goto(TOWN);
     await town(p);

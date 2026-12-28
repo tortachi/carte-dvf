@@ -380,7 +380,17 @@ function sideBySide(towns, ind, items, sales) {
     profiles = items.map((x) => ind.profile(x.id.slice(0, 5)).rows.filter((r) => r.key >= 0));
   const each = (f) => items.map((_, i) => f(last[i], i) || none());
   const labels = [...new Map(profiles.flat().sort((a, b) => a.key - b.key).map((r) => [r.label, r.year]))]; // prettier-ignore
+  // Ce que l'acheteur a noté lui-même ; une ligne vide pour tous n'apprend rien.
+  const mine = [
+    ['Étape', (x) => x.stage],
+    ['Avis', (x) => x.view],
+    ['Prix demandé', (x) => x.asked > 0 && eur(x.asked)],
+    ['Notes', (x) => x.note && h('span', { class: 'said' }, x.note)],
+  ]
+    .filter(([, f]) => items.some(f))
+    .map(([l, f]) => [l, items.map((x) => f(x) || h('span', { class: 'none' }, 'à noter'))]);
   const rows = [
+    ...mine,
     ['Dernière vente', each((v) => v && day(v.date))],
     ['Prix', each((v) => v && eur(v.price))],
     ['Surface', each((v) => v?.area > 0 && m2(v.area))],

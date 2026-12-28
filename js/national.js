@@ -1,12 +1,13 @@
 // Accueil : prix par département et biens enregistrés.
 import { KINDS } from './core.js';
-import { $, h, n0 } from './ui.js';
+import { $, h, n0, plural } from './ui.js';
 import { THEMES } from './indicators.js';
 import { locate, map, natMetric, state, store, writeHash } from './etat.js';
-import { deps, indic, stats, themed } from './donnees.js';
+import { fromFile, merge, summary, toFile } from './carnet.js';
+import { deps, indic, stats, status, themed } from './donnees.js';
 import { areaClass, areaValue, drawTarget, family, paintNational, selectParcel } from './carte.js';
 import { openSheet, render } from './panneau.js';
-import { toggleSaved } from './parcelle.js';
+import { refreshNotes, toggleSaved } from './parcelle.js';
 
 function setThemeKey(k) {
   state.theme = k;
@@ -148,39 +149,77 @@ export function nationalView() {
   );
   return out;
 }
+/** Télécharge le carnet : le seul moyen de le garder ailleurs, puisqu'il n'y a pas de compte. */
+function backup() {
+  const url = URL.createObjectURL(new Blob([toFile(store.get('saved'))], { type: 'application/json' }));
+  h('a', { href: url, download: `au-m2-biens-${new Date().toLocaleDateString('sv-SE')}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function restore(file) {
+  if (!file) return;
+  try {
+    if (file.size > 5e6) throw new Error('Ce fichier est trop gros pour une sauvegarde de vos biens.');
+    const { list, added, updated } = merge(store.get('saved'), fromFile(await file.text()));
+    if (!store.set('saved', list)) throw new Error('Votre navigateur bloque l’enregistrement sur cet appareil.');
+    refreshNotes();
+    render();
+    status(
+      added || updated
+        ? `${[added && plural(added, 'bien ajouté', 'biens ajoutés'), updated && plural(updated, 'bien mis à jour', 'biens mis à jour')].filter(Boolean).join(', ')}.`
+        : 'Tous ces biens étaient déjà là.',
+    );
+  } catch (e) {
+    status(e.message);
+  }
+}
+const restoreButton = (label) => {
+  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => restore(input.files[0]) });
+  return [h('button', { class: 'link', onclick: () => input.click() }, label), input];
+};
 function savedView() {
   const list = store.get('saved');
-  return list.length
-    ? h(
-        'div',
-        {},
-        h('h3', {}, 'Vos biens enregistrés'),
+  if (!list.length)
+    return h('p', { class: 'note' }, 'Un bien enregistré s’affiche ici, avec vos notes. ', ...restoreButton('Reprendre une sauvegarde'));
+  return h(
+    'div',
+    {},
+    h('h3', {}, 'Vos biens enregistrés'),
+    h(
+      'ul',
+      { class: 'saved' },
+      list.map((x) =>
         h(
-          'ul',
-          { class: 'saved' },
-          list.map((x) =>
+          'li',
+          {},
+          h(
+            'span',
+            {},
             h(
-              'li',
-              {},
-              h(
-                'button',
-                {
-                  class: 'link',
-                  onclick: () => {
-                    map.jumpTo({ center: x.at, zoom: 17.5 });
-                    selectParcel(x.id, null, x.at);
-                  },
+              'button',
+              {
+                class: 'link',
+                onclick: () => {
+                  map.jumpTo({ center: x.at, zoom: 17.5 });
+                  selectParcel(x.id, null, x.at);
                 },
-                x.label,
-              ),
-              h('button', { class: 'link quiet', 'aria-label': `Retirer ${x.label}`, onclick: () => toggleSaved(x.id) }, 'Retirer'),
+              },
+              x.label,
             ),
+            summary(x) && h('small', {}, summary(x)),
           ),
+          h('button', { class: 'link quiet', 'aria-label': `Retirer ${x.label}`, onclick: () => toggleSaved(x.id) }, 'Retirer'),
         ),
-        list.length > 1 && h('p', {}, h('a', { href: 'comparer/#biens' }, 'Comparer ces biens')),
-        h('p', { class: 'note' }, 'Gardés sur cet appareil seulement.'),
-      )
-    : null;
+      ),
+    ),
+    list.length > 1 && h('p', {}, h('a', { href: 'comparer/#biens' }, 'Comparer ces biens')),
+    h('p', { class: 'note' }, 'Gardés sur cet appareil seulement. Une sauvegarde les protège et les transfère sur un autre.'),
+    h(
+      'p',
+      { class: 'links' },
+      h('button', { class: 'link', onclick: backup }, 'Sauvegarder mes biens'),
+      ...restoreButton('Reprendre une sauvegarde'),
+    ),
+  );
 }
 function goDep(c) {
   const d = deps?.[c];

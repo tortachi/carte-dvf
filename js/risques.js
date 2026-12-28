@@ -1,4 +1,5 @@
 // Risques connus à une adresse et catastrophes passées, lus chez Géorisques.
+import * as points from './points.js';
 import { addressAt, cap, json, wfsBox } from './acces.js';
 import { toLine } from './autour.js';
 import { day, h, n0, plural } from './ui.js';
@@ -93,7 +94,7 @@ async function powerLine([x, y]) {
     }
   return best;
 }
-export async function officialRisks(at, id) {
+export async function officialRisks(at, id, mark = () => {}) {
   const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
     town = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
     code = (town ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
@@ -109,6 +110,7 @@ export async function officialRisks(at, id) {
     powerLine(at).catch(() => undefined),
   ]);
   if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
+  mark(points.risks(report, line), !!report && line !== undefined);
   const total = catnat?.reduce((s, x) => s + x[1], 0);
   return [
     report

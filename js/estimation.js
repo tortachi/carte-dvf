@@ -22,14 +22,14 @@ function outdated() {
   $('est-out')?.remove();
   drawSales();
 }
-export function estimateFrom(s, at) {
+export function estimateFrom(s, at, asked = '') {
   state.est = {
     kind: s?.kind === 'maison' ? 'maison' : 'appartement',
     area: s?.area || '',
     rooms: s?.rooms || '',
     land: s?.kind === 'maison' ? s.land || '' : '',
     energy: '',
-    asked: '',
+    asked,
     works: '',
     point: at,
     label: s?.addr ? `${s.addr}, ${s.city}` : 'Parcelle choisie',
