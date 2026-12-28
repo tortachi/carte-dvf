@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { COLUMNS, gaps, SaleBuilder } from '../scripts/ventes.mjs';
 import { download, request, retry, shrunk, within } from '../scripts/editions.mjs';
-import { services } from '../scripts/veille.mjs';
+import { browserCode, services } from '../scripts/veille.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 test('DVF : une colonne renommée arrête la fabrication', () => {
@@ -26,10 +26,10 @@ test('indicateurs : une source tronquée ne remplace pas la précédente', () =>
   assert.ok(!shrunk(300, 0));
 });
 test('veille : les couches de la carte sont toutes trouvées dans le code', () => {
-  const src = read('js/context.js') + read('js/fiche.js'),
+  const src = browserCode(),
     s = services(src);
   assert.equal(s.wmts.length + s.wms.length, src.match(/tiles: wm(?:s|ts)\('|\.\.\.insee\(/g).length);
-  assert.equal(s.wfs.length, new Set(src.match(/'[\w.-]+:[\w.-]+'(?=,\s)/g)).size);
+  assert.equal(s.wfs.length, new Set(src.match(/'(?!EPSG:|padding:)[\w.-]+:[\w.-]+'(?=,\s)/g)).size);
   assert.ok(s.images.length >= 4);
 });
 test('téléchargement : une connexion coupée en route est reprise, une panne durable est signalée', async () => {

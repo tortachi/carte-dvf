@@ -32,8 +32,11 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/estimation.js`, `js/recherche.js`, `js/commandes.js` | Estimation ; recherche d'adresse ; filtres et boutons |
 | `js/estimer.js`, `js/visite.js` | Calcul de l'estimation ; avis sur un prix demandé et questions à poser |
 | `js/rapport.js` | Rapport d'estimation à imprimer |
-| `js/context.js` | Couches publiques de la carte |
-| `js/fiche.js`, `js/permis.js` | Environs d'une parcelle, lus à la première fiche ouverte ; permis de construire |
+| `js/context.js`, `js/direct.js` | Catalogue des couches publiques ; lecture de celles qui sont en direct, une fonction par couche |
+| `js/fiche.js` | Environs d'une parcelle, lus à la première fiche ouverte : liste des rubriques, résumé et affichage |
+| `js/terrain.js`, `js/logement.js`, `js/quotidien.js`, `js/permis.js` | Les rubriques de la fiche, par thème |
+| `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
+| `js/carnet.js` | Biens enregistrés : notes de visite, sauvegarde et reprise d'un fichier |
 | `js/risques.js`, `js/argile.js`, `js/loyers.js` | Géorisques ; carte des sols argileux ; loyers observés |
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
@@ -84,7 +87,7 @@ Chaque évolution passe par une PR. Sa section « Nouveauté », écrite pour le
 ## Ajouter une donnée
 
 - **Par commune** : une fonction dans `SOURCES` (`scripts/build-communes.mjs`), puis une entrée dans `THEMES` (`js/indicators.js`).
-- **Couche de carte** : une entrée dans `LAYERS` (`js/context.js`).
+- **Couche de carte** : une entrée dans `LAYERS` (`js/context.js`). Si ses points sont lus en direct (`live`), une fonction aussi dans `READERS` (`js/direct.js`).
 - Dans les deux cas, compléter `docs/donnees.md`.
 
 ## Entretien
@@ -97,7 +100,7 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 | Trop lent, abandonné | Rien : l'ancienne donnée est gardée. Si cela dure, augmenter `LIMIT` (`scripts/editions.mjs`) en restant sous les 45 minutes de la publication |
 | Communes au lieu de… | Fichier tronqué ou vraie baisse : ouvrir le fichier du producteur avant de changer le seuil `shrunk` (`scripts/editions.mjs`) |
 | Colonnes absentes, années manquantes | Le fichier DVF a changé : comparer avec `COLUMNS` (`js/core.js`), ou attendre la fin de sa mise en ligne |
-| Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et corriger `js/context.js` ou `js/fiche.js` |
+| Couche introuvable | Son nom a changé : chercher le nouveau dans le service de l'IGN et le corriger dans `js/`, où une recherche de l'ancien nom le retrouve |
 | Un écran ne s'affiche pas | Reproduire avec `npm run essai` |
 
 - **Relancer** : onglet Actions, « Publier le site », « Run workflow ».

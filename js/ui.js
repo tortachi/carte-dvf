@@ -268,3 +268,5 @@ export function trendCharts(sales) {
     ),
   );
 }
+/** Distance lisible : « 350 m », « 2,4 km ». */
+export const far = (d) => (d < 1000 ? `${n0(Math.round(d / 10) * 10)}\u00a0m` : `${(d / 1000).toFixed(1).replace('.', ',')}\u00a0km`);

@@ -1,6 +1,6 @@
 // Couches publiques et leur menu.
 import { $, h } from './ui.js';
-import { LAYERS, livePoints } from './context.js';
+import { LAYERS } from './context.js';
 import { LOCAL_ZOOM } from './core.js';
 import { css, dark, map, state, writeHash } from './etat.js';
 import { frame, status } from './donnees.js';
@@ -89,6 +89,7 @@ export async function loadLive() {
   await Promise.all(
     LIVE.filter((l) => state.layers.has(l.id) && map.getZoom() >= l.min).map(async (l) => {
       try {
+        const { livePoints } = await import('./direct.js');
         const features = await livePoints(l.id, box, run.signal);
         if (!run.signal.aborted) map.getSource('live-' + l.id)?.setData({ type: 'FeatureCollection', features });
       } catch (e) {
