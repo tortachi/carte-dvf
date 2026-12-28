@@ -1,6 +1,7 @@
 // Page « Explorer la France » : une ville au hasard, ce qu'un budget permet, des classements.
 import { failed, indicators, json, nice, once } from './communes.js';
 import { area, CHANGE, CODE, DEP, facts, KINDS, NAME, ORDERS, PEOPLES, PRICE, ranking, SALES, SIZES, sizeOf } from './decouvrir.js';
+import { address, imageButton, spot } from './image.js';
 import { pagePath, slug } from './pages.js';
 import { eur, eurm2, h, m2, n0, pct, plural, s } from './ui.js';
 
@@ -9,7 +10,9 @@ const DEPS = JSON.parse($('deps').textContent), // [code, nom], dans l'ordre des
   NAMES = new Map(DEPS);
 const DEFAULTS = { budget: 200000, type: 'tous', tri: 'hausse', ou: '', taille: '0', ville: '' };
 const state = { ...DEFAULTS };
-const towns = once(async () => (await json('communes.json')).communes);
+const data = once(() => json('communes.json')),
+  towns = async () => (await data()).communes;
+const SOURCE = async () => `Ventes publiées par l’administration fiscale, ${(await data()).span}`;
 const STEP = 10;
 let shown = STEP;
 
@@ -65,6 +68,23 @@ async function town(pick) {
   if (!c) return;
   state.ville = c[CODE];
   writeHash();
+  let found = [];
+  const [picture, said] = imageButton(async () => {
+    const map = await json('carte.json');
+    return [
+      {
+        title: nice(c),
+        sub: DEPS[c[DEP]][1],
+        big: eurm2(c[PRICE]),
+        under: `prix médian, ${plural(c[SALES], 'vente')}`,
+        map: c[7] === null || c[CODE].startsWith('97') ? null : { ...map, ...spot(map, c[7], c[8]) },
+        rows: found.map((f) => ({ left: f.label, small: f.where, right: f.value })),
+        link: address('explorer/'),
+        foot: await SOURCE(),
+      },
+      nice(c),
+    ];
+  });
   const more = h('p', { class: 'note' }, 'Recherche de ce qui la distingue…');
   box.replaceChildren(
     h(
@@ -84,10 +104,12 @@ async function town(pick) {
         { class: 'actions' },
         h('a', { class: 'btn', href: `../#c=${c[8]},${c[7]},13.5` }, 'Voir sur la carte'),
         h('a', { class: 'btn', href: townPage(c) }, 'Ouvrir sa page'),
+        picture,
       ),
+      said,
     ),
   );
-  const found = await indicators([c[CODE]]).then(
+  found = await indicators([c[CODE]]).then(
     (ind) => facts(ind, c[CODE]),
     () => [],
   );
@@ -258,6 +280,27 @@ async function ranks() {
   const dep = state.ou ? DEPS.findIndex(([c]) => c === state.ou) : null,
     all = ranking(l, { tri: state.tri, dep, min: +state.taille }),
     moves = ORDERS[state.tri].by === CHANGE;
+  const [picture, said] = imageButton(async () => [
+    {
+      title: ORDERS[state.tri].label,
+      sub: [
+        state.ou ? NAMES.get(state.ou) : 'Toute la France',
+        +state.taille && PEOPLES[state.taille].toLowerCase(),
+        moves && 'évolution en deux ans',
+      ]
+        .filter(Boolean)
+        .join(', '),
+      rows: all.slice(0, 10).map((c, i) => ({
+        left: `${i + 1}. ${nice(c)}`,
+        small: dep === null ? DEPS[c[DEP]][1] : '',
+        right: moves ? pct(c[CHANGE] / 100) : eurm2(c[PRICE]),
+        rightSmall: moves ? eurm2(c[PRICE]) : plural(c[SALES], 'vente'),
+      })),
+      link: address('explorer/'),
+      foot: await SOURCE(),
+    },
+    `${ORDERS[state.tri].label} ${NAMES.get(state.ou) ?? ''}`,
+  ]);
   $('classement').replaceChildren(
     all.length
       ? h(
@@ -280,22 +323,28 @@ async function ranks() {
             ),
         )
       : h('p', {}, 'Aucune commune ne répond à ces choix. Élargissez le lieu ou la taille.'),
-    all.length > shown
-      ? h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn',
-            onclick: async () => {
-              const from = shown;
-              shown += 2 * STEP;
-              await ranks();
-              $('classement').querySelectorAll('.ranks a')[from]?.focus();
+    h(
+      'p',
+      { class: 'actions' },
+      all.length > shown
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn',
+              onclick: async () => {
+                const from = shown;
+                shown += 2 * STEP;
+                await ranks();
+                $('classement').querySelectorAll('.ranks a')[from]?.focus();
+              },
             },
-          },
-          `Voir la suite, sur ${n0(all.length)}`,
-        )
-      : '',
+            `Voir la suite, sur ${n0(all.length)}`,
+          )
+        : false,
+      all.length > 0 && picture,
+    ),
+    said,
     h(
       'p',
       { class: 'note' },

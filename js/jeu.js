@@ -1,6 +1,7 @@
 // Jeu « Devinez le prix » : cinq communes, une carte, des indices et un curseur.
 import { failed, indicators, json, nice, once } from './communes.js';
 import { CODE, DEP, NAME, PEOPLE, PRICE, SALES } from './decouvrir.js';
+import { address, imageButton, spot } from './image.js';
 import { EXTRA, THEMES } from './indicators.js';
 import { store } from './memoire.js';
 import { pagePath } from './pages.js';
@@ -18,8 +19,7 @@ let level = 'connues',
 
 const place = (c) => `${nice(c)}, ${DEPS[c[DEP]][1]}`;
 function france(map, c) {
-  const x = (c[7] - map.from[0]) * map.scale[0],
-    y = (map.from[1] - c[8]) * map.scale[1];
+  const { x, y } = spot(map, c[7], c[8]);
   return s(
     'svg',
     { viewBox: `0 0 ${map.w} ${map.h}`, class: 'france where', role: 'img', 'aria-label': `${place(c)}, sur la carte de France` },
@@ -135,6 +135,19 @@ function finish() {
       if (e.name !== 'AbortError') said.replaceChildren('Copiez ce lien : ', h('a', { href: url }, url));
     }
   };
+  // Ni commune ni prix sur l'image : qui relève le défi ne doit rien y lire.
+  const [picture, told] = imageButton(async () => [
+    {
+      title: 'Devinez le prix',
+      sub: 'Le prix au m² de cinq communes de France',
+      big: `${n0(score)} points`,
+      under: `sur ${n0(ROUNDS * TOP)}`,
+      rows: game.answers.map((a, i) => ({ left: `Commune ${i + 1}`, bar: a.won / TOP, right: n0(a.won) })),
+      link: address('deviner/'),
+      foot: 'À vous de jouer. Sans compte ni publicité.',
+    },
+    'mon score',
+  ]);
   box.replaceChildren(
     title,
     h(
@@ -169,8 +182,10 @@ function finish() {
       { class: 'actions' },
       h('button', { type: 'button', class: 'btn main', onclick: () => play() }, 'Rejouer'),
       h('button', { type: 'button', class: 'btn', onclick: share }, 'Défier quelqu’un'),
+      picture,
     ),
     said,
+    told,
     h('p', { class: 'note' }, 'Votre record reste sur cet appareil. Le lien de défi contient les cinq communes, rien d’autre.'),
   );
   title.focus({ preventScroll: true });

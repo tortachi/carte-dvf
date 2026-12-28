@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sources } from '../scripts/empreintes.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { incomes, latestFile, latestIrve } from '../scripts/editions.mjs';
 import { floodLevels } from '../js/terrain.js';
@@ -64,6 +65,7 @@ test('chaque module de la carte est préchargé', () => {
         'horsligne.js',
         'comparer.js',
         'explorer.js',
+        'image.js',
         'jeu.js',
         'partie.js',
         'decouvrir.js',
@@ -98,4 +100,14 @@ test('chaque nom importé entre modules est bien exporté', () => {
         .filter(Boolean))
         assert.ok(have.includes(n), `${f} : ${n} absent de ${mod}`);
     }
+});
+
+test('la fiche demande tous ses fichiers d’un coup, sans attendre de les découvrir', () => {
+  const url = (f) => new URL(`../js/${f}`, import.meta.url),
+    asked = [...readFileSync(url('avance.js'), 'utf8').matchAll(/import\('\.\/([^']+)'\)/g)].map((m) => m[1]),
+    html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const needed = [...sources(url('fiche.js'))]
+    .map((f) => f.split('/').pop())
+    .filter((f) => !html.includes(`modulepreload" href="js/${f}"`));
+  assert.deepEqual(asked.sort(), needed.sort());
 });

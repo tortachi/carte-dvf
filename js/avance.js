@@ -1,0 +1,15 @@
+// Fichiers de la fiche d'une parcelle, demandés tous ensemble : sinon le navigateur les découvre un niveau après l'autre.
+/** Même liste que les imports de fiche.js, de proche en proche (vérifié par un test) ; les autres sont déjà dans la page. */
+export const sheet = () =>
+  Promise.all([
+    import('./fiche.js'),
+    import('./points.js'),
+    import('./logement.js'),
+    import('./terrain.js'),
+    import('./quotidien.js'),
+    import('./risques.js'),
+    import('./permis.js'),
+    import('./immeuble.js'),
+    import('./sitadel.js'),
+    import('./ecoles.js'),
+  ]).then(([fiche]) => fiche);
