@@ -58,6 +58,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `scripts/build-copie.mjs`, `js/copie.js` | sources gardées sur place par une copie privée ; le site public les interroge en direct |
 | `js/acces.js` | Accès aux services publics, commun aux couches et à la fiche |
 | `js/indicators.js` | Thèmes de la carte et portrait de commune |
+| `js/comprendre.js` | L'explication qui s'ouvre sous un chiffre, dans l'onglet Commune et les pages des communes |
 | `js/immeuble.js` | Règles testées : bâtiment, copropriété, collège de secteur, antennes |
 | `scripts/empreintes.mjs`, `scripts/recolte.sh` | Publication : quelles données refaire, et leur fabrication en parallèle |
 | `js/depart.js`, `js/worker.js` | Premier script exécuté : demande les ventes de l’écran d’arrivée avant que la carte soit prête |

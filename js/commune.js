@@ -1,6 +1,7 @@
 // Portrait d'une commune : l'essentiel, puis le détail.
 import { h, plural } from './ui.js';
-import { grouped, THEMES } from './indicators.js';
+import { grouped } from './indicators.js';
+import { explained, told } from './comprendre.js';
 import { uncovered } from './couverture.js';
 import { depOf, of, pagePath } from './pages.js';
 import { imageButton, townImage } from './partager.js';
@@ -8,6 +9,7 @@ import { state } from './etat.js';
 import { deps, indic, national, portrait, waiting } from './donnees.js';
 
 const unfolded = new Set(); // rubriques dépliées, gardées d'une commune à l'autre
+const explainedNow = new Set(); // explications ouvertes, gardées de même
 const profileTable = (list) =>
   h(
     'table',
@@ -16,15 +18,16 @@ const profileTable = (list) =>
     h(
       'tbody',
       {},
-      list.map((r) =>
+      list.flatMap((r) => [
         h(
           'tr',
-          { title: r.note },
-          h('td', {}, r.label, r.year ? h('small', {}, ` ${r.year}`) : ''),
+          {},
+          h('td', {}, explained(r, explainedNow), r.year ? h('small', {}, ` ${r.year}`) : ''),
           h('td', {}, h('b', {}, r.value)),
           h('td', {}, r.france),
         ),
-      ),
+        told(r, explainedNow, 3),
+      ]),
     ),
   );
 let picture = null; // { code, kids } : le bouton garde sa réponse quand le panneau se redessine
@@ -109,19 +112,7 @@ export function communeView() {
     h(
       'p',
       { class: 'note' },
-      'La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.',
-    ),
-    h(
-      'details',
-      {},
-      h('summary', {}, 'Comprendre ces chiffres'),
-      h(
-        'ul',
-        { class: 'defs' },
-        Object.values(THEMES)
-          .filter((t) => t.note)
-          .map((t) => h('li', {}, h('b', {}, t.label), `. ${t.note} Source : ${t.src}.`)),
-      ),
+      'Touchez le nom d’un chiffre pour savoir ce qu’il veut dire. La colonne France donne la commune où vit le Français médian. Une ligne absente signifie que la valeur n’est pas publiée. À Paris, Lyon et Marseille, certaines valeurs sont celles de la ville entière.',
     ),
   );
 }

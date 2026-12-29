@@ -222,11 +222,31 @@ export const PROFILE = {
 /** Ce qu'un acheteur regarde d'abord ; le reste est rangé par rubrique. */
 const KEY = ['tend', 'loyA', 'tfb', 'camb', 'med', 'inond'];
 export const EXTRA = {
-  pop: { label: 'Habitants', f: n0, solo: true },
-  pauv: { label: 'Taux de pauvreté', f: pc },
-  piec: { label: 'Pièces par logement, en moyenne', f: d1 },
-  neuf: { label: 'Logements de 2006 à 2019', f: pc },
-  gel: { label: 'Jours de gel', f: (x) => `${n0(x)} par an` },
+  pop: { label: 'Habitants', f: n0, solo: true, note: 'Habitants recensés dans la commune.', src: 'INSEE' },
+  pauv: {
+    label: 'Taux de pauvreté',
+    f: pc,
+    note: 'Part des habitants dont le niveau de vie est inférieur à 60 % de celui du Français médian.',
+    src: 'INSEE, Filosofi',
+  },
+  piec: {
+    label: 'Pièces par logement, en moyenne',
+    f: d1,
+    note: 'Nombre moyen de pièces des résidences principales.',
+    src: 'INSEE, recensement',
+  },
+  neuf: {
+    label: 'Logements de 2006 à 2019',
+    f: pc,
+    note: 'Part des résidences principales construites de 2006 à 2019.',
+    src: 'INSEE, recensement',
+  },
+  gel: {
+    label: 'Jours de gel',
+    f: (x) => `${n0(x)} par an`,
+    note: 'Jours où il gèle, en moyenne sur les dix dernières années complètes, à la station de mesure la plus comparable.',
+    src: 'Météo-France',
+  },
   submer: {
     label: 'Habitants exposés à la mer',
     f: pc,
@@ -234,16 +254,69 @@ export const EXTRA = {
     note: 'Part des habitants qui vivent là où la mer peut déborder lors d’une tempête, estuaires compris. Valeur de l’intercommunalité, pas de la commune seule.',
     src: 'Ministère de la Transition écologique',
   },
-  gaz: { label: 'Logements raccordés au gaz', f: pc },
-  inf: { label: 'Infirmiers pour 100 000 habitants', f: n0 },
-  kine: { label: 'Kinésithérapeutes pour 100 000 habitants', f: n0 },
-  sf: { label: 'Sages-femmes pour 100 000 habitantes', f: n0 },
-  ets: { label: 'Entreprises et services qui emploient', f: n0, solo: true },
-  crea: { label: 'Entreprises créées dans l’année', f: n0, solo: true },
-  sejour: { label: 'Taxe de séjour d’une location non classée, sur le prix de la nuit', f: pc },
-  eau: { label: 'Eau du robinet conforme', f: pc },
-  teom: { label: 'Taxe d’ordures ménagères', f: pc },
-  surtaxe: { label: 'Surtaxe des résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
+  gaz: {
+    label: 'Logements raccordés au gaz',
+    f: pc,
+    note: 'Part des logements qui ont un compteur de gaz de ville.',
+    src: 'Ministère de la Transition écologique',
+  },
+  inf: {
+    label: 'Infirmiers pour 100 000 habitants',
+    f: n0,
+    note: 'Infirmiers à temps plein accessibles pour 100 000 habitants, selon l’offre et la demande alentour.',
+    src: 'DREES',
+  },
+  kine: {
+    label: 'Kinésithérapeutes pour 100 000 habitants',
+    f: n0,
+    note: 'Kinésithérapeutes à temps plein accessibles pour 100 000 habitants, selon l’offre et la demande alentour.',
+    src: 'DREES',
+  },
+  sf: {
+    label: 'Sages-femmes pour 100 000 habitantes',
+    f: n0,
+    note: 'Sages-femmes à temps plein accessibles pour 100 000 habitantes, selon l’offre et la demande alentour.',
+    src: 'DREES',
+  },
+  ets: {
+    label: 'Entreprises et services qui emploient',
+    f: n0,
+    solo: true,
+    note: 'Entreprises, commerces et services publics de la commune qui ont au moins un salarié.',
+    src: 'INSEE',
+  },
+  crea: {
+    label: 'Entreprises créées dans l’année',
+    f: n0,
+    solo: true,
+    note: 'Entreprises créées dans la commune en un an, indépendants compris.',
+    src: 'INSEE',
+  },
+  sejour: {
+    label: 'Taxe de séjour d’une location non classée, sur le prix de la nuit',
+    f: pc,
+    note: 'Payée par les vacanciers en plus du loyer, pour chaque personne, quand le logement n’a pas d’étoiles.',
+    src: 'Ministère de l’Économie',
+  },
+  eau: {
+    label: 'Eau du robinet conforme',
+    f: pc,
+    note: 'Part des contrôles de l’eau du robinet qui respectent les limites de qualité, sur les bactéries et les produits chimiques.',
+    src: 'Ministère de la Santé',
+  },
+  teom: {
+    label: 'Taxe d’ordures ménagères',
+    f: pc,
+    note: 'S’ajoute à la taxe foncière et se calcule sur la même base. Le propriétaire peut la demander à son locataire.',
+    src: 'DGFiP',
+  },
+  surtaxe: {
+    label: 'Surtaxe des résidences secondaires',
+    f: (x) => `${n0(x)} %`,
+    solo: true,
+    note: 'Ce que la commune ajoute à sa part de la taxe d’habitation des résidences secondaires.',
+    src: 'DGFiP',
+  },
 };
 // Zonage officiel « ABC » : l'écart entre les logements recherchés et ceux qui existent.
 const ABC = {
@@ -349,6 +422,7 @@ export class Indicators {
               value: k === 'tend' ? trendText(v) : t.f(v),
               france: t.solo ? '' : t.f(this.france(k)),
               note: t.note,
+              src: t.src,
               year: this.years[k === 'rendement' ? 'loyA' : k],
             };
       })

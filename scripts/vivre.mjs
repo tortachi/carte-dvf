@@ -33,5 +33,7 @@ export const livingSection = ({ rows, abc }, title) =>
               list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]),
             )}</details>`,
         )
-        .join('')}</div><p class="note">La colonne France donne la commune où vit le Français médian.</p>`
+        .join(
+          '',
+        )}</div><p class="note">Touchez le nom d’un chiffre pour savoir ce qu’il veut dire. La colonne France donne la commune où vit le Français médian.</p>`
     : '';

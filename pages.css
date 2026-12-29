@@ -72,6 +72,9 @@ summary { cursor: pointer; min-height: 44px; line-height: 44px; }
 .folds [open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .folds summary small { margin-left: auto; font-size: 14px; font-weight: 400; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .folds .scroll { margin: 0 0 18px; }
+.ask { display: inline-block; border: 0; margin: -4px 0; padding: 4px 0; text-align: left; text-decoration: underline dotted var(--ink-2); text-underline-offset: 4px; }
+.why td { padding: 0 0 14px; font-size: 14.5px; text-align: left; white-space: normal; color: var(--ink-2); }
+tr:has(+ .why) > * { border-bottom: 0; }
 /* Sur le papier, tout est déplié et les boutons ne servent à rien. */
 @media print {
   details::details-content { content-visibility: visible; block-size: auto; }
@@ -164,4 +167,5 @@ i.s0 { background: var(--s0); } i.s1 { background: var(--s1); } i.s2 { backgroun
 .clues b { white-space: nowrap; }
 .answer { min-height: 150px; }
 .answer .actions { margin-top: 14px; }
+@media (max-width: 400px) { .kinds { font-size: 14.5px; } }
 @media (max-width: 520px) { .round { grid-template-columns: 38% 1fr; gap: 14px; } .clues { min-height: 200px; margin: 0; font-size: 15px; } .clues li { padding: 5px 0; line-height: 1.35; } .france.where circle { r: 24px; stroke-width: 8; } #jeu .form { margin-top: 12px; } }

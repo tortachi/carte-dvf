@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './page.mjs';
 const { LAYERS } = await import('../js/context.js');
-const { EXTRA, THEMES } = await import('../js/indicators.js');
+const { EXTRA, PROFILE, THEMES } = await import('../js/indicators.js');
 
 // Le site s'adresse à des curieux : ces mots d'administration ont tous un équivalent simple, déjà employé ailleurs.
 const JARGON =
@@ -15,4 +15,11 @@ test('vocabulaire : ni les couches, ni les chiffres des communes ne parlent comm
   ].filter(Boolean);
   assert.ok(said.length > 150);
   assert.deepEqual(said.filter((t) => JARGON.test(t)), []); // prettier-ignore
+});
+
+test('vocabulaire : chaque chiffre d’une commune a son explication et sa source', () => {
+  for (const k of Object.values(PROFILE).flat()) {
+    const { label, note, src } = THEMES[k] || EXTRA[k];
+    assert.ok(note && src, label);
+  }
 });
