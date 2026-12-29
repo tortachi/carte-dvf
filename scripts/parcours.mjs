@@ -229,8 +229,12 @@ const TRIPS = {
     const text = await p.see(/L’essentiel pour un achat/);
     assert.match(text, /Ajaccio/);
     assert.equal(await p.eval(() => document.querySelector('.profile tbody').rows.length), 6);
-    await p.click('texte=Habitants');
+    await p.click('.folds details:nth-of-type(2) summary'); // Habitants
     await p.see(/Taux de pauvreté/);
+    await p.click('texte=Taux de pauvreté');
+    await p.see(/inférieur à 60 % de celui du Français médian[^]*Source\s:\sINSEE, Filosofi/, '.profile .why');
+    await p.click('texte=Taux de pauvreté');
+    await p.until('explication refermée', () => !document.querySelector('.profile .why'));
     await p.reload();
     await p.see(/L’essentiel pour un achat/);
   },
@@ -660,6 +664,12 @@ const TRIPS = {
     await p.see(/Ajaccio/, '.found');
     await p.key('Enter');
     await p.see(/Prix au m² à Ajaccio/, 'h1');
+    // Le site d'essai réduit n'a pas toujours les indicateurs. La rubrique s'ouvre ici avant l'arrivée du script.
+    if (!(await p.eval(() => !!document.querySelector('.folds')))) return;
+    await p.eval(() => document.querySelector('.folds details').setAttribute('open', ''));
+    await p.until('noms devenus des boutons', () => document.querySelector('.folds .ask'));
+    await p.eval(() => document.querySelector('.folds .ask').click());
+    await p.see(/Source/, '.folds .why');
   },
 };
 const phones = new Set(TRIPS.phone);

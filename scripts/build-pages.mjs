@@ -98,6 +98,7 @@ export function summarize(code, sales) {
 const THEME = `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`;
 export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(THEME).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
 /** Tous les modules d'une page, annoncés d'emblée : sans cela, le navigateur les découvre un niveau après l'autre. */
+const SCRIPT = '<script type="module" src="../../js/ville.js"></script>'; // image à partager, explication des chiffres
 const modules = (script) =>
   [...sources(new URL(`../js/${script}`, import.meta.url))].map((f) => f.split('/').pop()).filter((f) => f !== script);
 export function shell({
@@ -239,7 +240,7 @@ ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map(
         [name, null],
       ],
       picture,
-      tail: `\n<script type="application/json" id="image">${JSON.stringify(townFigures(c, depName, span)).replace(/</g, '\\u003c')}</script><script type="module" src="../../js/ville.js"></script>`,
+      tail: `\n<script type="application/json" id="image">${JSON.stringify(townFigures(c, depName, span)).replace(/</g, '\\u003c')}</script>${SCRIPT}`,
       body,
     }),
   ];
@@ -586,6 +587,7 @@ async function main() {
           depth: 2,
           crumbs: [...crumbs, [c.name, null]],
           picture: `partage/${drawn.has(c.code) ? c.code : d}.jpg`,
+          tail: SCRIPT,
           body: unsoldBody(c, { title: esc(at(c.name)), profile: indic.profile(c.code), risks, near }),
         });
       bytes += Buffer.byteLength(html);
