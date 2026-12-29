@@ -372,6 +372,21 @@ const TRIPS = {
     );
     assert.equal(real.cursor, 'crosshair');
   },
+  async 'service public en panne passagère'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.eval(() => {
+      const real = window.fetch;
+      window.__pannes = 0;
+      window.fetch = (url, o) =>
+        /zone_urba|elevation/.test(url) && window.__pannes++ < 2 ? Promise.resolve(new Response('', { status: 400 })) : real(url, o);
+    });
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.until('urbanisme lu au second essai', () => /zone UB/.test(document.querySelector('.context')?.innerText));
+    await p.until('altitude lue au second essai', () => /Altitude du terrain/.test(document.querySelector('.context').textContent));
+    assert.equal(await p.eval(() => window.__pannes), 4);
+  },
   async 'zone tracée avant le fond de carte'({ p, hold }) {
     const release = hold(/^\/vendor\/maplibre-gl\.mjs$/);
     await p.goto(TOWN);

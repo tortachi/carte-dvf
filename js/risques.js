@@ -13,7 +13,7 @@ const API = 'https://www.georisques.gouv.fr/api/v1';
 export async function insist(url, tries = 4, wait = 700) {
   for (let i = 1; ; i++)
     try {
-      return await json(url);
+      return await json(url, undefined, false);
     } catch (e) {
       if (i === tries) throw e;
       await new Promise((ok) => setTimeout(ok, wait));

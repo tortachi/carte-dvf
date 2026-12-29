@@ -9,10 +9,22 @@ const EDU = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets';
 export const DPE = { A: '#009c6d', B: '#52b153', C: '#78bd76', D: '#f4e70f', E: '#f0b50f', F: '#eb8235', G: '#d7221f' };
 export const SCHOOL = { Ecole: '#1d5fd1', Collège: '#7a3fb0', Lycée: '#0b7a5c' };
 
-export async function json(url, signal) {
-  const r = await fetch(url, { signal: signal ?? AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+/** Un service public répond parfois en erreur à une bonne question, puis répond bien : on redemande une fois. */
+export async function json(url, signal, again = /^https:/.test(url)) {
+  let status = 0; // 0 : aucune réponse, connexion coupée
+  try {
+    const r = await fetch(url, { signal: signal ?? AbortSignal.timeout(15000) });
+    status = r.status;
+    if (!r.ok) throw new Error(`HTTP ${status}`);
+    return await r.json();
+  } catch (e) {
+    // Ni après une longue attente ou un abandon, ni quand la réponse est claire : absent, ou trop de demandes.
+    const passing = status === 400 || status >= 500 || (!status && e instanceof TypeError);
+    if (!again || !passing) throw e;
+    await new Promise((ok) => setTimeout(ok, 700));
+    if (signal?.aborted) throw e;
+    return json(url, signal, false);
+  }
 }
 export const eduUrl = (set, where, select, limit = 100) =>
   `${EDU}/${set}/records?limit=${limit}&select=${encodeURIComponent(select)}&where=${encodeURIComponent(where)}`;
