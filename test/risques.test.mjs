@@ -7,7 +7,7 @@ import { dangers, disasterName, inSentence } from '../js/dangers.js';
 import { risksSection } from '../scripts/risques.mjs';
 import { pack } from '../scripts/build-risques.mjs';
 import { disasters, townRisks, wholeCity } from '../js/catnat.js';
-const { insist, lastGood, sortRisks } = await import('../js/risques.js');
+const { insist, lastGood, section, sortRisks } = await import('../js/risques.js');
 const { rentFor, rentText } = await import('../js/loyers.js');
 const { clayTile, directory, tileId } = await import('../js/argile.js');
 
@@ -185,4 +185,13 @@ test('commune fusionnée : risques de la commune nouvelle, catastrophes de l’a
   assert.equal(townRisks(file, '85001').disasters[0][1], 2);
   assert.equal(townRisks(file, '12218').disasters[0][1], 1); // pas encore dans la base : histoire de l'ancienne
   assert.match(risksSection(file, '85307', '', ''), /commune nouvelle « L&#39;Aiguillon »|commune nouvelle « L'Aiguillon »/);
+});
+
+test('risques : ceux de la commune d’abord, quand l’adresse se fait attendre', () => {
+  const town = { declared: ['Inondation', 'Séisme'], catnat: [['Sécheresse', 2, '2022']], ready: { date: '2026-12-28' } };
+  const read = (l) => l.map((x) => x.textContent ?? x).join(' ');
+  const wait = read(section({ ...town, pending: true }));
+  assert.match(wait, /^2 risques dans la commune .*Le détail à cette adresse est demandé….*2 catastrophes naturelles reconnues/);
+  assert.match(read(section(town)), /ne répond pas en ce moment/);
+  assert.match(read(section({ ...town, report: { here: [], town: [] } })), /^aucun connu à l’adresse/);
 });
