@@ -41,35 +41,35 @@ export const THEMES = {
     label: 'Niveau de vie des habitants',
     legend: 'Niveau de vie médian, € par an',
     f: eur,
-    note: 'Revenu disponible médian par unité de consommation.',
+    note: 'Ce dont dispose une personne par an, impôts payés et aides comprises, compte tenu de la taille du foyer. La moitié des habitants a plus, l’autre moins.',
     src: 'INSEE, Filosofi',
   },
   tfb: {
     label: 'Taux de taxe foncière',
     legend: 'Taxe foncière, taux global en %',
     f: pc,
-    note: 'Taux global voté sur le bâti, à appliquer à la moitié de la valeur locative cadastrale.',
+    note: 'La taxe se calcule en appliquant ce taux à la moitié du loyer théorique fixé par l’administration. Ce n’est pas un pourcentage du prix du logement.',
     src: 'DGFiP',
   },
   camb: {
-    label: 'Cambriolages de logements',
+    label: 'Cambriolages pour 1 000 logements',
     legend: 'Cambriolages pour 1 000 logements',
-    f: (x) => `${d1(x)} ‰`,
+    f: d1,
     note: 'Faits enregistrés pour 1 000 logements. Non diffusé dans les communes où les faits sont trop rares.',
     src: 'Ministère de l’Intérieur',
   },
   pass: {
     label: 'Passoires énergétiques',
-    legend: 'Logements classés F ou G, %',
+    legend: 'Passoires énergétiques (F et G), %',
     f: pc,
-    note: 'Part des diagnostics F ou G parmi ceux réalisés depuis juillet 2021 : ce n’est pas tout le parc.',
+    note: 'Logements classés F ou G, parmi ceux qui ont un diagnostic depuis juillet 2021. Les autres logements ne sont pas comptés.',
     src: 'ADEME',
   },
   vac: {
     label: 'Logements vacants',
     legend: 'Logements privés vacants, %',
     f: pc,
-    note: 'Part du parc privé inoccupée au 1er janvier.',
+    note: 'Part des logements privés inoccupés au 1er janvier.',
     src: 'LOVAC, ministère du Logement',
   },
   sec: {
@@ -94,9 +94,9 @@ export const THEMES = {
     src: 'INSEE, recensement',
   },
   constr: {
-    label: 'Logements autorisés',
+    label: 'Logements autorisés pour 1 000 habitants',
     legend: 'Logements autorisés par an pour 1 000 habitants',
-    f: (x) => `${d1(x)} ‰ par an`,
+    f: (x) => `${d1(x)} par an`,
     note: 'Permis de construire accordés, en moyenne sur trois ans. Tous ne sont pas construits.',
     src: 'Sitadel, ministère de la Transition écologique',
   },
@@ -174,7 +174,7 @@ export const THEMES = {
     label: 'Accès à un médecin généraliste',
     legend: 'Consultations accessibles par habitant et par an',
     f: (x) => `${d1(x)} par an`,
-    note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme sous-dense.',
+    note: 'Consultations de généraliste accessibles par habitant et par an, selon l’offre et la demande alentour. Sous 2,5, la commune est considérée comme manquant de médecins.',
     src: 'DREES',
   },
   dent: {
@@ -195,14 +195,14 @@ export const THEMES = {
     label: 'Dette de la commune',
     legend: 'Dette, € par habitant',
     f: (x) => `${n0(x)} €/hab.`,
-    note: 'Encours de dette de la commune par habitant, budgets annexes compris.',
+    note: 'Ce que la commune doit encore rembourser, divisé par le nombre d’habitants.',
     src: 'Observatoire des finances locales (OFGL)',
   },
   dens: {
     label: 'Densité de population',
     legend: 'Habitants par km²',
     f: (x) => `${n0(x)} hab./km²`,
-    note: 'Population municipale rapportée à la surface.',
+    note: 'Nombre d’habitants divisé par la surface de la commune.',
     src: 'INSEE',
   },
 };
@@ -238,14 +238,21 @@ export const EXTRA = {
   inf: { label: 'Infirmiers pour 100 000 habitants', f: n0 },
   kine: { label: 'Kinésithérapeutes pour 100 000 habitants', f: n0 },
   sf: { label: 'Sages-femmes pour 100 000 habitantes', f: n0 },
-  ets: { label: 'Établissements employeurs', f: n0, solo: true },
+  ets: { label: 'Entreprises et services qui emploient', f: n0, solo: true },
   crea: { label: 'Entreprises créées dans l’année', f: n0, solo: true },
   sejour: { label: 'Taxe de séjour d’une location non classée, sur le prix de la nuit', f: pc },
   eau: { label: 'Eau du robinet conforme', f: pc },
   teom: { label: 'Taxe d’ordures ménagères', f: pc },
-  surtaxe: { label: 'Majoration résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
+  surtaxe: { label: 'Surtaxe des résidences secondaires', f: (x) => `${n0(x)} %`, solo: true },
 };
-const ABC = { Abis: 'A bis (très tendue)', A: 'A (très tendue)', B1: 'B1 (tendue)', B2: 'B2 (peu tendue)', C: 'C (détendue)' };
+// Zonage officiel « ABC » : l'écart entre les logements recherchés et ceux qui existent.
+const ABC = {
+  Abis: 'Il est très difficile de se loger ici : la demande dépasse de loin les logements disponibles (zone A bis de l’État).',
+  A: 'Il est très difficile de se loger ici : la demande dépasse de loin les logements disponibles (zone A de l’État).',
+  B1: 'Il est difficile de se loger ici : la demande dépasse les logements disponibles (zone B1 de l’État).',
+  B2: 'En principe, la demande dépasse peu les logements disponibles ici (zone B2 de l’État).',
+  C: 'En principe, les logements disponibles suffisent à la demande ici (zone C de l’État).',
+};
 
 export class Indicators {
   constructor(raw, stats) {
@@ -351,7 +358,7 @@ export class Indicators {
       rows,
       page: !!this.value('page', code),
       wines: this.wine[code] || [],
-      abc: abc && (ABC[abc] || abc),
+      abc: ABC[abc],
       radon: this.value('radon', code),
       small: !!this.value('pvd', code),
     };

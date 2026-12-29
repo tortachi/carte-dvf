@@ -66,7 +66,7 @@ export function communeView() {
     {},
     h('h2', {}, p.name),
     p.unsold && h('p', {}, uncovered('ventes', p.code)),
-    h('p', { class: 'sub' }, abc ? `Marché du logement en zone ${abc}.` : 'Commune au centre de la carte.'),
+    h('p', { class: 'sub' }, abc || 'Commune au centre de la carte.'),
     dep && page && h('p', {}, h('a', { href: pagePath(p.code, p.name, dep) }, `Ouvrir la page ${of(p.name)}`)),
     dep && page && !p.unsold && pictureOf(p.code, pagePath(p.code, p.name, dep)),
     h('h3', {}, 'L’essentiel pour un achat'),
@@ -99,8 +99,12 @@ export function communeView() {
       h(
         'p',
         {},
-        h('b', {}, `Radon : potentiel ${['faible', 'faible, avec des facteurs aggravants', 'significatif'][radon - 1]}. `),
-        'Gaz naturel du sous-sol, classement officiel par commune.',
+        h(
+          'b',
+          {},
+          `Radon : ${['risque faible', 'risque faible, mais le sol peut le laisser remonter par endroits', 'risque important, à mesurer chez soi'][radon - 1]}. `,
+        ),
+        'Gaz radioactif naturel du sous-sol, classement officiel par commune.',
       ),
     h(
       'p',
