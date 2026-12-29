@@ -372,6 +372,29 @@ const TRIPS = {
     );
     assert.equal(real.cursor, 'crosshair');
   },
+  async 'risques de la commune avant ceux de l’adresse'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.eval(() => {
+      const real = window.fetch,
+        gate = new Promise((ok) => (window.__rapport = ok)),
+        file = { lu: '2026-12-28', noms: ['Inondation', 'Sécheresse'], com: { '2A004': [[0], [[1, 3, 2022]]] } };
+      window.fetch = (url, o) =>
+        /data\/risques\//.test(url)
+          ? Promise.resolve(new Response(JSON.stringify(file)))
+          : /resultats_rapport_risque/.test(url)
+            ? gate.then(() => real(url, o))
+            : real(url, o);
+    });
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.see(/1 risque dans la commune/, '.context');
+    await p.click('texte=Risques connus');
+    await p.see(/Le détail à cette adresse est demandé…[^]*3 catastrophes naturelles/, '.context');
+    await p.eval(() => window.__rapport());
+    await p.see(/À cette adresse Feu de forêt/, '.context');
+    await p.see(/1 risque connu/, '.context');
+  },
   async 'service public en panne passagère'({ p }) {
     await p.goto(TOWN);
     await town(p);

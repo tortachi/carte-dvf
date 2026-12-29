@@ -107,7 +107,9 @@ async function powerLine([x, y]) {
     }
   return best;
 }
-export async function officialRisks(at, id, mark = () => {}) {
+const PATIENCE = 1200; // au-delà, les risques de la commune s'affichent sans attendre ceux de l'adresse
+/** « early » reçoit une première version de la rubrique si le rapport à l'adresse tarde. */
+export async function officialRisks(at, id, mark = () => {}, early = () => {}) {
   const where = `latlon=${at[0].toFixed(5)},${at[1].toFixed(5)}`,
     known = id && /^[\dAB]{5}/.test(id) ? Promise.resolve(id.slice(0, 5)) : null,
     code = (known ?? addressAt(at).then((p) => p?.citycode)).then((c) => c && wholeCity(c)).catch(() => null);
@@ -120,6 +122,10 @@ export async function officialRisks(at, id, mark = () => {}) {
   const town = code.then((c) => c && prepared(c)),
     // Sans fichier préparé, la commune est demandée au service, comme l'adresse.
     live = (ask) => Promise.all([code, town]).then(([c, ready]) => c && !ready && ask(c));
+  let settled = false;
+  Promise.all([town, new Promise((ok) => setTimeout(ok, PATIENCE))]).then(
+    ([ready]) => ready && !settled && early(section({ ready, declared: ready.risks, catnat: ready.disasters, pending: true })),
+  );
   const [report, ready, declaredLive, catnatLive, line] = await Promise.all([
     read(where, (tries) => insist(`${API}/resultats_rapport_risque?${where}`, tries).then(sortRisks)).catch(() => null),
     town,
@@ -132,17 +138,24 @@ export async function officialRisks(at, id, mark = () => {}) {
     live((c) => read(`n${c}`, (tries) => past(c, tries))).catch(() => null),
     powerLine(at).catch(() => undefined),
   ]);
+  settled = true;
   const declared = ready ? ready.risks : declaredLive,
     catnat = ready ? ready.disasters : catnatLive;
   if (!report && !declared && !catnat) throw new Error('Géorisques ne répond pas');
   mark(points.risks(report, line), !!report && line !== undefined, since < Infinity || catnat === null);
+  return section({ report, ready, declared, catnat, since, line });
+}
+/** Contenu de la rubrique : [résumé, …lignes]. « pending » : le rapport à l'adresse n'est pas encore arrivé. */
+export function section({ report = null, ready, declared, catnat, since = Infinity, line, pending = false }) {
   const total = catnat?.reduce((s, x) => s + x[1], 0);
   return [
     report
       ? report.here.length
         ? plural(report.here.length, 'risque connu', 'risques connus')
         : 'aucun connu à l’adresse'
-      : 'par commune seulement',
+      : declared?.length
+        ? `${plural(dangers(declared).length, 'risque')} dans la commune`
+        : 'par commune seulement',
     report && [
       h('p', {}, h('b', {}, report.here.length ? 'À cette adresse' : 'Aucun risque connu à cette adresse précise.')),
       report.here.length > 0 && list(report.here.map((r) => r.name + (r.level ? ` : ${r.level}` : ''))),
@@ -150,7 +163,11 @@ export async function officialRisks(at, id, mark = () => {}) {
         h('p', {}, `Signalés dans la commune, sans précision pour l’adresse : ${report.town.map((r) => r.name.toLowerCase()).join(', ')}.`),
     ],
     !report && [
-      h('p', {}, 'Le rapport à l’adresse ne répond pas en ce moment.'),
+      h(
+        'p',
+        pending ? { role: 'status' } : {},
+        pending ? 'Le détail à cette adresse est demandé…' : 'Le rapport à l’adresse ne répond pas en ce moment.',
+      ),
       declared &&
         h(
           'p',

@@ -138,19 +138,29 @@ function context(id, at, heading, sections) {
           h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
         );
       let redo = false;
-      try {
-        let found = [[], true];
-        const [main, ...rest] = await fn(at, id, (list, whole = true, stale = false) => {
-          found = [list, whole];
-          redo = !whole || stale;
-        });
-        if (!mute) sum?.set(title, ...found);
+      const draw = ([main, ...rest]) => {
         fact.textContent = main;
         body.replaceChildren(
           ...rest.flat().filter(Boolean),
           redo ? h('p', {}, 'Réponse incomplète. ', retry()) : '',
           h('p', { class: 'src' }, `Source : ${src}${copy && servedBy(copy) ? `, copie ${edition(servedBy(copy))}` : ''}`),
         );
+      };
+      // Première version, en attendant : jamais à la place d'une réponse déjà affichée.
+      const early = (l) => quiet || draw(l);
+      try {
+        let found = [[], true];
+        const answer = await fn(
+          at,
+          id,
+          (list, whole = true, stale = false) => {
+            found = [list, whole];
+            redo = !whole || stale;
+          },
+          early,
+        );
+        if (!mute) sum?.set(title, ...found);
+        draw(answer);
       } catch (e) {
         console.warn(title, e);
         redo = true;
