@@ -22,6 +22,7 @@ export const water = (flooded, plan) => [
 /** « types » : types de zone du plan d'urbanisme ; « rules » : codes des servitudes. */
 export const planning = (types, rules) => [
   ...(types.some((t) => /^(A|N)/.test(t) && !/^AU/.test(t)) ? [see('Zone agricole ou naturelle : agrandir y est très limité')] : []),
+  ...(types.includes('secteur 03') ? [see('Terrain fermé à la construction, sauf exceptions')] : []),
   ...(types.includes('AUs') ? [see('Zone fermée à la construction pour l’instant')] : []),
   ...(rules.has('ac1') || rules.has('ac4') ? [see('Secteur protégé : travaux extérieurs soumis à avis')] : []),
 ];

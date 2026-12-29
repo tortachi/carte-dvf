@@ -40,39 +40,77 @@ const SUP = {
   int1: 'Voisinage d’un cimetière',
 };
 
+const SECTORS = {
+  '01': 'Secteur ouvert à la construction',
+  '02': 'Secteur réservé aux activités',
+  '03': 'Secteur fermé à la construction, sauf exceptions',
+};
+const PROTECTED = 'Les règles y sont plus strictes qu’ailleurs, parfois jusqu’à l’intérieur des bâtiments.';
+const ASK = 'Avant tout projet, voyez la mairie et l’architecte des Bâtiments de France.';
+/**
+ * Règles d'urbanisme d'un terrain : [résumé, phrases]. « zones » : plan local d'urbanisme ; « sectors » : carte communale ;
+ * « rnu » : commune sans plan ; « old » : site patrimonial remarquable, dont le plan de sauvegarde n'est pas toujours publié.
+ */
+export function planOf({ zones, sectors = [], rnu = false, old = false }) {
+  const kept = (z) => /^PSMV/.test(z.partition || '') || /psmv/i.test(z.libelle || '');
+  const plan = zones.find(kept);
+  if (plan) return ['plan de sauvegarde', [['Quartier historique couvert par un plan de sauvegarde.', `${PROTECTED} ${ASK}`, plan]]];
+  if (zones.length)
+    return [`zone ${zones[0].libelle}`, zones.map((z) => [`Zone ${z.libelle}.`, `${ZONES[z.typezone] || z.libelong || ''}.`, z])];
+  const known = sectors.filter((s) => SECTORS[s.typesect]);
+  if (known.length)
+    return [
+      `carte communale, ${{ '01': 'constructible', '02': 'activités', '03': 'non constructible' }[known[0].typesect]}`,
+      known.slice(0, 1).map((s) => ['Carte communale.', `${SECTORS[s.typesect]}. La commune n’a pas de plan local d’urbanisme.`]),
+    ];
+  if (rnu)
+    return [
+      'règles nationales',
+      [
+        [
+          'La commune n’a pas de plan d’urbanisme.',
+          'Les règles nationales s’appliquent : en principe, on ne construit que dans les parties déjà bâties.',
+        ],
+      ],
+    ];
+  if (old)
+    return [
+      'quartier historique protégé',
+      [['Aucun zonage publié ici.', `Le quartier est protégé pour son patrimoine : un plan de sauvegarde peut s’y appliquer. ${ASK}`]],
+    ];
+  return ['pas de plan numérisé', [['Aucun zonage numérisé ici.', 'Renseignez-vous en mairie.']]];
+}
 export const urbanism = async (at, id, mark) => {
   const [zones, sups] = await Promise.all([wfs('wfs_du:zone_urba', 'the_geom', at, 3), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
+  // Sans zonage : carte communale, ou commune sans plan ? Demandé seulement là ; un échec se dit, plutôt qu'un faux « aucun zonage ».
+  const [sectors, towns] = zones.length
+    ? [[], []]
+    : await Promise.all([wfs('wfs_du:secteur_cc', 'the_geom', at, 3), wfs('wfs_du:municipality', 'the_geom', at, 3)]);
   const seen = new Map(sups.map((s) => [String(s.suptype).toLowerCase(), s]));
-  mark(
-    points.planning(
-      zones.map((z) => z.typezone || ''),
-      seen,
-    ),
-  );
-  const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))];
+  mark(points.planning(zones.length ? zones.map((z) => z.typezone || '') : sectors.map((s) => `secteur ${s.typesect}`), seen));
+  const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))],
+    [short, lines] = planOf({ zones, sectors, rnu: towns.some((t) => t.is_rnu && !t.is_deleted), old: seen.has('ac4') });
   return [
-    zones.length ? `zone ${zones[0].libelle}${labels.length ? `, ${plural(labels.length, 'servitude')}` : ''}` : 'pas de plan numérisé',
-    zones.length
-      ? zones.map((z) =>
-          h(
-            'p',
-            {},
-            h('b', {}, `Zone ${z.libelle}`),
-            `. ${ZONES[z.typezone] || z.libelong || ''}. `,
-            /^[\w.\- ]+\.pdf$/i.test(z.nomfic || '') && /^\w+$/.test(z.gpu_doc_id)
-              ? h(
-                  'a',
-                  {
-                    href: `${GEO}/annexes/gpu/documents/${encodeURIComponent(z.partition)}/${z.gpu_doc_id}/${encodeURIComponent(z.nomfic)}`,
-                    target: '_blank',
-                    rel: 'noopener noreferrer',
-                  },
-                  'Lire le règlement (PDF)',
-                )
-              : '',
-          ),
-        )
-      : h('p', {}, 'Aucun zonage numérisé ici. Renseignez-vous en mairie.'),
+    `${short}${labels.length && zones.length ? `, ${plural(labels.length, 'servitude')}` : ''}`,
+    lines.map(([title, text, z]) =>
+      h(
+        'p',
+        {},
+        h('b', {}, title),
+        ` ${text} `,
+        z && /^[\w.\- ]+\.pdf$/i.test(z.nomfic || '') && /^\w+$/.test(z.gpu_doc_id)
+          ? h(
+              'a',
+              {
+                href: `${GEO}/annexes/gpu/documents/${encodeURIComponent(z.partition)}/${z.gpu_doc_id}/${encodeURIComponent(z.nomfic)}`,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+              },
+              'Lire le règlement (PDF)',
+            )
+          : '',
+      ),
+    ),
     labels.length
       ? h(
           'ul',
