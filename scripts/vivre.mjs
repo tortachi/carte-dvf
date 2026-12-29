@@ -13,7 +13,7 @@ const DIGEST = {
   'Passoires énergétiques': (v) => `Passoires énergétiques ${v}`,
   'Habitants en zone inondable': (v) => `En zone inondable ${v}`,
   'Sols argileux': (v) => `Sols argileux ${v}`,
-  'Cambriolages de logements': (v) => `Cambriolages ${v}`,
+  'Cambriolages pour 1 000 logements': (v) => `${v} cambriolages pour 1 000 logements`,
 };
 export function digest(list) {
   for (const [label, text] of Object.entries(DIGEST)) {
@@ -25,7 +25,7 @@ export function digest(list) {
 /** « title » : « à Bordeaux », déjà en HTML. Rien sans indicateurs. */
 export const livingSection = ({ rows, abc }, title) =>
   rows.length
-    ? `<h2>Vivre ${title}</h2>${abc ? `<p>Marché du logement en zone ${esc(abc)}.</p>` : ''}<div class="folds">${grouped(rows)
+    ? `<h2>Vivre ${title}</h2>${abc ? `<p>${esc(abc)}</p>` : ''}<div class="folds">${grouped(rows)
         .map(
           ([g, list]) =>
             `<details><summary>${esc(g)}<small>${esc(digest(list))}</small></summary>${table(

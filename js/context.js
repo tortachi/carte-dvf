@@ -62,7 +62,7 @@ export const LAYERS = [
     label: 'Copropriétés',
     live: true,
     min: 16.5,
-    key: [['#6b4a1f', 'Copropriété immatriculée']],
+    key: [['#6b4a1f', 'Copropriété du registre national']],
   },
   {
     id: 'chaleur',
@@ -205,11 +205,11 @@ export const LAYERS = [
   {
     id: 'services',
     group: 'Vie quotidienne',
-    label: 'France services et déchèteries',
+    label: 'Aide aux démarches et déchèteries',
     live: true,
     min: 10,
     key: [
-      [LIEUX.fs.color, 'France services'],
+      [LIEUX.fs.color, LIEUX.fs.label],
       [LIEUX.dechet.color, 'Déchèterie'],
     ],
   },
@@ -254,7 +254,7 @@ export const LAYERS = [
     geo: 'data/zfe.json',
     color: '#0b7a5c',
     min: 7,
-    key: [['#0b7a5c', 'Accès limité selon la vignette Crit’Air']],
+    key: [['#0b7a5c', 'Voitures admises selon leur vignette Crit’Air']],
     hint: 'Zones en vigueur ou prévues, déclarées par les villes. Le Grand Paris n’y figure pas. Vérifiez les règles auprès de votre ville.',
   },
   {
@@ -275,7 +275,7 @@ export const LAYERS = [
     geo: 'data/qpv.json',
     color: '#b3261e',
     min: 8,
-    key: [['#b3261e', 'Politique de la ville']],
+    key: [['#b3261e', 'Quartier aidé par l’État et la ville']],
   },
   { id: 'vie', group: 'Quartier', label: 'Niveau de vie', ...insee('NIVEAU.DE.VIE') },
   { id: 'proprio', group: 'Quartier', label: 'Part de propriétaires', ...insee('PART.MENAGES.PROPRIETAIRES') },
@@ -393,7 +393,7 @@ export const LAYERS = [
   {
     id: 'artif',
     group: 'Terres et constructions',
-    label: 'Sols artificialisés',
+    label: 'Sols bâtis ou goudronnés',
     solid: true,
     tiles: wmts('OCSGE.ARTIF.2021-2023'),
     min: 12,
@@ -484,7 +484,7 @@ export const LAYERS = [
     min: 7,
     max: 16,
     opacity: 0.45,
-    key: [['#d2b01c', 'Site Natura 2000']],
+    key: [['#d2b01c', 'Nature protégée au niveau européen']],
   },
   {
     id: 'znieff',
@@ -494,7 +494,7 @@ export const LAYERS = [
     min: 7,
     max: 16,
     opacity: 0.45,
-    key: [['#00800f', 'ZNIEFF de type 1']],
+    key: [['#00800f', 'Espèces ou milieux rares (ZNIEFF)']],
   },
   {
     id: 'forets',
