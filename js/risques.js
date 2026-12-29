@@ -34,8 +34,15 @@ export async function lastGood(key, ask) {
     throw e;
   }
 }
+// Mêmes noms que pour la commune (js/dangers.js).
 const NAMES = {
-  retraitGonflementArgile: 'Sols argileux, fissures possibles',
+  risqueCotier: 'Submersion par la mer',
+  mouvementTerrain: 'Mouvement de terrain',
+  radon: 'Radon (gaz du sous-sol)',
+  cyclone: 'Cyclone',
+  nucleaire: 'Site nucléaire',
+  risqueMinier: 'Anciennes mines',
+  retraitGonflementArgile: 'Sols argileux (fissures possibles)',
   feuForet: 'Feu de forêt',
   reculTraitCote: 'Recul de la côte',
   eruptionVolcanique: 'Volcan',
@@ -160,7 +167,7 @@ export function section({ report = null, ready, declared, catnat, since = Infini
       h('p', {}, h('b', {}, report.here.length ? 'À cette adresse' : 'Aucun risque connu à cette adresse précise.')),
       report.here.length > 0 && list(report.here.map((r) => r.name + (r.level ? ` : ${r.level}` : ''))),
       report.town.length > 0 &&
-        h('p', {}, `Signalés dans la commune, sans précision pour l’adresse : ${report.town.map((r) => r.name.toLowerCase()).join(', ')}.`),
+        h('p', {}, `Signalés dans la commune, sans précision pour l’adresse : ${inSentence(report.town.map((r) => r.name))}.`),
     ],
     !report && [
       h(

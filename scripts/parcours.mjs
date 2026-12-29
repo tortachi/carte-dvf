@@ -117,10 +117,10 @@ const TRIPS = {
       const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
       return l.length === 12 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
     });
-    assert.equal(facts.Urbanisme, 'zone UB, 1 servitude');
+    assert.equal(facts.Urbanisme, 'zone UB, 1 contrainte');
     assert.equal(facts['Risques connus'], '1 risque connu');
     assert.equal(facts['Inondation et pente'], 'rien de cartographié ici');
-    assert.equal(facts['Énergie'], '25 % de F ou G alentour');
+    assert.equal(facts['Énergie'], '25 % de passoires alentour');
     assert.equal(facts['Champs et friches'].length > 0, true);
     assert.match(facts['Écoles'], /^école à /);
     assert.equal(facts['Bâtiment'], 'vers 1965');

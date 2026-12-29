@@ -3,7 +3,7 @@ import { distance, inPolygon } from './base.js';
 
 /** Types de lieux rangés par carreaux dans data/lieux/. */
 export const LIEUX = {
-  fs: { label: 'France services', text: 'F', color: '#1d5fd1' },
+  fs: { label: 'France services (aide aux démarches)', text: 'F', color: '#1d5fd1' },
   dechet: { label: 'Déchèterie', text: 'T', color: '#5c6b1a' },
   friche: { label: 'Friche', text: 'F', color: '#8a4b14' },
 };

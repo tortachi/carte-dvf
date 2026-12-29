@@ -10,7 +10,7 @@ const meters = (d) => `${n0(Math.max(10, Math.round(d / 10) * 10))}\u00a0m`;
 export const risks = (report, line) => [
   // Un niveau faible, ou un radon modéré, est très courant : le détail reste dans la rubrique.
   ...(report?.here ?? [])
-    .filter((r) => !/faible/.test(r.level) && !(r.name === 'Radon' && r.level === 'modéré'))
+    .filter((r) => !/faible/.test(r.level) && !(/^Radon/.test(r.name) && r.level === 'modéré'))
     .slice(0, 4)
     .map((r) => see(r.name + (r.level ? ` : ${r.level}` : ''))),
   ...(line && line[0] <= 200 ? [see(`Ligne électrique aérienne à ${meters(line[0])}`)] : []),
@@ -31,9 +31,9 @@ export const energy = (share, n) =>
   n < 20
     ? []
     : share >= 0.35
-      ? [see(`${Math.round(share * 100)} % de logements F ou G autour : regardez le diagnostic`)]
+      ? [see(`${Math.round(share * 100)} % de passoires énergétiques autour (classes F et G) : regardez le diagnostic`)]
       : share <= 0.08
-        ? [good('Peu de logements classés F ou G autour')]
+        ? [good('Peu de passoires énergétiques autour (classes F et G)')]
         : [];
 /** Diagnostics obligatoires à la vente : plomb avant 1949, amiante pour un permis d'avant juillet 1997. */
 export const building = (year, shared) => [

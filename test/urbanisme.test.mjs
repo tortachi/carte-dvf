@@ -26,7 +26,7 @@ test('urbanisme : carte communale, règles nationales, ou rien de connu', () => 
   assert.match(text(planOf({ zones: [], sectors: [{ typesect: '03' }] })), /fermé à la construction, sauf exceptions/);
   assert.equal(planOf({ zones: [], sectors: [{ typesect: '99' }], rnu: true })[0], 'règles nationales');
   assert.equal(planOf({ zones: [], rnu: true, old: true })[0], 'règles nationales'); // le certain avant le possible
-  assert.equal(planOf({ zones: [] })[0], 'pas de plan numérisé');
+  assert.equal(planOf({ zones: [] })[0], 'plan absent des données');
   assert.equal(planning(['secteur 03'], new Map()).length, 1);
   assert.equal(planning(['secteur 01'], new Map()).length, 0);
 });

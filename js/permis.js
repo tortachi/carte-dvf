@@ -4,7 +4,7 @@ import { first } from './copie.js';
 import { columns, DIDO, editions, LISTS, PLOTS, sectionOf } from './sitadel.js';
 import { h, day, plural } from './ui.js';
 
-const STATE = { 2: 'chantier non déclaré ouvert', 4: 'annulé', 5: 'chantier ouvert', 6: 'travaux terminés' };
+const STATE = { 2: 'chantier pas encore déclaré', 4: 'annulé', 5: 'chantier ouvert', 6: 'travaux terminés' };
 
 /** Filtres du registre pour la section d'une parcelle. Paris, Lyon et Marseille y figurent en une seule commune. */
 export function sectionQuery(id, key = 'DAU') {
