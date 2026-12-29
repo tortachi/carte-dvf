@@ -64,7 +64,7 @@ export const estate = async (at, id, mark) => {
                 ),
               ),
           )
-        : h('p', {}, 'Aucune copropriété immatriculée trouvée ici.'),
+        : h('p', {}, 'Aucune copropriété trouvée ici dans le registre national.'),
     co?.list.length > 0 && !co.exact && h('p', { class: 'note' }, 'Rapprochée par la distance : le registre n’indique pas la parcelle.'),
     h('p', { class: 'note' }, 'L’année vient des fichiers fonciers ; elle est approximative pour les immeubles anciens.'),
   ].filter(Boolean);
@@ -80,11 +80,11 @@ export const energy = async (at, id, mark) => {
   const fg = (count[5][1] + count[6][1]) / all.length;
   mark(points.energy(fg, all.length));
   return [
-    `${Math.round(fg * 100)} % de F ou G alentour`,
+    `${Math.round(fg * 100)} % de passoires alentour`,
     h(
       'p',
       {},
-      `${total > all.length ? `Les ${n0(all.length)} plus récents` : plural(all.length, 'diagnostic')} à moins de 300 m, dont ${Math.round(fg * 100)} % classés F ou G.`,
+      `${total > all.length ? `Les ${n0(all.length)} diagnostics les plus récents` : plural(all.length, 'diagnostic')} à moins de 300 m, dont ${Math.round(fg * 100)} % de passoires énergétiques, classées F ou G.`,
     ),
     h(
       'div',
@@ -151,7 +151,12 @@ export const area = async (at, id) => {
   const qpv = q && h('p', {}, h('b', {}, `Quartier prioritaire : ${q}.`), ' Des aides et une TVA réduite peuvent s’y appliquer.');
   const limit = uncovered('revenus', id);
   if (!c && limit) return [q ? 'quartier prioritaire' : 'non publié ici', qpv || '', h('p', {}, limit)];
-  if (!c) return [q ? 'quartier prioritaire' : 'inhabité', qpv || '', h('p', {}, 'Aucun habitant recensé dans ce carreau de 200 m.')];
+  if (!c)
+    return [
+      q ? 'quartier prioritaire' : 'inhabité',
+      qpv || '',
+      h('p', {}, 'Aucun habitant recensé dans un carré de 200 m de côté autour de ce terrain.'),
+    ];
   const rows = [
     ['Niveau de vie moyen', `${eur(c.ind_snv_div_ind)} par an`],
     ['Ménages propriétaires', c.men_prop_div_men],
@@ -175,7 +180,7 @@ export const area = async (at, id) => {
     h(
       'p',
       { class: 'note' },
-      `Carreau de 200 m, environ ${plural(Math.round(c.ind), 'habitant')}.${+c.i_car_est ? ' Trop peu peuplé : valeurs estimées par l’INSEE.' : ''}`,
+      `Chiffres d’un carré de 200 m de côté, où vivent environ ${plural(Math.round(c.ind), 'habitant')}.${+c.i_car_est ? ' Trop peu peuplé : valeurs estimées par l’INSEE.' : ''}`,
     ),
   ];
 };

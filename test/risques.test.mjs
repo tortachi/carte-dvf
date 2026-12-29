@@ -8,6 +8,7 @@ import { risksSection } from '../scripts/risques.mjs';
 import { pack } from '../scripts/build-risques.mjs';
 import { disasters, townRisks, wholeCity } from '../js/catnat.js';
 const { insist, lastGood, section, sortRisks } = await import('../js/risques.js');
+const points = await import('../js/points.js');
 const { rentFor, rentText } = await import('../js/loyers.js');
 const { clayTile, directory, tileId } = await import('../js/argile.js');
 
@@ -25,7 +26,7 @@ test('risques : ce qui touche l’adresse, puis ce qui n’est connu que pour la
   assert.deepEqual(
     here.map((x) => [x.name, x.level]),
     [
-      ['Sols argileux, fissures possibles', 'important'],
+      ['Sols argileux (fissures possibles)', 'important'],
       ['Site ou sol pollué à proximité', ''],
       ['Séisme', 'faible'],
     ],
@@ -194,4 +195,33 @@ test('risques : ceux de la commune d’abord, quand l’adresse se fait attendre
   assert.match(wait, /^2 risques dans la commune .*Le détail à cette adresse est demandé….*2 catastrophes naturelles reconnues/);
   assert.match(read(section(town)), /ne répond pas en ce moment/);
   assert.match(read(section({ ...town, report: { here: [], town: [] } })), /^aucun connu à l’adresse/);
+});
+
+test('risques : un même risque porte le même nom à l’adresse et dans la commune', () => {
+  const r = { present: true, libelle: 'Intitulé officiel', libelleStatutAdresse: 'Risque Existant - modéré' };
+  const { here } = sortRisks({
+    risquesNaturels: {
+      risqueCotier: r,
+      mouvementTerrain: r,
+      radon: r,
+      cyclone: r,
+      retraitGonflementArgile: r,
+      feuForet: r,
+      reculTraitCote: r,
+    },
+    risquesTechnologiques: { nucleaire: r, risqueMinier: r },
+  });
+  const town = [
+    'Par submersion marine',
+    'Mouvement de terrain',
+    'Radon',
+    'Cyclone/ouragan (vent)',
+    'Tassements différentiels',
+    'Feu de forêt',
+    'Recul du trait de côte et de falaises',
+    'Nucléaire',
+    'Risques miniers',
+  ];
+  assert.deepEqual(here.map((x) => x.name).sort(), dangers(town).sort());
+  assert.ok(!points.risks({ here, town: [] }, null).some((x) => /Radon/.test(x.text ?? x))); // un radon modéré n'est pas un point à vérifier
 });

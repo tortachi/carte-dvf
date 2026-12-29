@@ -19,8 +19,8 @@ const SUP = {
   ac2: 'Site naturel classé ou inscrit',
   ac3: 'Réserve naturelle',
   ac4: 'Site patrimonial remarquable : travaux soumis à autorisation',
-  as1: 'Protection d’un captage d’eau',
-  el7: 'Alignement de voirie',
+  as1: 'Captage d’eau potable à protéger : certains travaux limités',
+  el7: 'Limite fixée entre la rue et les terrains',
   el9: 'Passage des piétons le long du littoral',
   i1: 'Canalisation de matières dangereuses',
   i3: 'Canalisation de gaz',
@@ -28,12 +28,12 @@ const SUP = {
   pm1: 'Plan de prévention des risques naturels',
   pm2: 'Installation classée ou site pollué',
   pm3: 'Plan de prévention des risques technologiques',
-  pt1: 'Protection radioélectrique',
-  pt2: 'Protection radioélectrique',
+  pt1: 'Centre radio voisin : appareils qui brouillent limités',
+  pt2: 'Liaison radio voisine : hauteur des constructions limitée',
   t1: 'Proximité d’une voie ferrée',
-  t4: 'Dégagement aérien',
-  t5: 'Dégagement aérien',
-  t7: 'Dégagement aérien',
+  t4: 'Aéroport voisin : obstacles à signaler',
+  t5: 'Aéroport voisin : hauteur des constructions limitée',
+  t7: 'Circulation aérienne : très grandes hauteurs soumises à autorisation',
   a4: 'Bord de cours d’eau',
   a5: 'Canalisation publique d’eau',
   ar3: 'Zone militaire',
@@ -76,9 +76,14 @@ export function planOf({ zones, sectors = [], rnu = false, old = false }) {
   if (old)
     return [
       'quartier historique protégé',
-      [['Aucun zonage publié ici.', `Le quartier est protégé pour son patrimoine : un plan de sauvegarde peut s’y appliquer. ${ASK}`]],
+      [
+        [
+          'Aucun plan d’urbanisme publié en ligne ici.',
+          `Le quartier est protégé pour son patrimoine : un plan de sauvegarde peut s’y appliquer. ${ASK}`,
+        ],
+      ],
     ];
-  return ['pas de plan numérisé', [['Aucun zonage numérisé ici.', 'Renseignez-vous en mairie.']]];
+  return ['plan absent des données', [['Aucun plan d’urbanisme publié en ligne ici.', 'Renseignez-vous en mairie.']]];
 }
 export const urbanism = async (at, id, mark) => {
   const [zones, sups] = await Promise.all([wfs('wfs_du:zone_urba', 'the_geom', at, 3), wfs('wfs_sup:assiette_sup_s', 'the_geom', at)]);
@@ -88,10 +93,10 @@ export const urbanism = async (at, id, mark) => {
     : await Promise.all([wfs('wfs_du:secteur_cc', 'the_geom', at, 3), wfs('wfs_du:municipality', 'the_geom', at, 3)]);
   const seen = new Map(sups.map((s) => [String(s.suptype).toLowerCase(), s]));
   mark(points.planning(zones.length ? zones.map((z) => z.typezone || '') : sectors.map((s) => `secteur ${s.typesect}`), seen));
-  const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre servitude (${k.toUpperCase()})`))],
+  const labels = [...new Set([...seen.keys()].map((k) => SUP[k] || `Autre contrainte officielle (${k.toUpperCase()})`))],
     [short, lines] = planOf({ zones, sectors, rnu: towns.some((t) => t.is_rnu && !t.is_deleted), old: seen.has('ac4') });
   return [
-    `${short}${labels.length && zones.length ? `, ${plural(labels.length, 'servitude')}` : ''}`,
+    `${short}${labels.length && zones.length ? `, ${plural(labels.length, 'contrainte')}` : ''}`,
     lines.map(([title, text, z]) =>
       h(
         'p',
@@ -117,7 +122,7 @@ export const urbanism = async (at, id, mark) => {
           {},
           labels.map((l) => h('li', {}, l)),
         )
-      : h('p', { class: 'sub' }, 'Aucune servitude numérisée sur cette parcelle.'),
+      : h('p', { class: 'sub' }, 'Aucune contrainte officielle publiée en ligne pour cette parcelle.'),
   ];
 };
 
@@ -172,7 +177,7 @@ export const risks = async (at, id, mark) => {
             'p',
             {},
             h('b', {}, 'Zone inondable. '),
-            `Selon les cartes de l’État, l’eau peut atteindre ce terrain ${flood.map(([st, v]) => `à partir de ${v.toFixed(1).replace('.', ',')}\u00a0m à la station ${st}`).join(', ou ')}.`,
+            `Selon les cartes de l’État, l’eau peut atteindre ce terrain quand le cours d’eau monte à ${flood.map(([st, v]) => `${v.toFixed(1).replace('.', ',')}\u00a0m à la station de mesure ${st}`).join(', ou à ')}.`,
           )
         : h('p', {}, 'Hors des zones d’inondation cartographiées par Vigicrues, qui ne couvrent qu’une partie des cours d’eau.'),
     h(
@@ -180,7 +185,7 @@ export const risks = async (at, id, mark) => {
       {},
       pm.size
         ? `Terrain couvert par un ${[...pm].map((s) => SUP[s].toLowerCase()).join(' et un ')}.`
-        : 'Aucun plan de prévention des risques numérisé sur ce terrain. Cela ne prouve pas l’absence de risque.',
+        : 'Aucun plan de prévention des risques publié en ligne pour ce terrain. Cela ne prouve pas l’absence de risque.',
     ),
   ].filter(Boolean);
 };
@@ -206,7 +211,7 @@ export const land = async (at, id, mark) => {
   mark(points.fields(list?.length > 0, wasted?.[0]?.[5]), !!list && !!wasted);
   const names = [...new Set((wine || []).map((p) => p.denom).filter(Boolean))];
   return [
-    list?.length ? 'champs à moins de 150 m' : wasted?.length ? plural(wasted.length, 'friche') : 'aucun champ voisin',
+    list?.length ? 'champs à moins de 150 m' : wasted?.length ? `${plural(wasted.length, 'friche')} à moins de 1 km` : 'aucun champ voisin',
     list &&
       h(
         'p',

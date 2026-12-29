@@ -39,11 +39,11 @@ test('fiche : la panne d’un service n’empêche pas les autres de répondre',
   const el = parcelContext('33514000AA0002', [-1.12, 45.51]);
   await until(() => !Object.values(facts(el)).includes('…'));
   const f = facts(el);
-  assert.equal(f.Urbanisme, 'zone UB, 1 servitude');
+  assert.equal(f.Urbanisme, 'zone UB, 1 contrainte');
   assert.equal(f['Inondation et pente'], 'zone inondable');
   assert.match(f['Réseau mobile'], /^5G à 80/);
   assert.equal(f['Énergie'], 'ne répond pas');
-  assert.match(el.textContent, /à partir de 5,2\u00a0m à la station Pont/);
+  assert.match(el.textContent, /quand le cours d’eau monte à 5,2\u00a0m à la station de mesure Pont/);
 });
 test('fiche : la même parcelle rouverte n’est pas redemandée', () => {
   network(() => assert.fail('aucune requête attendue'));
