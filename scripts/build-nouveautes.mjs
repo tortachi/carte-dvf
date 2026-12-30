@@ -37,6 +37,7 @@ async function pulls() {
   const all = [];
   for (let page = 1; ; page++) {
     const r = await fetch(`https://api.github.com/repos/${REPO}/pulls?state=closed&base=main&per_page=100&page=${page}`, {
+      signal: AbortSignal.timeout(30000),
       headers: {
         accept: 'application/vnd.github+json',
         ...(process.env.GITHUB_TOKEN && { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }),
@@ -88,7 +89,7 @@ async function main() {
   } catch (e) {
     // GitHub ne répond pas : on garde les entrées déjà en ligne.
     console.warn(`::warning::Nouveautés : PR illisibles (${e.message})`);
-    news = await fetch(`${SITE}nouveautes/pr.json`)
+    news = await fetch(`${SITE}nouveautes/pr.json`, { signal: AbortSignal.timeout(30000) })
       .then((r) => r.json())
       .catch(() => readFile(`${root}nouveautes/pr.json`, 'utf8').then(JSON.parse))
       .catch(() => []);

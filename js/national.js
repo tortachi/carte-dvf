@@ -175,7 +175,12 @@ async function restore(file) {
   }
 }
 const restoreButton = (label) => {
-  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => restore(input.files[0]) });
+  const take = () => {
+    const [file] = input.files;
+    input.value = ''; // sans cela, reprendre le même fichier après une erreur ne ferait rien
+    restore(file);
+  };
+  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: take });
   return [h('button', { class: 'link', onclick: () => input.click() }, label), input];
 };
 function savedView() {
