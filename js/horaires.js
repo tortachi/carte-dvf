@@ -3,7 +3,8 @@
 // pour chaque arrêt, l'heure la plus tardive à laquelle on peut encore y être.
 export const ARRIVE = [510, 540], // on arrive au travail entre 8 h 30 et 9 h
   BOARD = 3, // minutes d'avance pour monter, à chaque fois
-  WALK = 15, // marche la plus longue, au départ comme à l'arrivée
+  WALK = 15, // marche la plus longue à l'arrivée
+  HOME = 25, // et au départ : la gare d'une petite ville est souvent loin de sa mairie
   CHANGE = 450; // mètres entre deux arrêts d'une correspondance
 const PACE = 58, // mètres à vol d'oiseau par minute : 4,5 km/h, avec les détours
   LAT = 111320,
@@ -125,7 +126,7 @@ function route(net, { board, foot, exit }, s, walkTo) {
 export function commutes(net, work, points, max) {
   const ends = net.near(work, WALK * PACE),
     walkTo = new Map(ends),
-    starts = points.map((p) => net.near(p, WALK * PACE)),
+    starts = points.map((p) => net.near(p, HOME * PACE)),
     best = points.map((p) => {
       const kx = LAT * Math.cos((p[1] * Math.PI) / 180),
         w = minutes(Math.hypot((p[0] - work[0]) * kx, (p[1] - work[1]) * LAT));
