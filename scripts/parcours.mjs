@@ -115,7 +115,7 @@ const TRIPS = {
     await p.click('.sales button');
     const facts = await p.until('résumés de la fiche', () => {
       const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
-      return l.length === 12 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
+      return l.length === 13 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
     });
     assert.equal(facts.Urbanisme, 'zone UB, 1 contrainte');
     assert.equal(facts['Risques connus'], '1 risque connu');
@@ -126,6 +126,9 @@ const TRIPS = {
     assert.equal(facts['Bâtiment'], 'vers 1965');
     await p.click('texte=Écoles');
     await p.see(/Collège public de secteur : Collège Fesch\..*brevet 2025 : 88 % de réussite, 2 points au-dessus/, '.context');
+    assert.match(facts['Trains et réseaux'], /^voie ferrée à \d+/);
+    await p.click('texte=Trains et réseaux');
+    await p.see(/Aucun poste électrique à moins de 500 m.*canalisation de gaz naturel passe à proximité.*Exploitant d’essai/, '.context');
     await p.click('texte=Permis de construire');
     await p.see(/Ce service public ne répond pas/, '.context'); // non prévu ici : une panne est annoncée sans gêner le reste
     await p.click('texte=Urbanisme');
@@ -576,6 +579,30 @@ const TRIPS = {
     assert.ok(await p.eval(() => document.querySelector('.found-map .dots').getAttribute('d').startsWith('M')));
     await p.fill('#t-autour', '');
     await p.until('toute la France', () => !location.hash.includes('autour'));
+  },
+  async 'carte des réseaux'({ p, cut }) {
+    cut(/reseaux\/epuration\.json/);
+    await p.goto('reseaux/#c=41.9267,8.7369,11&r=centrales.trains');
+    await p.until('réseaux dessinés', () => ['centrales', 'trains'].every((id) => window.__map?.getLayer(id)));
+    await p.see(/Centrale nucléaire/, '#choix');
+    const [x, y] = await p.until('centrale affichée', () => {
+      const m = window.__map,
+        r = m.getContainer().getBoundingClientRect(),
+        c = m.project([8.7369, 41.9267]);
+      return m.queryRenderedFeatures(c, { layers: ['centrales'] }).length > 0 && [r.left + c.x, r.top + c.y];
+    });
+    await p.mouse(x, y);
+    await p.see(/Centrale nucléaire\s+Centrale d’essai\s+Prix et ventes à cet endroit/, '.maplibregl-popup');
+    await p.click('#choix input[name=eoliennes]');
+    await p.until('choix dans l’adresse', () => /r=trains\.centrales\.eoliennes|r=centrales\.trains\.eoliennes/.test(location.hash));
+    await p.until('éoliennes dessinées', () => !!window.__map.getLayer('eoliennes'));
+    await p.click('#choix input[name=trains]');
+    await p.until('trains retirés', () => !window.__map.getLayer('trains'));
+    await p.click('#choix input[name=epuration]'); // fichier coupé : la page le dit et propose de réessayer
+    await p.see(/Stations d’épuration » n’a pas pu être lu.*Réessayer/, '#etat');
+    await p.fill('#lieu', 'ajaccio');
+    await p.click('#aller button');
+    await p.see(/Carte centrée sur Ajaccio/, '#etat');
   },
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');

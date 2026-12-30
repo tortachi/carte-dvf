@@ -3,7 +3,7 @@
 # Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
 set -u
 declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers [risques]=data:risques
-  [argile]=data:argile [ecoles]=data:ecoles [permis]=data:permis)
+  [argile]=data:argile [reseaux]=data:reseaux [ecoles]=data:ecoles [permis]=data:permis)
 declare -A PID
 dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
 for f in "$@"; do

@@ -28,9 +28,11 @@ data/indicateurs/
 data/loyers.json
 data/sans-prix.json
 data/risques/
+data/reseaux/
 /comparer/
 /explorer/
 /trouver/
+/reseaux/
 /deviner/
 /partage/
 data/copie/

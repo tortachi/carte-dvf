@@ -99,9 +99,14 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 | Zones d'inondation potentielles, par hauteur d'eau à la station | Vigicrues, par la Géoplateforme |
 | Risques connus à l'adresse, catastrophes naturelles reconnues depuis 1982 | BRGM et ministère de la Transition écologique, Géorisques |
 | Sols argileux par terrain, édition 2026 | BRGM, fichier PMTiles de la DINUM sur data.gouv.fr, lu par petits morceaux (`js/argile.js`) ; adresse **à changer à chaque édition** |
-| Lignes à haute tension et pylônes | IGN, BD TOPO |
+| Lignes à haute tension et pylônes, postes électriques, stations d'épuration, voies ferrées | IGN, BD TOPO |
+| Grandes canalisations de gaz, de pétrole et de produits chimiques | Exploitants, par Géorisques ; tracé volontairement imprécis, usage commercial interdit sans leur accord |
 | Bruit des aéroports | DGAC |
 | Sismicité, débroussaillement, forêts publiques, espaces naturels | IGN, ONF, INPN, Conservatoire du littoral |
+
+## Carte des réseaux
+
+`scripts/build-reseaux.mjs` lit chaque mois la BD TOPO de l'IGN et range six fichiers dans `data/reseaux/` (2 Mo) : lignes électriques aériennes, voies ferrées en service, postes, centrales, éoliennes, stations d'épuration. Les tracés sont simplifiés à une vingtaine de mètres. L'IGN ne dit pas quelles centrales sont nucléaires : celles en service viennent de la liste des installations nucléaires de Géorisques. Les canalisations restent lues en direct. Un réseau qui perd un tiers de ses objets garde sa version en ligne.
 
 ## Ce qui manque, et pourquoi
 
@@ -117,4 +122,6 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - **Ventes d'avant 2021** : retirées des fichiers publics. Le Cerema (DVF+) les diffuse par un service de partage qui ne permet pas une mise à jour automatique.
 - **Base nationale des bâtiments** (CSTB) : 40 Go. L'essentiel vient de la BD TOPO.
 - **Îlots de chaleur** (Cerema) : un fichier par agglomération, 93 grands territoires seulement.
+- **Lignes électriques enterrées, compteurs, conduites de quartier** : pas de fichier national ouvert et homogène. Seules les lignes aériennes et les grandes canalisations sont montrées.
+- **Fréquence des bus et des trains** : les horaires nationaux sont trop lourds pour ce site.
 - **Couverture mobile** : les cartes de l'Arcep sont trop lourdes ; la distance aux antennes les remplace.

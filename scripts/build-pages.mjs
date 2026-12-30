@@ -13,7 +13,7 @@ import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } f
 import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
-import { criteria, explorePage, findPage, guessPage, outline, townRows } from './explorer.mjs';
+import { criteria, explorePage, findPage, networkPage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
@@ -114,6 +114,7 @@ export function shell({
   index = true,
   picture = 'apercu.jpg',
   tail = '',
+  styles = [],
 }) {
   const up = base ?? '../'.repeat(depth),
     url = SITE + path.replace(/index\.html$/, '');
@@ -138,7 +139,7 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
 <link rel="manifest" href="${up}manifest.webmanifest">
 <link rel="apple-touch-icon" href="${up}icons/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Au m²">
-<link rel="stylesheet" href="${up}pages.css">
+${styles.map((f) => `<link rel="stylesheet" href="${up}${f}">\n`).join('')}<link rel="stylesheet" href="${up}pages.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${
     script
       ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>${modules(
@@ -156,7 +157,7 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}trouver/">Trouver ma commune</a>, <a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
+<footer><p><a href="${up}trouver/">Trouver ma commune</a>, <a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}reseaux/">Carte des réseaux</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
 </body></html>
 `;
 }
@@ -458,6 +459,8 @@ async function main() {
   await put('explorer/index.html', shell(explorePage(priced.map((d) => [d, names[d]]))));
   await mkdir(`${root}trouver`, { recursive: true });
   await put('trouver/index.html', shell(findPage()));
+  await mkdir(`${root}reseaux`, { recursive: true });
+  await put('reseaux/index.html', shell(networkPage()));
   await writeFile(
     `${root}trouver/criteres.json`,
     JSON.stringify(

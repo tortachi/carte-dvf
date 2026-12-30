@@ -28,9 +28,11 @@ const pairs = (l) => {
   for (let i = 0; i < l.length; i += 2) out.push([l[i], l[i + 1]]);
   return out;
 };
+/** Sans l'altitude, que l'IGN donne pour certains objets. */
+const ground = (c) => (typeof c[0] === 'number' ? c.slice(0, 2) : c.map(ground));
 /** Milieu de l'emprise d'une géométrie. */
-const centre = (g) => {
-  const [w, s, e, n] = boxOf(g.coordinates);
+export const centre = (g) => {
+  const [w, s, e, n] = boxOf(ground(g.coordinates));
   return [(w + e) / 2, (s + n) / 2];
 };
 const within = ([x, y], [w, s, e, n]) => x >= w && x <= e && y >= s && y <= n;
@@ -167,6 +169,12 @@ async function powerLinesIn(box, signal) {
   }));
 }
 
+/** Installations dessinées en surface par l'IGN, montrées par un point. */
+const sitesIn = (layer, where, look) => async (box, signal) =>
+  (await wfsBox(layer, box, where, 'geometrie', signal, 'geometrie,toponyme')).map((x) =>
+    point(centre(x.geometry), { ink: '#fff', line1: x.properties.toponyme || '', line2: '', ...look }),
+  );
+
 async function pylonsIn(box, signal) {
   return (await wfsBox('BDTOPO_V3:pylone', box, '', 'geometrie', signal, 'geometrie')).map((x) =>
     point(centre(x.geometry), { text: 'E', color: '#8a1c7c', ink: '#fff', title: 'Pylône électrique', line1: '', line2: '' }),
@@ -299,6 +307,12 @@ export const READERS = {
   friches: placesIn(true),
   haute: powerLinesIn,
   pylones: pylonsIn,
+  postes: sitesIn('BDTOPO_V3:poste_de_transformation', '', { text: 'P', color: '#c23b22', title: 'Poste électrique' }),
+  epuration: sitesIn('BDTOPO_V3:zone_d_activite_ou_d_interet', "nature LIKE 'Station d%puration'", {
+    text: 'E',
+    color: '#7a4a1e',
+    title: 'Station d’épuration',
+  }),
   parkings: carParksIn,
   commerces: shopsIn,
   sante: activitiesIn(PLACES.sante),
