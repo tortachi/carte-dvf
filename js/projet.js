@@ -143,6 +143,21 @@ export function project({ state, number, choice, changed }) {
     );
   }
 
+  /** La commune se donne dans « Le vrai coût par mois » : le lien y mène. */
+  const askTown = () =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'link',
+        onclick: () => {
+          $('o-mois').open = true;
+          $('f-lieu').focus();
+        },
+      },
+      'Indiquez la commune du logement',
+    );
+
   /* ---------- Résultats ---------- */
   function showMonth(place, bill) {
     const r = loan({ price: state.prix, ...terms() }),
@@ -188,7 +203,7 @@ export function project({ state, number, choice, changed }) {
       rent = state.loyer || (perM2 ? Math.round((perM2 * state.taille) / 10) * 10 : 0),
       box = $('louer');
     $('f-loyer').placeholder = rent ? `environ ${rent}` : '';
-    if (!rent) return box.replaceChildren(h('p', {}, 'Indiquez la commune du logement ci-dessus, ou un loyer.'));
+    if (!rent) return box.replaceChildren(h('p', {}, askTown(), ', ou un loyer.'));
     const at = PRICES.map(([growth]) =>
       rentOrBuy({
         ...terms(),
@@ -249,7 +264,7 @@ export function project({ state, number, choice, changed }) {
   };
   function showAid(place, ind) {
     const box = $('aide');
-    if (!place) return box.replaceChildren(h('p', {}, 'Indiquez la commune du logement ci-dessus.'));
+    if (!place) return box.replaceChildren(h('p', {}, askTown(), '.'));
     if (home.income === '' || +home.income < 0)
       return box.replaceChildren(
         h('p', {}, 'Indiquez votre revenu fiscal de référence d’il y a deux ans : il est sur votre avis d’impôt.'),

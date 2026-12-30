@@ -71,6 +71,13 @@ summary { cursor: pointer; min-height: 44px; line-height: 44px; }
 .folds summary::before { content: ''; flex: none; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .folds [open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .folds summary small { margin-left: auto; font-size: 14px; font-weight: 400; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.outils { margin: 36px 0; border-bottom: 1px solid var(--line); }
+.outils > details { scroll-margin-top: 8px; }
+.outils > details[open] { padding-bottom: 28px; }
+.outils > details > summary { min-height: 72px; }
+.outils summary h2 { margin: 0; }
+.outils > details > summary small { display: block; margin: 2px 0 0; text-align: left; }
+.outils details details { border: 0; }
 .folds .scroll { margin: 0 0 18px; }
 .ask { display: inline-block; border: 0; margin: -4px 0; padding: 4px 0; text-align: left; text-decoration: underline dotted var(--ink-2); text-underline-offset: 4px; }
 .why td { padding: 0 0 14px; font-size: 14.5px; text-align: left; white-space: normal; color: var(--ink-2); }

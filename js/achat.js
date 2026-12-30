@@ -327,6 +327,7 @@ async function showWhere() {
 function add(code) {
   if (!compared.includes(code) && compared.length < LAST) {
     compared.push(code);
+    $('o-comparer').open = true;
     writeHash();
     showCompare();
     showWhere();
@@ -454,15 +455,31 @@ function changed() {
     if (compared.length) showCompare();
   }, 200);
 }
+/** Outils que l'adresse remplit : ouverts à l'arrivée, les autres restent repliés. */
+const FILLED = {
+  mois: ['lieu', 'logis', 'taille', 'dpe', 'charges', 'fonciere'],
+  louer: ['loyer', 'hausse', 'epargne', 'entretien'],
+  ou: ['autour', 'rayon', 'type', 'surface', 'tri'],
+};
+function unfold() {
+  for (const [id, keys] of Object.entries(FILLED)) if (keys.some((k) => state[k] !== DEFAULTS[k])) $(`o-${id}`).open = true;
+  if (compared.length) $('o-comparer').open = true;
+}
 function draw() {
   readHash();
+  unfold();
   loanForm();
   house.form();
   whereForm();
   showLoan();
   house.show();
   showWhere();
-  showCompare();
+  const compare = showCompare();
+  if (!compared.length) return;
+  // On vient de choisir des communes sur une autre page : la place du tableau est réservée, pour s'arrêter juste au-dessus.
+  $('comparer').style.minHeight = '100vh';
+  $('o-comparer').scrollIntoView();
+  compare.finally(() => ($('comparer').style.minHeight = ''));
 }
 addEventListener('hashchange', draw);
 draw();
