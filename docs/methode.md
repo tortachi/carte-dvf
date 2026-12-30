@@ -101,4 +101,6 @@ Une journée est lue toutes les 10 minutes (20 pour la carte des heures de solei
 
 ## Vivre près du travail
 
-Les zones viennent du calcul d'itinéraires de l'IGN, vers le lieu de travail, à trois paliers : le tiers, les deux tiers et la totalité du temps demandé. Une commune est à portée quand son centre est dans la zone. Avec deux lieux de travail, elle doit l'être des deux. Les bouchons et les transports en commun ne sont pas pris en compte.
+Les zones viennent du calcul d'itinéraires de l'IGN, vers le lieu de travail, à trois paliers : le tiers, les deux tiers et la totalité du temps demandé. Une commune est à portée quand son centre est dans la zone. Avec deux lieux de travail, elle doit l'être des deux. Les bouchons ne sont pas pris en compte.
+
+En transports en commun, le calcul se fait sur l'appareil, à partir des horaires du matin d'un jour ordinaire. Il part de l'arrivée, entre 8 h 30 et 9 h, et remonte le temps jusqu'à l'heure la plus tardive à laquelle on peut quitter chaque arrêt. Le trajet retenu est le plus court de cette demi-heure. Il compte la marche (4,5 km/h avec les détours, 15 minutes au plus à chaque bout), trois minutes d'avance avant chaque montée et les correspondances entre arrêts distants de 450 m au plus. Il ne compte ni les retards, ni la foule, ni le retour du soir. Le départ est le centre de la commune.

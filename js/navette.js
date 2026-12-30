@@ -2,7 +2,7 @@
 import { covers } from './autour.js';
 import { TYPES } from './pret.js';
 
-export const MODES = { voiture: ['En voiture', 'car'], pied: ['À pied', 'pedestrian'] };
+export const MODES = { voiture: ['En voiture', 'car'], transports: ['En transports', null], pied: ['À pied', 'pedestrian'] };
 export const TIMES = [15, 30, 45, 60, 90];
 export const KINDS = { logement: 'Tous', maison: 'Maison', appartement: 'Appartement' };
 export const ORDERS = {
@@ -19,22 +19,30 @@ export function frame(g) {
   const pts = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flatMap((p) => p[0]);
   return pts.reduce(([w, s, e, n], [x, y]) => [Math.min(w, x), Math.min(s, y), Math.max(e, x), Math.max(n, y)], [180, 90, -180, -90]);
 }
-/**
- * Communes dont le centre est à portée de tous les lieux de travail.
- * « works » : pour chaque lieu, ses zones de la plus petite à la plus grande, [[minutes, géométrie], …].
- */
-export function within(communes, works, { type = 'logement', budget = 0 } = {}) {
-  const boxed = works.map((zones) => zones.map(([min, g]) => [min, g, frame(g)])),
-    out = [];
+/** Trajet d'une commune d'après des zones, de la plus petite à la plus grande : la première qui la contient. */
+export function byZones(zones) {
+  const boxed = zones.map(([min, g]) => [min, g, frame(g)]);
+  return (c) => {
+    const p = [c[3], c[4]],
+      hit = boxed.find(([, g, [w, s, e, n]]) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n && covers(p, g));
+    return hit ? { min: hit[0] } : null;
+  };
+}
+/** Communes à portée de tous les lieux de travail. « ways » : pour chaque lieu, le trajet d'une commune, { min, … } ou null. */
+export function within(communes, ways, { type = 'logement', budget = 0 } = {}) {
+  const out = [];
   for (const c of communes) {
     const v = c[TYPES[type]];
     if (c[3] === null || !v) continue;
-    const p = [c[3], c[4]],
-      times = boxed.map((zones) => zones.find(([, g, [w, s, e, n]]) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n && covers(p, g))?.[0]); // prettier-ignore
-    if (times.every(Boolean)) out.push({ c, times, ppm2: v[0], recent: !!v[1], surface: budget ? budget / v[0] : null });
+    const trips = ways.map((way) => way(c));
+    if (trips.every(Boolean))
+      out.push({ c, trips, times: trips.map((t) => t.min), ppm2: v[0], recent: !!v[1], surface: budget ? budget / v[0] : null });
   }
   return out;
 }
+/** Région dont les horaires couvrent un point, d'après data/transports/regions.json. */
+export const regionOf = (regions, [x, y]) => regions.find(({ cadre: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n) ?? null;
+
 /** Bornes qui partagent les prix en cinq parts égales. */
 export function fifths(found) {
   const l = found.map((r) => r.ppm2).sort((a, b) => a - b);

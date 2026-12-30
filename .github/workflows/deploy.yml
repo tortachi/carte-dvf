@@ -118,6 +118,13 @@ jobs:
             data/population
           key: population-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.population }}
           restore-keys: population-
+      - uses: actions/cache/restore@v6
+        id: transports
+        with:
+          path: |
+            data/transports
+          key: transports-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.transports }}
+          restore-keys: transports-
       # L'INSEE sert ses gros fichiers très lentement : ils sont gardés un mois, même quand nos scripts changent.
       - uses: actions/cache/restore@v6
         id: insee
@@ -129,7 +136,7 @@ jobs:
         id: recolte
         env:
           INSEE_DIR: .insee
-        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }} ${{ steps.loyers.outputs.cache-hit != 'true' && 'loyers' || '' }} ${{ steps.risques.outputs.cache-hit != 'true' && 'risques' || '' }} ${{ steps.reseaux.outputs.cache-hit != 'true' && 'reseaux' || '' }} ${{ steps.population.outputs.cache-hit != 'true' && 'population' || '' }}
+        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }} ${{ steps.loyers.outputs.cache-hit != 'true' && 'loyers' || '' }} ${{ steps.risques.outputs.cache-hit != 'true' && 'risques' || '' }} ${{ steps.reseaux.outputs.cache-hit != 'true' && 'reseaux' || '' }} ${{ steps.population.outputs.cache-hit != 'true' && 'population' || '' }} ${{ steps.transports.outputs.cache-hit != 'true' && 'transports' || '' }}
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.recolte.outputs.ventes == '1' }}
@@ -197,6 +204,12 @@ jobs:
           path: |
             data/population
           key: ${{ steps.population.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.transports == '1' }}
+        with:
+          path: |
+            data/transports
+          key: ${{ steps.transports.outputs.cache-primary-key }}
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.insee.outputs.cache-hit != 'true' && steps.recolte.outputs.communes == '1' && steps.recolte.outputs.equip == '1' }}
         with:

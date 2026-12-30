@@ -3,7 +3,7 @@
 # Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
 set -u
 declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers [risques]=data:risques
-  [argile]=data:argile [reseaux]=data:reseaux [population]=data:population [ecoles]=data:ecoles [permis]=data:permis)
+  [argile]=data:argile [reseaux]=data:reseaux [population]=data:population [transports]=data:transports [ecoles]=data:ecoles [permis]=data:permis)
 declare -A PID
 dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
 for f in "$@"; do
@@ -22,6 +22,8 @@ for f in "$@"; do
       risques) a='Risques par commune non actualisés' ;;
       # Sans elle, les pages des communes perdent leur courbe, rien d'autre.
       population) a='Population depuis 1876 non actualisée' ;;
+      # « Vivre près du travail » garde la voiture et la marche.
+      transports) a='Horaires des transports non actualisés' ;;
       # Copie locale manquée : la précédente reste, ou le site interroge le service en direct.
       argile | ecoles | permis) a="Copie « $f » non actualisée" ;;
       *) a= ;;

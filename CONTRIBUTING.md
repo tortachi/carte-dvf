@@ -75,6 +75,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/soleil.js` | Position du soleil, relief, ombres et façades : calculs testés, sans page ni réseau |
 | `js/lumiere.js`, `js/ombres.js` | Ce qu'on en dit (fiche et page), et la page « Où tape le soleil ? » |
 | `js/navette.js`, `js/travail.js` | Page « Vivre près du travail » : règles testées, puis carte et liste |
+| `js/horaires.js` | Trajets en transports en commun : lecture des horaires et recherche, calculs testés |
 | `js/lieu.js` | Recherche d'un lieu et mots des boutons, communs aux pages avec une grande carte |
 | `js/epoques.js`, `js/autrefois.js` | Page « Remonter le temps » : époques, lieux et adresse testés, deux cartes et leur barre |
 | `js/passe.js`, `scripts/build-population.mjs`, `scripts/histoire.mjs` | Population depuis 1876 : phrases et courbe communes à la carte et aux pages, récolte, section des pages |
