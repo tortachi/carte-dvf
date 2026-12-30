@@ -27,7 +27,8 @@ jobs:
 
   deploy:
     needs: controle
-    if: ${{ !failure() && !cancelled() }}
+    # Contrôles réussis, ou dispensés ; interrompus ou trop longs, ils empêchent la mise en ligne.
+    if: ${{ !cancelled() && (needs.controle.result == 'success' || needs.controle.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:

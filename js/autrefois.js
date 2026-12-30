@@ -124,7 +124,11 @@ const past = (dep) => {
     files.set(
       dep,
       fetch(`../data/population/${dep}.json`, { signal: AbortSignal.timeout(30000) })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (r.status === 404) return null;
+          if (!r.ok) throw new Error(`HTTP ${r.status}`); // panne passagère : à redemander, pas à retenir
+          return r.json();
+        })
         .catch(() => (files.delete(dep), null)),
     );
   return files.get(dep);

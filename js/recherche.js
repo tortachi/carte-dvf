@@ -49,6 +49,7 @@ async function townPage(hits) {
 const soon = (work, ms) => Promise.race([work, new Promise((ok) => setTimeout(ok, ms, null))]);
 export function suggest(input, list, pick, communesToo = true) {
   let hits = [],
+    answered = null, // saisie à laquelle « hits » répond
     sel = -1,
     timer,
     run = 0;
@@ -90,6 +91,8 @@ export function suggest(input, list, pick, communesToo = true) {
   const search = async () => {
     const q = input.value.trim(),
       me = ++run;
+    hits = []; // la réponse d'avant ne vaut plus : Entrée ne doit pas la reprendre
+    answered = q;
     if (!q && communesToo) {
       hits = store.get('recent');
       sel = -1;
@@ -102,8 +105,9 @@ export function suggest(input, list, pick, communesToo = true) {
       try {
         at = await parcelPoint(id);
       } catch {
-        if (me === run) status('La recherche de parcelle ne répond pas. Réessayez dans un instant.');
-        return;
+        if (me !== run) return;
+        close();
+        return status('La recherche de parcelle ne répond pas. Réessayez dans un instant.');
       }
       if (me !== run) return; // la saisie a changé entre-temps
       hits = at ? [{ center: at, label: `Parcelle ${id}`, sub: 'Référence cadastrale', zoom: 18, parcel: id }] : [];
@@ -126,8 +130,9 @@ export function suggest(input, list, pick, communesToo = true) {
             });
         }
       } catch {
-        if (me === run) status('La recherche d’adresse ne répond pas. Réessayez dans un instant.');
-        return;
+        if (me !== run) return;
+        close();
+        return status('La recherche d’adresse ne répond pas. Réessayez dans un instant.');
       }
     if (me === run) {
       sel = -1;
@@ -162,7 +167,7 @@ export function suggest(input, list, pick, communesToo = true) {
     if (e.key === 'Enter' && (communesToo || sel >= 0)) {
       e.preventDefault();
       clearTimeout(timer);
-      if (list.hidden || !hits.length) await search();
+      if (list.hidden || !hits.length || answered !== input.value.trim()) await search();
       const x = hits[Math.max(0, sel)];
       if (x) {
         close();

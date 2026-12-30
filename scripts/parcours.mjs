@@ -46,6 +46,72 @@ const TRIPS = {
     await p.fill('#q', ' ');
     await p.see(/Recherches récentes Ajaccio/, '#hits');
   },
+  async 'recherche : Entrée ne reprend jamais une réponse ancienne'({ p }) {
+    await p.goto('');
+    await p.see(/par département/);
+    await p.fill('#q', 'ajaccio');
+    await p.see(/Cours Napoléon/, '#hits');
+    // Entrée touchée aussitôt après une nouvelle saisie : c'est elle qui compte.
+    await p.eval(() => {
+      const real = window.fetch,
+        found = { geometry: { coordinates: [9.45, 42.7] }, properties: { label: 'Bastia', type: 'municipality', citycode: '2B033' } };
+      window.fetch = (url, o) => {
+        if (/q=bastia/.test(url)) return Promise.resolve(new Response(JSON.stringify({ features: [found] })));
+        return /q=panne/.test(url) ? Promise.resolve(new Response('', { status: 429 })) : real(url, o);
+      };
+      const q = document.querySelector('#q');
+      q.value = 'bastia';
+      q.dispatchEvent(new Event('input'));
+      q.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter' }));
+    });
+    await p.until('nouvelle ville', () => Math.abs(window.__map.getCenter().lat - 42.7) < 0.01);
+    await move(p, [2.5, 46.5], 5);
+    // Recherche en panne : la réponse d'avant ne doit pas servir à sa place.
+    await p.fill('#q', 'panne');
+    await p.see(/ne répond pas/, '#status');
+    await p.key('Enter');
+    await new Promise((ok) => setTimeout(ok, 600));
+    assert.ok((await p.eval(() => window.__map.getZoom())) < 6, 'la carte ne doit pas partir vers la recherche précédente');
+  },
+  async 'fiches à la suite : rien ne s’accumule'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.eval(() => {
+      const add = document.addEventListener;
+      window.__ecoutes = 0;
+      document.addEventListener = function (type, ...more) {
+        if (type === 'trajet') window.__ecoutes++;
+        return add.call(this, type, ...more);
+      };
+    });
+    await p.click('texte=Ventes');
+    for (const i of [0, 1, 2]) {
+      await p.until('liste', () => document.querySelectorAll('.sales button').length > 5);
+      await p.eval(
+        (n) => [...new Map([...document.querySelectorAll('.sales button')].map((b) => [b.dataset.parcel, b])).values()][n].click(),
+        i,
+      );
+      await p.until('fiche', () =>
+        [...document.querySelectorAll('.context details')].some((d) => /Où aller en 15 minutes/.test(d.textContent)),
+      );
+      if (i < 2) await p.click('.back');
+    }
+    assert.ok((await p.eval(() => window.__ecoutes)) <= 1, 'une seule écoute pour toutes les fiches');
+    // Trajet demandé, puis fiche quittée avant la réponse : la zone ne doit pas apparaître sur la carte.
+    await p.eval(() => {
+      const real = window.fetch;
+      window.__trajets = 0;
+      window.fetch = async (url, o) => {
+        if (/isochrone/.test(url)) await new Promise((ok) => setTimeout(ok, 500));
+        return real(url, o);
+      };
+      document.addEventListener('trajet', (e) => e.detail && window.__trajets++);
+      [...document.querySelectorAll('.context button')].find((b) => b.textContent === 'À pied').click();
+      document.querySelector('.back').click();
+    });
+    await new Promise((ok) => setTimeout(ok, 1200));
+    assert.equal(await p.eval(() => window.__trajets), 0);
+  },
   async 'filtres et types de biens'({ p }) {
     await p.goto(TOWN);
     await town(p);
@@ -684,6 +750,33 @@ const TRIPS = {
     await p.fill('#lieu', 'ajaccio');
     await p.click('#aller button');
     await p.until('ville cherchée', () => Math.abs(window.__map.getCenter().lat - 41.9267) < 0.01);
+  },
+  async 'recherche d’un lieu : la dernière demande l’emporte'({ p }) {
+    await p.goto('autrefois/#c=48.85,2.35,14');
+    await p.until('carte', () => !!window.__map);
+    await p.eval(() => {
+      const real = window.fetch,
+        at = (lat) => ({ features: [{ geometry: { coordinates: [3, lat] }, properties: { type: 'street', label: 'x' } }] });
+      window.fetch = (url, o) => {
+        const q = /[?&]q=(lent|vite)/.exec(url)?.[1];
+        if (!q) return real(url, o);
+        return new Promise((ok) => setTimeout(() => ok(new Response(JSON.stringify(at(q === 'lent' ? 44 : 47)))), q === 'lent' ? 500 : 0));
+      };
+      for (const q of ['lent', 'vite']) {
+        document.querySelector('#lieu').value = q;
+        document.querySelector('#aller').requestSubmit();
+      }
+    });
+    await new Promise((ok) => setTimeout(ok, 900));
+    assert.equal(await p.eval(() => Math.round(window.__map.getCenter().lat)), 47);
+  },
+  async 'remonter le temps : une panne se redemande'({ p, cut }) {
+    const repair = cut(/^\/data\/population\/2A\.json$/, 503);
+    await p.goto('autrefois/#c=41.9267,8.7369,14&a=1950&b=auj');
+    await p.see(/Ajaccio/, '#etat');
+    repair();
+    await p.eval(() => void window.__map.jumpTo({ center: [8.74, 41.93], zoom: 13 }));
+    await p.see(/Ajaccio : .*habitants/, '#etat');
   },
   async 'où tape le soleil'({ p }) {
     await p.goto('soleil/#c=41.92008,8.735,17&j=12-21&t=720&p=41.92008,8.73500');
