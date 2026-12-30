@@ -80,7 +80,7 @@ export const findPage = () => ({
   crumbs: [['Trouver ma commune', null]],
   script: 'trouver.js',
   data: ['acheter/communes.json', 'trouver/criteres.json', 'explorer/carte.json'],
-  body: `<h1>Trouver ma commune</h1><p>Donnez votre budget, cochez ce qui compte pour vous.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+  body: `<h1>Trouver ma commune</h1><p>Donnez votre budget, cochez ce qui compte pour vous. <a href="../travail/">Partir plutôt de votre lieu de travail</a></p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <div id="criteres" class="form"></div><fieldset id="cases" class="checks"></fieldset><p id="combien" class="verdict" role="status"></p><div id="trouvees"></div>
 <p class="note">Prix : ventes réelles. Mer : distance entre le centre de la commune et celui de la plus proche commune du littoral, hors outre-mer. Inondations et sols : valeur de l’intercommunalité. Sources : DGFiP, INSEE, Arcep, DREES, Ineris, ministères de la Transition écologique et de l’Éducation nationale. La sécurité et la situation des habitants ne servent pas de critères : vous les trouverez sur la page de chaque commune.</p>`,
 });
@@ -133,4 +133,41 @@ export const pastPage = () => ({
 <p class="actions"><button type="button" class="btn" id="defiler">Faire défiler les époques</button><label class="check"><input type="checkbox" id="noms" checked>Noms des lieux et des rues</label></p></div>
 <h2>Des endroits méconnaissables</h2><ul id="lieux" class="near"></ul>
 <p class="note">Photos aériennes et cartes de l’IGN, carte de Cassini de la BnF. Chaque époque réunit des photos prises sur plusieurs années. Celles de 1965 à 1995 ne couvrent pas toute la France. Les noms sont ceux d’aujourd’hui. Habitants : INSEE, recensement le plus proche, dans les limites actuelles de la commune.</p>`,
+});
+/** Page « Où tape le soleil ? » : ombres et heures de soleil, d'après les bâtiments et le relief. */
+export const sunPage = () => ({
+  title: 'Où tape le soleil ? Ombres et ensoleillement d’une adresse | Au m²',
+  description:
+    'Les ombres des bâtiments heure par heure, partout en France, et les heures de soleil de chaque façade, jardin ou terrasse, été comme hiver.',
+  path: 'soleil/index.html',
+  depth: 1,
+  crumbs: [['Où tape le soleil ?', null]],
+  script: 'ombres.js',
+  styles: ['vendor/maplibre-gl.css'],
+  body: `<h1>Où tape le soleil ?</h1><p>Les ombres heure par heure, et les heures de soleil d’un logement ou d’un jardin.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<form id="aller" class="tools"><label>Aller à une commune ou une adresse<input id="lieu" type="search" autocomplete="off" enterkeyhint="search"></label><button class="btn">Aller</button></form>
+<div class="reseaux soleil"><div><div id="carte"></div><p id="etat" role="status"></p></div>
+<div><div class="modes" role="group" aria-label="Ce que montre la carte"><button type="button" id="m-heure" aria-pressed="true">À une heure</button><button type="button" id="m-jour" aria-pressed="false">Sur la journée</button></div>
+<label class="champ">Jour<select id="j"></select></label>
+<div id="a-heure"><label class="champ" for="t">Heure : <output id="heure" for="t"></output></label><input type="range" id="t" min="300" max="1320" step="10"><button type="button" class="btn" id="jouer">Faire passer la journée</button></div>
+<ul id="cle" class="key" aria-label="Heures de soleil par jour" hidden></ul>
+<button type="button" class="link" id="pente">Voir à plat</button>
+<div id="ici"></div></div></div>
+<p class="note">Calcul d’après la position du soleil, la hauteur des bâtiments (IGN, BD TOPO) et le relief jusqu’à 29 km (IGN, RGE ALTI). Les arbres et les nuages ne sont pas comptés. L’IGN mesure les bâtiments à un mètre près environ, et ignore les plus récents. Sur la carte, le sol est supposé plat ; le détail d’un endroit tient compte des différences d’altitude.</p>`,
+});
+/** Page « Vivre près du travail » : les communes à portée d'un ou deux lieux de travail. */
+export const commutePage = () => ({
+  title: 'Vivre près du travail : communes à 30 minutes, avec leurs prix | Au m²',
+  description: 'Donnez une ou deux adresses de travail et un temps de trajet : la carte des communes à portée et leur prix au m².',
+  path: 'travail/index.html',
+  depth: 1,
+  crumbs: [['Vivre près du travail', null]],
+  script: 'travail.js',
+  styles: ['vendor/maplibre-gl.css'],
+  data: ['acheter/communes.json'],
+  body: `<h1>Vivre près du travail</h1><p>Une ou deux adresses, un temps de trajet : les communes à portée et leurs prix.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<form id="demande"><div id="travaux"></div><button class="btn main">Voir les communes</button></form>
+<p id="etat" class="verdict" role="status"></p>
+<div class="reseaux travail"><div><div id="carte"></div><p id="cle" class="prix-cle" hidden></p></div><div id="resultat"></div></div>
+<p class="note">Trajets calculés par l’IGN sur les routes et chemins de la BD TOPO, sans les bouchons : aux heures de pointe, comptez plus. Les transports en commun ne sont pas pris en compte. L’adresse que vous tapez est envoyée à l’IGN pour ce calcul, sans autre information ; elle reste ensuite dans l’adresse de cette page, que vous pouvez partager. Prix : DGFiP.</p>`,
 });

@@ -72,6 +72,10 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/cout.js`, `js/projet.js` | Même page : coût par mois, louer ou acheter, prêt à taux zéro ; calculs testés, puis affichage |
 | `js/criteres.js`, `js/trouver.js` | Page « Trouver ma commune » : règles testées, puis affichage |
 | `js/reseaux.js`, `js/carte-reseaux.js`, `scripts/build-reseaux.mjs` | Page « Carte des réseaux » : catalogue et lecture testés, affichage, récolte |
+| `js/soleil.js` | Position du soleil, relief, ombres et façades : calculs testés, sans page ni réseau |
+| `js/lumiere.js`, `js/ombres.js` | Ce qu'on en dit (fiche et page), et la page « Où tape le soleil ? » |
+| `js/navette.js`, `js/travail.js` | Page « Vivre près du travail » : règles testées, puis carte et liste |
+| `js/lieu.js` | Recherche d'un lieu et mots des boutons, communs aux pages avec une grande carte |
 | `js/epoques.js`, `js/autrefois.js` | Page « Remonter le temps » : époques, lieux et adresse testés, deux cartes et leur barre |
 | `js/passe.js`, `scripts/build-population.mjs`, `scripts/histoire.mjs` | Population depuis 1876 : phrases et courbe communes à la carte et aux pages, récolte, section des pages |
 | `js/voisinage.js` | Rubrique « Trains et réseaux » de la fiche |

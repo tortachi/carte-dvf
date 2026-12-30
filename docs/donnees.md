@@ -119,6 +119,14 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-population.mjs` range les recensements dans `data/population/`, un fichier par département (4 Mo) : tous jusqu'en 1999, puis un sur cinq. L'indicateur « Habitants depuis 1968 » en vient aussi.
 
+## Le soleil et les trajets
+
+| Donnée | Source |
+| --- | --- |
+| Contour, hauteur et altitude des bâtiments | IGN, BD TOPO, lue en direct |
+| Relief jusqu'à 29 km | IGN, RGE ALTI, 865 altitudes par endroit |
+| Zones de trajet en voiture ou à pied | IGN, service d'itinéraires de la Géoplateforme, sur la BD TOPO ; ni bouchons, ni transports en commun |
+
 ## Ce qui manque, et pourquoi
 
 - **Géorisques** : le service revient de maintenance. Le rapport à l'adresse échoue encore par moments ; le site réessaie, puis donne les risques recensés dans la commune.

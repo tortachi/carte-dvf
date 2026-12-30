@@ -1,5 +1,6 @@
 // Page « Carte des réseaux » : lignes électriques, trains, énergie, transports, eau.
 import { basemap } from './basemap.js';
+import { LOCALE, searchBox } from './lieu.js';
 import { NETS, fluid, pipesAt, readView, shapes, writeView } from './reseaux.js';
 import { h, n0 } from './ui.js';
 
@@ -218,35 +219,15 @@ async function touched(e) {
 }
 
 /* ---------- Recherche d'un lieu ---------- */
-$('aller').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const q = $('lieu').value.trim();
-  if (q.length < 3 || !map) return;
-  try {
-    const r = await fetch(`https://data.geopf.fr/geocodage/search?index=address&limit=1&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(10000) }); // prettier-ignore
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const place = (await r.json()).features[0];
-    if (!place) return say('Aucun lieu trouvé. Essayez le nom d’une commune.');
-    say(`Carte centrée sur ${place.properties.label}.`);
-    map.jumpTo({ center: place.geometry.coordinates, zoom: 11 });
-  } catch (err) {
-    console.warn('Recherche', err);
-    say('La recherche ne répond pas. Réessayez dans un instant.');
-  }
-});
+searchBox(
+  ({ center, label }) => {
+    say(`Carte centrée sur ${label}.`);
+    map?.jumpTo({ center, zoom: 11 });
+  },
+  (t) => say(t),
+);
 
 /* ---------- Carte ---------- */
-const LOCALE = {
-  'NavigationControl.ZoomIn': 'Zoomer',
-  'NavigationControl.ZoomOut': 'Dézoomer',
-  'GeolocateControl.FindMyLocation': 'Me localiser',
-  'GeolocateControl.LocationNotAvailable': 'Position indisponible',
-  'FullscreenControl.Enter': 'Plein écran',
-  'FullscreenControl.Exit': 'Quitter le plein écran',
-  'AttributionControl.ToggleAttribution': 'Sources de la carte',
-  'Popup.Close': 'Fermer',
-  'Map.Title': 'Carte des réseaux',
-};
 async function start() {
   let gl, style;
   try {
@@ -263,7 +244,7 @@ async function start() {
       ...(view.at ?? { bounds: FRANCE }),
       minZoom: 3,
       maxZoom: 16,
-      locale: LOCALE,
+      locale: { ...LOCALE, 'Map.Title': 'Carte des réseaux' },
       dragRotate: false,
       pitchWithRotate: false,
       attributionControl: false,

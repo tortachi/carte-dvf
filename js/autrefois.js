@@ -1,5 +1,6 @@
 // Page « Remonter le temps » : deux cartes l'une sur l'autre, qu'une barre découvre.
 import { basemap } from './basemap.js';
+import { LOCALE, searchBox } from './lieu.js';
 import { ERAS, PLACES, era, readView, sample, tiles, writeView } from './epoques.js';
 import { around, points } from './passe.js';
 import { depOf } from './pages.js';
@@ -236,32 +237,9 @@ $('lieux').replaceChildren(
     ),
   ),
 );
-$('aller').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const q = $('lieu').value.trim();
-  if (q.length < 3 || !maps.apres) return;
-  try {
-    const r = await fetch(`https://data.geopf.fr/geocodage/search?index=address&limit=1&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(10000) }); // prettier-ignore
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const place = (await r.json()).features[0];
-    if (!place) return warn('Aucun lieu trouvé. Essayez le nom d’une commune.');
-    go({ center: place.geometry.coordinates, zoom: place.properties.type === 'municipality' ? 14 : 16.5 });
-  } catch (err) {
-    console.warn('Recherche', err);
-    warn('La recherche ne répond pas. Réessayez dans un instant.');
-  }
-});
+searchBox(({ center, town: whole }) => go({ center, zoom: whole ? 14 : 16.5 }), warn);
 
 /* ---------- Cartes ---------- */
-const LOCALE = {
-  'NavigationControl.ZoomIn': 'Zoomer',
-  'NavigationControl.ZoomOut': 'Dézoomer',
-  'GeolocateControl.FindMyLocation': 'Me localiser',
-  'GeolocateControl.LocationNotAvailable': 'Position indisponible',
-  'FullscreenControl.Enter': 'Plein écran',
-  'FullscreenControl.Exit': 'Quitter le plein écran',
-  'AttributionControl.ToggleAttribution': 'Sources de la carte',
-};
 async function open() {
   let gl;
   try {

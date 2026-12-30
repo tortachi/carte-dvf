@@ -255,3 +255,42 @@ body:has(.temps) :is(header, main, footer) { max-width: 1280px; }
 .pop circle { fill: var(--bar); stroke: var(--paper); stroke-width: 2; }
 .pop text { font-size: 14px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pop .n { font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+/* Où tape le soleil : réglages à droite de la carte. */
+.soleil { grid-template-columns: minmax(0, 1fr) 340px; }
+.modes { display: flex; border: 1px solid var(--ink-2); border-radius: 5px; overflow: hidden; }
+.modes button { flex: 1; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.modes [aria-pressed=true] { background: var(--ink); color: var(--paper); font-weight: 650; }
+.champ { display: block; margin: 14px 0 0; font-size: 14px; color: var(--ink-2); }
+.champ select { display: block; width: 100%; margin-top: 4px; }
+.soleil select { min-height: 44px; padding: 0 10px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); color: var(--ink); font: inherit; }
+.champ output { color: var(--ink); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#t { display: block; width: 100%; height: 44px; margin: 0 0 8px; accent-color: var(--bar); }
+#cle i { border: 0; }
+#pente { display: block; min-height: 44px; margin-top: 6px; }
+#ici h2 { margin: 18px 0 6px; font-size: 20px; }
+@media (max-width: 860px) { .soleil { grid-template-columns: minmax(0, 1fr); } .soleil #carte { height: 52vh; } }
+/* Bandes de soleil, sur la page et dans la fiche. */
+.bande-jour { display: grid; grid-template-columns: 6.6em 1fr 4.8em; gap: 10px; align-items: center; min-height: 30px; font-size: 14px; }
+.bande-jour > div { position: relative; height: 14px; border-radius: 3px; background: #5b6788; overflow: hidden; }
+.bande-jour i { position: absolute; top: 0; bottom: 0; background: #f6c445; }
+.bande-jour b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.heures { display: flex; justify-content: space-between; margin: 0 calc(4.8em + 4px) 8px calc(6.6em + 14px); font-size: 12.5px; color: var(--ink-2); }
+.jour { margin: 14px 0 4px; font-weight: 650; }
+.cotes { width: 100%; font-size: 14px; }
+.cotes :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+.etage { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }
+/* Vivre près du travail. */
+#travaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 28px; }
+#travaux fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#travaux legend { padding: 0; margin-bottom: 4px; font-weight: 650; }
+#travaux label { display: block; margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+#travaux :is(input, select) { display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; }
+#demande .btn { margin-top: 16px; }
+.travail { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
+.travail:has(#resultat:empty) { grid-template-columns: minmax(0, 1fr); }
+.travail .tools { margin-top: 0; }
+.prix-cle { display: flex; align-items: center; gap: 3px; font-size: 14px; }
+.prix-cle[hidden] { display: none; }
+.prix-cle i { flex: 0 1 44px; height: 12px; }
+.prix-cle span { margin: 0 6px; }
+@media (max-width: 860px) { #travaux fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; } #travaux :is(legend, label:has([type=search])) { grid-column: 1 / -1; } #travaux, .travail { grid-template-columns: minmax(0, 1fr); } .travail #carte { height: 48vh; } }

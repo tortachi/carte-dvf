@@ -32,9 +32,10 @@ export const around = ([x, y], d = 15) => { const a = d / (111320 * Math.cos((y 
 export const slope = ([w, e, s, n], d = 15) => ([w, e, s, n].every((z) => z > -1000) ? Math.hypot(e - w, n - s) / (2 * d) * 100 : null);
 export const slopeText = (p) => (p < 3 ? 'Terrain presque plat' : p < 10 ? 'Pente légère' : p < 20 ? 'Pente marquée' : 'Forte pente');
 
-const inside = (at, g) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some((r) => inPolygon(at[0], at[1], r[0]) && !r.slice(1).some((h) => inPolygon(at[0], at[1], h)));
+/** Un point est-il dans une surface GeoJSON, hors de ses trous ? */
+export const covers = (at, g) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some((r) => inPolygon(at[0], at[1], r[0]) && !r.slice(1).some((h) => inPolygon(at[0], at[1], h)));
 /** Zones à faibles émissions en vigueur au jour dit, qui contiennent le point. */
-export const lowEmission = (features, at, day) => features.filter((f) => (!f.properties.fin || f.properties.fin >= day) && f.properties.debut <= day && inside(at, f.geometry));
+export const lowEmission = (features, at, day) => features.filter((f) => (!f.properties.fin || f.properties.fin >= day) && f.properties.debut <= day && covers(at, f.geometry));
 
 // Groupes de cultures du registre parcellaire graphique.
 const CROPS = { 1: 'blé', 2: 'maïs', 3: 'orge', 4: 'céréales', 5: 'colza', 6: 'tournesol', 7: 'oléagineux', 8: 'protéagineux', 9: 'plantes à fibres', 11: 'jachère', 14: 'riz', 15: 'légumes secs', 16: 'fourrage', 17: 'landes et estives', 18: 'prairie', 19: 'prairie', 20: 'verger', 21: 'vigne', 22: 'fruits à coque', 23: 'oliviers', 24: 'cultures industrielles', 25: 'légumes ou fleurs', 26: 'canne à sucre' };

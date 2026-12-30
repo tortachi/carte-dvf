@@ -15,4 +15,6 @@ export const sheet = () =>
     import('./sitadel.js'),
     import('./ecoles.js'),
     import('./voisinage.js'),
+    import('./lumiere.js'),
+    import('./soleil.js'),
   ]).then(([fiche]) => fiche);

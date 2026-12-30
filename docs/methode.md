@@ -88,3 +88,17 @@ Ces pages sont lues par les moteurs de recherche. Les conditions de réutilisati
 Les recensements sont ceux de l'INSEE, ramenés aux limites actuelles de chaque commune : une fusion n'y fait pas de marche. La définition a changé avec le temps (population totale jusqu'en 1954, sans doubles comptes jusqu'en 1999, municipale depuis) ; les longues tendances restent comparables, pas les petits écarts. La courbe demande au moins huit recensements et vingt habitants à son plus haut. L'évolution depuis 1968 n'est pas calculée sous 50 habitants à cette date, et le classement de la page « Explorer » ne retient que les communes de plus de 2 000 habitants.
 
 « Remonter le temps » montre, pour chaque époque, la population du recensement le plus proche, à dix ans près.
+
+## Soleil et ombres
+
+La position du soleil est calculée à partir de la date, de l'heure et du lieu, avec une précision d'environ un dixième de degré. Trois choses peuvent le cacher :
+
+- **le relief** : l'altitude de 865 points (IGN, RGE ALTI), dans 36 directions et jusqu'à 29 km, donne la hauteur de l'horizon ;
+- **les bâtiments** à moins de 450 m environ : contour et hauteur de la BD TOPO, avec l'altitude du sol. Sans hauteur connue, 4 m ;
+- **la façade elle-même** : un mur ne voit que le soleil qui lui fait face.
+
+Une journée est lue toutes les 10 minutes (20 pour la carte des heures de soleil). Une façade est vue du milieu de son plus long mur libre, à 1,5 m au-dessus du plancher de l'étage, avec 3 m par étage. Les arbres, les balcons, les toits en pente et les nuages ne sont pas comptés. Le dessin des ombres suppose un sol plat autour des bâtiments, contrairement au détail d'un endroit. La réfraction de l'air, ignorée, ajoute deux ou trois minutes de soleil au lever et au coucher.
+
+## Vivre près du travail
+
+Les zones viennent du calcul d'itinéraires de l'IGN, vers le lieu de travail, à trois paliers : le tiers, les deux tiers et la totalité du temps demandé. Une commune est à portée quand son centre est dans la zone. Avec deux lieux de travail, elle doit l'être des deux. Les bouchons et les transports en commun ne sont pas pris en compte.

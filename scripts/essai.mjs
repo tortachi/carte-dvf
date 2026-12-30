@@ -20,6 +20,8 @@ const SCREENS = [
   ['explorer', 'explorer/', "document.querySelectorAll('.france path').length > 90 && !!document.querySelector('#classement .note')"],
   ...(existsSync(join(dir, 'data/reseaux/trains.json')) ? [['carte des réseaux', 'reseaux/', "!!window.__map?.getLayer('trains')"]] : []),
   ['remonter le temps', 'autrefois/', "!!window.__avant?.getLayer('image')"],
+  ['où tape le soleil', 'soleil/', "!!window.__map?.getLayer('batiments')"],
+  ['vivre près du travail', 'travail/', '!!window.__map?.isStyleLoaded()'],
   // Cette page a besoin des indicateurs, absents quand un seul département est préparé : scripts/parcours.mjs l'essaie alors.
   ...(existsSync(join(dir, 'data/indicateurs/resume.json'))
     ? [

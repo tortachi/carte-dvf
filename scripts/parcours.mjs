@@ -115,7 +115,7 @@ const TRIPS = {
     await p.click('.sales button');
     const facts = await p.until('résumés de la fiche', () => {
       const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
-      return l.length === 13 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
+      return l.length === 14 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
     });
     assert.equal(facts.Urbanisme, 'zone UB, 1 contrainte');
     assert.equal(facts['Risques connus'], '1 risque connu');
@@ -136,6 +136,9 @@ const TRIPS = {
     await p.click('texte=Déplacements');
     await p.click('texte=À pied');
     await p.see(/Zone dessinée sur la carte : [\d,]+ km²/, '.context');
+    await p.click('texte=Soleil');
+    await p.see(/Voir les ombres heure par heure/, '.context');
+    await p.see(/façade|21 décembre/, '.context');
     await p.click('texte=Enregistrer');
     await p.see(/Enregistré/);
     await p.reload();
@@ -634,6 +637,51 @@ const TRIPS = {
     await p.fill('#lieu', 'ajaccio');
     await p.click('#aller button');
     await p.until('ville cherchée', () => Math.abs(window.__map.getCenter().lat - 41.9267) < 0.01);
+  },
+  async 'où tape le soleil'({ p }) {
+    await p.goto('soleil/#c=41.92008,8.735,17&j=12-21&t=720&p=41.92008,8.73500');
+    await p.see(/Le 21 décembre à 12.h, le soleil est à 2\d° au-dessus de l’horizon/, '#etat');
+    await p.see(/Ce bâtiment.*Façade.*Nord.*aucun.*Le 21 décembre, heure par heure/s, '#ici');
+    const north = await p.eval(() => document.querySelector('#ici tbody tr').textContent);
+    assert.match(north, /^Nordaucun/); // en hiver, une façade nord ne voit jamais le soleil
+    await p.choose('#ici select', '2');
+    await p.until('étage gardé', () => document.querySelector('#ici select').value === '2');
+    await p.click('texte=Sur la journée');
+    await p.see(/Heures de soleil au sol le 21 décembre/, '#etat');
+    await p.until('légende', () => !document.querySelector('#cle').hidden && /v=journee/.test(location.hash));
+    await p.choose('#j', '06-21');
+    await p.see(/Heures de soleil au sol le 21 juin/, '#etat');
+    await p.click('texte=À une heure');
+    await p.click('texte=Faire passer la journée');
+    await p.see(/Arrêter/, '#jouer');
+    await p.click('#jouer');
+    await p.see(/Faire passer la journée/, '#jouer');
+    await p.fill('#lieu', 'xxx');
+    await p.click('#aller button');
+    await p.see(/Aucun lieu trouvé/, '#etat');
+    await p.fill('#lieu', 'ajaccio');
+    await p.click('#aller button');
+    await p.until('ville cherchée', () => Math.abs(window.__map.getCenter().lat - 41.9267) < 0.001);
+  },
+  async 'vivre près du travail'({ p }) {
+    await p.goto('travail/');
+    await p.see(/Par exemple : à 45 minutes de Bordeaux/, '#etat');
+    await p.click('#demande button');
+    await p.see(/Donnez d’abord l’adresse/, '#etat');
+    await p.fill('#w0', 'xxx');
+    await p.click('#demande button');
+    await p.see(/« xxx » n’a pas été trouvé/, '#etat');
+    await p.fill('#w0', 'ajaccio');
+    await p.fill('#budget', '200000');
+    await p.click('#demande button');
+    await p.see(/1 commune à portée/, '#etat');
+    await p.see(/Ajaccio.*moins de 10 min.*m²/s, '#resultat');
+    await p.until('recherche dans l’adresse', () => /a=41\.9267,8\.7369,30,voiture.*budget=200000/.test(location.hash));
+    await p.until('communes sur la carte', () => !!window.__map?.getLayer('towns'));
+    await p.reload();
+    await p.see(/1 commune à portée/, '#etat');
+    await p.choose('#tri', 'trajet');
+    await p.until('tri gardé', () => /tri=trajet/.test(location.hash));
   },
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');
