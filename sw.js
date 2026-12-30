@@ -7,7 +7,6 @@ const VERSION = 'dev', // remplacé à la publication (scripts/version.mjs)
   LAST = 150, // lectures gardées
   PATIENCE = 5000; // réseau muet, dans un train par exemple : au-delà, la copie sert
 
-/* global clients, registration, skipWaiting */
 addEventListener('install', () => skipWaiting());
 addEventListener('activate', (e) =>
   e.waitUntil(

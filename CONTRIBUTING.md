@@ -14,6 +14,7 @@ npm run data:immeubles      # copropriétés et antennes mobiles, environ 440 Mo
 npm run data:autour         # accidents, pistes cyclables, friches, services, environ 480 Mo à télécharger
 npm start                   # http://localhost:8000
 npm test
+npm run lint                # erreurs de code (ESLint, sans rien installer dans le projet)
 npm run essai               # ouvre chaque écran dans Chrome, après npm run pages
 npm run parcours            # refait les gestes d'un visiteur dans Chrome (il faut la Corse-du-Sud : npm run data -- 2A, npm run pages -- 2A)
 ```
@@ -51,7 +52,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `scripts/reponses.mjs` | réponses fixes des services publics, pour les parcours |
 | `js/attente.js` | tient lieu de carte tant que le moteur n'est pas chargé : le texte s'affiche sans l'attendre |
 | `js/avance.js` | demande d'un coup tous les fichiers de la fiche d'une parcelle |
-| `js/memoire.js` | ce qui reste sur l'appareil ; sans dépendance |
+| `js/memoire.js` | ce qui reste sur l'appareil, trié à la lecture ; sans dépendance |
+| `js/journal.js` | une ligne par panne dans la console du navigateur ; rien n'est envoyé |
 | `sw.js`, `js/horsligne.js` | copie du site gardée sur l'appareil ; active seulement sur le site publié |
 | `serveur/`, `scripts/serveur.sh` | copie privée du site sur un serveur à soi, voir `docs/serveur.md` |
 | `serveur/api.mjs`, `scripts/build-adresses.mjs`, `scripts/build-dpe.mjs` | bases SQLite d'une copie privée et le service qui les lit (`scripts/lire-*.mjs`) |
@@ -103,7 +105,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 - Seulement des données de producteurs publics, avec leur source et leur année affichées.
 - Aucun texte externe inséré comme HTML, aucun traceur.
 - Les pages par commune sont indexables : jamais de vente, d'adresse ni de parcelle, et au moins dix ventes derrière chaque prix.
-- `npm test`, `npm run parcours` et `npx prettier@3.10.3 --check .` doivent passer.
+- `npm test`, `npm run lint`, `npm run parcours` et `npx prettier@3.10.3 --check .` doivent passer.
 - Un nouveau geste ou un nouvel écran vient avec son parcours, dans `scripts/parcours.mjs`.
 
 Un nouveau service interrogé par le navigateur doit être annoncé dans `scripts/build-infos.mjs` (mentions légales).
@@ -125,6 +127,7 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 | Message | Que faire |
 |---|---|
 | Source « … » indisponible | Rien la première fois : l'ancienne donnée est gardée. Si cela dure, corriger la source dans `scripts/build-communes.mjs` |
+| Horaires des transports non actualisés | Une région n'a pas d'horaires, ou les siens ont plus de 45 jours : lire le journal, puis corriger sa source dans `scripts/regions-transports.mjs` |
 | Trop lent, abandonné | Rien : l'ancienne donnée est gardée. Si cela dure, augmenter `LIMIT` (`scripts/editions.mjs`) en restant sous les 45 minutes de la publication |
 | Communes au lieu de… | Fichier tronqué ou vraie baisse : ouvrir le fichier du producteur avant de changer le seuil `shrunk` (`scripts/editions.mjs`) |
 | Colonnes absentes, années manquantes | Le fichier DVF a changé : comparer avec `COLUMNS` (`js/core.js`), ou attendre la fin de sa mise en ligne |
@@ -133,7 +136,8 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 
 - **Relancer** : onglet Actions, « Publier le site », « Run workflow ».
 - **Revenir en arrière** : bouton « Revert » de la PR fautive, puis fusionner la PR créée.
-- **Après 60 jours sans activité**, GitHub suspend la mise à jour automatique : onglet Actions, « Publier le site », « Enable workflow ».
+- **Après 60 jours sans activité**, GitHub suspend une mise à jour automatique. Chaque passage la réactive pour l'éviter ; si elle s'arrête quand même : onglet Actions, « Publier le site », « Enable workflow ».
+- **Un visiteur signale une panne** : lui demander les lignes « [Au m²] » de la console de son navigateur.
 - **MapLibre** : les fichiers de `vendor/` viennent de `dist/` du paquet npm `maplibre-gl`. Les remplacer ensemble, puis `npm run essai`.
 - **Fond de carte** : `fond/` est écrit par `node scripts/build-fond.mjs`, jamais à la main.
 - **Prévoir un secours** : une deuxième personne de confiance peut relancer, corriger et publier si elle est ajoutée dans Settings, Collaborators. Rien d'autre n'est nécessaire : il n'y a ni mot de passe, ni serveur, ni abonnement.

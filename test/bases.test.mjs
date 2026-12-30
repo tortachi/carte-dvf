@@ -45,6 +45,8 @@ test('bases : absentes, le service le dit, et le site interroge les services pub
   assert.equal(ask('dpe', { autour: '-0.57,44.84,300' })[0], 503);
   assert.equal(ask('autre', {})[0], 404);
   assert.equal(api.get('/api/../etc/passwd')[0], 404);
+  assert.equal(ask('constructor', {})[0], 404);
+  for (const url of ['//', '//[/api/x', 'http://[']) assert.equal(api.get(url)[0], 400, url); // sans arrêter le service
 });
 test('bases : cases voisines, à l’ouest comme à l’est de Greenwich', () => {
   assert.notEqual(cellOf(-0.001, 45), cellOf(0.001, 45));
@@ -105,7 +107,11 @@ test('diagnostics : enregistrés, corrigés, relus autour d’un point ou dans u
   assert.equal(r.results[0]._geopoint, '44.8401,-0.5702');
   assert.equal(ask('dpe', { autour: '-0.57,44.84,30' })[1].total, 1);
   assert.equal(ask('dpe', { cadre: '-0.58,44.83,-0.56,44.85', limite: 1 })[1].results.length, 1);
-  for (const cadre of ['', '1,2,3', '0,40,5,45', 'a,b,c,d']) assert.equal(ask('dpe', { cadre })[0], 400, cadre);
+  for (const limite of [-1, -5, 'x']) assert.equal(ask('dpe', { cadre: '-0.58,44.83,-0.56,44.85', limite })[1].results.length, limite === 'x' ? 2 : 1); // prettier-ignore
+  assert.equal(ask('dpe', { autour: '1e300,0,100' })[0], 400);
+  // Une coordonnée hors du globe faisait tourner le service sans fin.
+  for (const cadre of ['', '1,2,3', '0,40,5,45', 'a,b,c,d', '1e300,0,1e300,0', '0,1e300,0,1e300'])
+    assert.equal(ask('dpe', { cadre })[0], 400, cadre);
 });
 test('bases : service fermé à l’extérieur, mot saisi jamais gardé sur l’appareil', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');

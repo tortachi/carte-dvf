@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YFGi/mz/r2ZamOarnidksX2p7zCMPbq5lNt9pHjpRHI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VHmniOW/it/VuzppXh+wM7d27y2NyF6IrRX+nW5D0k4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Au m² : les prix de vente immobiliers, parcelle par parcelle</title>
 <meta name="description" content="Carte libre des ventes immobilières en France : prix au m², tendances, historique des parcelles et estimation par ventes comparables, à partir des données DVF.">
 <meta name="copie" content="">
@@ -25,6 +25,7 @@
 <link rel="preload" href="fond/plan.json" as="fetch" crossorigin>
 <link rel="modulepreload" href="vendor/maplibre-gl.mjs">
 <link rel="modulepreload" href="js/base.js">
+<link rel="modulepreload" href="js/journal.js">
 <link rel="modulepreload" href="js/core.js">
 <link rel="modulepreload" href="js/depart.js">
 <link rel="modulepreload" href="js/avance.js">
@@ -62,7 +63,7 @@
 <link rel="modulepreload" href="js/commandes.js">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){};addEventListener('error',function(e){var s=e.target,d=document;if(s===window?!(e.error instanceof SyntaxError):s.type!=='module'||/horsligne/.test(s.src))return;function say(){if(d.getElementById('secours'))return;var p=d.createElement('p'),b=d.createElement('button');p.id='secours';p.setAttribute('role','alert');p.style.cssText='position:fixed;z-index:99;left:12px;right:12px;top:12px;margin:0;padding:14px;border-radius:8px;background:#1b2340;color:#fff;font:16px system-ui';p.textContent='La page n’a pas pu se charger en entier. Vérifiez votre connexion, ou mettez votre navigateur à jour. ';b.textContent='Recharger';b.style.cssText='font:inherit;padding:6px 12px';b.onclick=function(){location.reload()};p.appendChild(b);d.body.appendChild(p)}d.body?say():addEventListener('DOMContentLoaded',say)},true)</script>
 <script type="module" src="js/depart.js"></script>
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/horsligne.js"></script>

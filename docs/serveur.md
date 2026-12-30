@@ -94,6 +94,8 @@ Une mise à jour ne relit que les données dont le script a changé, et le site 
 
 Rien n'est à sauvegarder : tout se refabrique. Vos biens enregistrés et vos notes sont dans votre navigateur, pas sur le serveur : « Sauvegarder mes biens », sur l'accueil, en fait un fichier.
 
+`docker compose ps` indique « healthy » pour chaque service. « unhealthy » sur `fabrique` : aucune mise à jour réussie depuis plus de `JOURS` + 7 jours, lisez ses messages. Sur `service` ou `site` : il ne répond plus, `docker compose restart` le relance.
+
 ## Réglages
 
 Dans `serveur/.env`, une ligne par réglage, puis `docker compose up -d`.

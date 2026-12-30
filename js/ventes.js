@@ -3,7 +3,7 @@ import { boxOf, evolution, inPolygon, KIND_LABEL, KINDS, median, niceRound, toCs
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { map, NUM_KEYS, state } from './etat.js';
 import { uncovered } from './couverture.js';
-import { filtered, frame, scale, stats, waiting, YEARS } from './donnees.js';
+import { filtered, frame, loadVisible, scale, stats, unreadable, waiting, YEARS } from './donnees.js';
 import { hidden, highlight, selectParcel } from './carte.js';
 import { changed } from './commandes.js';
 import { openSheet, render } from './panneau.js';
@@ -63,6 +63,19 @@ export function marketView() {
       h('p', {}, uncovered('ventes', state.place.code)),
       h('p', { class: 'sub' }, 'L’onglet Commune montre le reste : loyers, impôts, services, vie sur place.'),
       backToZone(),
+    );
+  if (!list.length && !base.length && !waiting() && unreadable())
+    return h(
+      'div',
+      {},
+      h('h2', {}, 'Ventes non chargées'),
+      h(
+        'p',
+        { class: 'sub' },
+        'Le fichier des ventes n’a pas pu être lu : on ne sait pas s’il y en a ici. Vérifiez votre connexion, puis réessayez.',
+      ),
+      backToZone(),
+      h('p', {}, h('button', { class: 'btn', onclick: () => loadVisible() }, 'Réessayer')),
     );
   if (!list.length && !base.length)
     return h(

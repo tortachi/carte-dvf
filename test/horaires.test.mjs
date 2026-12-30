@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARRIVE, BOARD, commutes, open } from '../js/horaires.js';
-import { active, clock, compact, gaps, lineName, ordinary, skipped } from '../scripts/build-transports.mjs';
+import { active, clock, compact, fresh, gaps, lineName, ordinary, skipped } from '../scripts/build-transports.mjs';
 import { REGIONS } from '../scripts/regions-transports.mjs';
 
 const KM = 1 / 111.32; // degrés de latitude par kilomètre
@@ -117,4 +117,10 @@ test('horaires : un département n’appartient qu’à une région', () => {
   assert.equal(new Set(deps).size, deps.length);
   for (const r of Object.values(REGIONS))
     assert.ok(Object.keys(r.files).length && r.min > 0 && /^https:/.test(r.source) && /^https:/.test(r.licence), r.name);
+});
+test('horaires : ceux d’une région en panne servent 45 jours sans alerte', () => {
+  const now = Date.parse('2027-03-01');
+  assert.ok(fresh({ jour: '2027-01-19' }, now));
+  assert.ok(!fresh({ jour: '2027-01-10' }, now));
+  assert.ok(!fresh({}, now) && !fresh(undefined, now));
 });

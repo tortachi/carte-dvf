@@ -31,6 +31,12 @@ test('publication : chaque famille est restaurée, demandée et gardée', () => 
     ])
       assert.ok(yml.includes(x), x);
 });
+test('publication : un envoi direct passe les contrôles d’une PR', () => {
+  const read = (f) => readFileSync(new URL(`.github/workflows/${f}`, root), 'utf8');
+  assert.match(read('deploy.yml'), /uses: \.\/\.github\/workflows\/test\.yml/);
+  assert.match(read('deploy.yml'), /deploy:\n    needs: controle\n/);
+  for (const x of ['workflow_call', 'npm test', 'npm run lint', 'npm run parcours']) assert.ok(read('test.yml').includes(x), x);
+});
 test('récolte : pannes signalées, familles incomplètes non gardées', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rec-')),
     out = join(dir, 'out');

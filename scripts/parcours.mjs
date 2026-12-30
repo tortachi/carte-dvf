@@ -463,9 +463,50 @@ const TRIPS = {
     const repair = cut(/^\/data\/ventes\//, 503);
     await p.goto(TOWN);
     await p.see(/n’ont pas pu être chargées/, '#status');
+    await p.see(/Ventes non chargées/); // et non « Aucune vente ici »
     repair();
     await p.click('texte=Réessayer');
     await town(p);
+  },
+  async 'lecteur des ventes en panne'({ p, cut }) {
+    const repair = cut(/^\/js\/worker\.js$/);
+    await p.goto(TOWN);
+    await p.see(/n’ont pas pu être chargées/, '#status');
+    assert.ok(await p.eval(() => document.querySelector('#progress').hidden), 'le chargement doit s’arrêter');
+    repair();
+    await p.click('texte=Réessayer');
+    await town(p);
+  },
+  async 'script manquant : la page le dit'({ p, cut }) {
+    const repair = cut(/^\/js\/zone\.js$/);
+    await p.goto('');
+    await p.see(/n’a pas pu se charger en entier/, '#secours');
+    repair();
+    await p.click('#secours button');
+    await p.see(/par département/);
+    assert.ok(await p.eval(() => !document.querySelector('#secours')));
+  },
+  async 'mémoire de l’appareil abîmée'({ p }) {
+    await p.goto('');
+    await p.see(/par département/);
+    await p.eval(() => {
+      const good = { id: '2A0040000A0001', label: 'Bien gardé', at: [8.735, 41.92] };
+      localStorage.setItem('saved', JSON.stringify([null, 3, { id: 'x' }, good]));
+      localStorage.setItem('recent', '{"a":1}');
+    });
+    await p.reload();
+    await p.see(/Bien gardé/);
+    await p.see(/par département/);
+  },
+  async 'parcelle cherchée pendant une panne'({ p }) {
+    await p.goto('');
+    await p.see(/par département/);
+    await p.eval(() => {
+      const real = window.fetch;
+      window.fetch = (u, o) => (String(u).includes('index=parcel') ? Promise.reject(new TypeError('coupé')) : real(u, o));
+    });
+    await p.fill('#q', '2A0040000A0001');
+    await p.see(/recherche de parcelle ne répond pas/, '#status');
   },
   async 'réseau qui cale en route'({ p, hold }) {
     await p.goto('');

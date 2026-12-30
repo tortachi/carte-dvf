@@ -3,7 +3,7 @@ import { KINDS, median, usable } from './core.js';
 import { $, eur, eurm2, h, m2, n0, plural } from './ui.js';
 import { THEMES } from './indicators.js';
 import { isLocal, map, natMetric, NUM_KEYS, state, writeHash } from './etat.js';
-import { filtered, scale, themed, waiting } from './donnees.js';
+import { filtered, scale, themed, unreadable, waiting } from './donnees.js';
 import { drawSales, drawTarget, family, highlight, natScale, syncTools } from './carte.js';
 import { estimateView } from './estimation.js';
 import { changed, controls } from './commandes.js';
@@ -12,6 +12,7 @@ import { parcelView } from './parcelle.js';
 import { communeView } from './commune.js';
 import { nationalView } from './national.js';
 import { shortEntries } from './entrees.js';
+import { trace } from './journal.js';
 
 export function setSheet(s) {
   const p = $('panel');
@@ -88,10 +89,21 @@ export function render(top) {
   view.classList.toggle('stale', waiting() && !state.parcel);
   let kids;
   tabs();
-  if (state.parcel) kids = parcelView();
-  else if (state.tab === 'estimer') kids = [estimateView()];
-  else if (!isLocal()) kids = nationalView();
-  else kids = [state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
+  try {
+    if (state.parcel) kids = parcelView();
+    else if (state.tab === 'estimer') kids = [estimateView()];
+    else if (!isLocal()) kids = nationalView();
+    else kids = [state.tab === 'ventes' ? salesView() : state.tab === 'commune' ? communeView() : marketView()];
+  } catch (e) {
+    // Un écran en défaut ne doit emporter ni la carte ni les autres onglets.
+    trace(`Écran ${state.parcel ? 'parcelle' : state.tab}`, e);
+    console.error(e);
+    kids = [
+      h('h2', {}, 'Cet écran n’a pas pu s’afficher'),
+      h('p', { class: 'sub' }, 'Le reste du site fonctionne. Rechargez la page ; si cela continue, signalez-le en bas de ce panneau.'),
+      h('p', {}, h('button', { class: 'btn', onclick: () => location.reload() }, 'Recharger')),
+    ];
+  }
   show(view, [kids].flat().filter(Boolean));
   if (top === true) $('panel').scrollTop = 0;
   $('panel').classList.toggle('fiche', !!state.parcel);
@@ -129,7 +141,9 @@ function summary() {
           ? eurm2(median(ok.map((s) => s.ppm2)))
           : state.place?.unsold
             ? 'Ventes non publiées'
-            : 'Aucune vente ici',
+            : unreadable()
+              ? 'Ventes non chargées'
+              : 'Aucune vente ici',
     ),
     h('span', {}, `${state.zone ? 'Zone dessinée' : state.place?.name || ''}${ok.length ? `, ${plural(ok.length, 'vente')}` : ''}`),
   );

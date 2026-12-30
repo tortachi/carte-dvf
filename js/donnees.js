@@ -16,7 +16,7 @@ import {
   usable,
   SLOW,
 } from './core.js';
-import { getJson, worker } from './depart.js';
+import { getJson, reader } from './depart.js';
 import { $, h } from './ui.js';
 import { Indicators } from './indicators.js';
 import { addressAt } from './acces.js';
@@ -39,7 +39,7 @@ export let stats = null,
 export const themed = () => (state.theme === 'tend' ? !!stats?.evo : state.theme !== 'prix' && indic?.has(state.theme));
 
 /* ---------- Données ---------- */
-worker.onmessage = ({ data }) => {
+reader.onanswer = (data) => {
   const c = communes.get(data.key);
   if (!c?.parts.has(data.part)) return;
   if (data.pack || data.error) {
@@ -57,7 +57,11 @@ worker.onmessage = ({ data }) => {
   } // site republié depuis l'arrivée : le fichier entier fait foi
   refreshData();
 };
-worker.onerror = () => status('Votre navigateur est trop ancien pour lire les ventes. Mettez-le à jour.');
+/** Le lecteur s'est arrêté : ce qu'on attendait de lui ne viendra plus, « Réessayer » le relance. */
+reader.onlost = () => {
+  for (const c of communes.values()) for (const [part, p] of c.parts) if (p.status === 'loading') settle(c, part, 'error');
+  refreshData();
+};
 /** Une commune est lue d'un bloc, ou par quartiers si elle est grande : ses ventes sont celles des morceaux déjà reçus. */
 function settle(c, part, status, sales = []) {
   c.parts.set(part, { status, sales });
@@ -67,7 +71,7 @@ function settle(c, part, status, sales = []) {
 }
 function ask(code, c, part) {
   settle(c, part, 'loading');
-  worker.postMessage({ key: code, part, url: salesUrl(code, part, document.baseURI) });
+  reader.ask({ key: code, part, url: salesUrl(code, part, document.baseURI) });
 }
 function load({ code, name, cut }, box) {
   if (!communes.has(code)) communes.set(code, { name, cut, sales: [], status: 'ready', parts: new Map() });
@@ -198,6 +202,8 @@ async function beyondSales(run) {
   state.place = { code: p.citycode, name: p.city, unsold: !!dep };
   render();
 }
+/** Une partie au moins des ventes affichées n'a pas pu être lue : « aucune vente » serait faux. */
+export const unreadable = () => isLocal() && (unread || visible().some((c) => c.status === 'error'));
 export const visible = () => active.map((c) => communes.get(c)).filter(Boolean);
 function reportLoading() {
   const list = visible(),
@@ -324,7 +330,8 @@ const repaint = () => {
   if (!isLocal() || (state.tab !== 'estimer' && !state.parcel)) render();
 };
 export const national = once(async () => {
-  const [st, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]);
+  const [read, dg] = await Promise.all([getJson('data/stats.json'), getJson('data/departements.json')]),
+    st = Array.isArray(read?.years) ? read : null; // un fichier abîmé vaut un fichier absent
   stats = st;
   if (!st || !dg) failed('Les prix par département ne répondent pas.');
   if (st) {

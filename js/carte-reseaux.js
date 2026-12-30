@@ -75,7 +75,7 @@ const load = (net) => {
   if (!files.has(net.id))
     files.set(
       net.id,
-      fetch(`../data/reseaux/${net.id}.json`)
+      fetch(`../data/reseaux/${net.id}.json`, { signal: AbortSignal.timeout(60000) })
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json();

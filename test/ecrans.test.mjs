@@ -77,7 +77,17 @@ test('adresse de la page : une valeur inventée est ignorée', () => {
 test('mémoire locale : contenu abîmé ou refusé par le navigateur', () => {
   localStorage.setItem('saved', '{abîmé');
   assert.deepEqual(store.get('saved'), []);
-  assert.ok(store.set('saved', [{ id: 'a' }]) && store.get('saved')[0].id === 'a');
+  const good = { id: 'a', label: 'A', at: [1, 2] };
+  assert.ok(store.set('saved', [good]) && store.get('saved')[0].id === 'a');
+  // Une ligne abîmée est écartée, les autres restent.
+  store.set('saved', [null, 3, { id: 'b' }, { ...good, at: [1] }, good]);
+  assert.deepEqual(store.get('saved'), [good]);
+  for (const bad of [{ a: 1 }, 'x', true]) {
+    store.set('recent', bad);
+    assert.deepEqual(store.get('recent'), []);
+  }
+  store.set('record', 4200);
+  assert.equal(store.get('record'), 4200);
   const { setItem } = localStorage;
   localStorage.setItem = () => {
     throw new Error('plein');
