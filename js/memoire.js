@@ -4,6 +4,7 @@ const place = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.is
   SHAPES = {
     saved: (x) => typeof x.id === 'string' && typeof x.label === 'string' && place(x.at),
     recent: (x) => typeof x.label === 'string' && place(x.center) && Number.isFinite(x.zoom),
+    voisines: (x) => typeof x.id === 'string' && Array.isArray(x.known) && Array.isArray(x.fresh) && Number.isFinite(x.n),
     risques: (x) => typeof x.k === 'string' && 'd' in x,
   };
 export const store = {

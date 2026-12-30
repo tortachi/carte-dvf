@@ -9,6 +9,7 @@ import { entries } from './entrees.js';
 import { areaClass, areaValue, drawTarget, family, paintNational, selectParcel } from './carte.js';
 import { openSheet, render } from './panneau.js';
 import { refreshNotes, toggleSaved } from './parcelle.js';
+import { follow, freshSales } from './voisines.js';
 
 function setThemeKey(k) {
   state.theme = k;
@@ -146,6 +147,7 @@ async function restore(file) {
     const { list, added, updated } = merge(store.get('saved'), fromFile(await file.text()));
     if (!store.set('saved', list)) throw new Error('Votre navigateur bloque l’enregistrement sur cet appareil.');
     refreshNotes();
+    follow(render);
     render();
     status(
       added || updated
@@ -165,10 +167,19 @@ const restoreButton = (label) => {
   const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: take });
   return [h('button', { class: 'link', onclick: () => input.click() }, label), input];
 };
+let followed = false; // une fois par visite
+const open = ({ parcel, at }) => {
+  map.jumpTo({ center: at, zoom: 17.5 });
+  selectParcel(parcel, null, at);
+};
 function savedView() {
   const list = store.get('saved');
   if (!list.length)
     return h('p', { class: 'note' }, 'Un bien enregistré s’affiche ici, avec vos notes. ', ...restoreButton('Reprendre une sauvegarde'));
+  if (!followed) {
+    followed = true;
+    follow(render);
+  }
   return h(
     'div',
     {},
@@ -187,20 +198,23 @@ function savedView() {
               'button',
               {
                 class: 'link',
-                onclick: () => {
-                  map.jumpTo({ center: x.at, zoom: 17.5 });
-                  selectParcel(x.id, null, x.at);
-                },
+                onclick: () => open({ parcel: x.id, at: x.at }),
               },
               x.label,
             ),
             summary(x) && h('small', {}, summary(x)),
+            freshSales(x.id, open, render),
           ),
           h('button', { class: 'link quiet', 'aria-label': `Retirer ${x.label}`, onclick: () => toggleSaved(x.id) }, 'Retirer'),
         ),
       ),
     ),
     list.length > 1 && h('p', {}, h('a', { href: 'comparer/#biens' }, 'Comparer ces biens')),
+    h(
+      'p',
+      { class: 'note' },
+      'L’État publie de nouvelles ventes deux fois par an. Celles qui se sont faites à moins de 300 m d’un bien s’affichent alors sous son adresse.',
+    ),
     h('p', { class: 'note' }, 'Gardés sur cet appareil seulement. Une sauvegarde les protège et les transfère sur un autre.'),
     h(
       'p',

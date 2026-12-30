@@ -10,7 +10,8 @@ import { phone, selectParcel } from './carte.js';
 import { estimateFrom } from './estimation.js';
 import { render } from './panneau.js';
 import { describe, SORTS } from './ventes.js';
-import { annotated, MAX, STAGES, VIEWS } from './carnet.js';
+import { annotated, dayOf, drift, isLink, MAX, STAGES, track, VIEWS } from './carnet.js';
+import { follow } from './voisines.js';
 
 const NOTES = {
   nature: 'Ce n’est pas une vente classique : elle ne compte pas dans les médianes.',
@@ -61,10 +62,13 @@ function notebook(id, at, sale) {
   const x = savedItem(id),
     said = h('p', { class: 'note', role: 'status' }, 'Gardé sur cet appareil seulement.');
   const keep = (k, v) => {
+    const now = Date.now(),
+      more = (o) => (k === 'asked' ? { prices: track(o, v, dayOf(now)) } : {});
     const ok = store.set(
       'saved',
-      store.get('saved').map((o) => (o.id === id ? { ...o, [k]: v || undefined, t: Date.now() } : o)),
+      store.get('saved').map((o) => (o.id === id ? { ...o, ...more(o), [k]: v || undefined, t: now } : o)),
     );
+    history();
     said.textContent = ok ? 'Noté. Gardé sur cet appareil seulement.' : 'Votre navigateur bloque l’enregistrement sur cet appareil.';
     check.hidden = !(savedItem(id)?.asked > 0);
   };
@@ -84,6 +88,23 @@ function notebook(id, at, sale) {
     { type: 'button', class: 'link', hidden: !(x.asked > 0), onclick: () => estimateFrom(sale, at, savedItem(id).asked) },
     'Ce prix est-il juste ?',
   );
+  const past = h('div', {});
+  /** Historique du prix demandé et lien vers l'annonce, d'après ce qui vient d'être gardé. */
+  function history() {
+    const o = savedItem(id) ?? {},
+      l = o.prices ?? [];
+    past.replaceChildren(
+      l.length > 1
+        ? h(
+            'div',
+            {},
+            h('p', {}, h('b', {}, 'Prix de l’annonce'), drift(o) && ` : ${drift(o)}`),
+            h('ul', {}, l.map(([d, price], i) => h('li', {}, `${day(d)} : ${eur(price)}${i ? ` (${pct(price / l[i - 1][1] - 1)})` : ''}`))), // prettier-ignore
+          )
+        : '',
+      isLink(o.link) ? h('p', {}, h('a', { href: o.link, target: '_blank', rel: 'noopener noreferrer' }, 'Revoir l’annonce')) : '',
+    );
+  }
   const el = h(
     'details',
     { class: 'notes', open: true },
@@ -108,13 +129,28 @@ function notebook(id, at, sale) {
       h(
         'label',
         { class: 'wide' },
+        'Adresse de l’annonce',
+        h('input', {
+          type: 'url',
+          maxlength: 1000,
+          placeholder: 'https://',
+          value: x.link ?? '',
+          oninput: (e) => keep('link', e.target.value.trim()),
+        }),
+      ),
+      h(
+        'label',
+        { class: 'wide' },
         'Notes de visite',
         h('textarea', { rows: 4, maxlength: 4000, value: x.note ?? '', oninput: (e) => keep('note', e.target.value) }),
       ),
     ),
     check,
+    past,
+    h('p', { class: 'note' }, 'Quand le prix de l’annonce change, corrigez-le ici : les anciens prix restent notés.'),
     said,
   );
+  history();
   notes = { id, el };
   return el;
 }
@@ -255,6 +291,7 @@ export function toggleSaved(id, label, at) {
   if (!had && list.length >= MAX) return status(`${MAX} biens au plus : retirez-en un d’abord.`);
   const ok = store.set('saved', had ? list.filter((x) => x.id !== id) : [{ id, label, at, t: Date.now() }, ...list]);
   if (!ok) status('Votre navigateur bloque l’enregistrement sur cet appareil.');
+  else if (!had) follow(render);
   notes = null;
   render();
 }

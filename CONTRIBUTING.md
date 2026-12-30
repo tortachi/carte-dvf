@@ -39,7 +39,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/terrain.js`, `js/logement.js`, `js/quotidien.js`, `js/permis.js` | Les rubriques de la fiche, par thème |
 | `js/proprietaire.js`, `scripts/build-proprietaires.mjs` | Rubrique « Propriétaire » ; récolte des parcelles des personnes morales, sans nom de famille |
 | `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
-| `js/carnet.js` | Biens enregistrés : notes de visite, sauvegarde et reprise d'un fichier |
+| `js/carnet.js` | Biens enregistrés : notes de visite, évolution du prix demandé, sauvegarde et reprise d'un fichier |
+| `js/voisines.js` | Nouvelles ventes à moins de 300 m des biens enregistrés, comparées sur l'appareil |
 | `js/risques.js`, `js/catnat.js`, `js/dangers.js`, `scripts/risques.mjs`, `js/argile.js`, `js/loyers.js` | Géorisques, risques par commune préparés d'avance, leurs noms simples, leur place dans les pages ; carte des sols argileux ; loyers observés |
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
 | `js/explorer.js`, `js/decouvrir.js`, `scripts/explorer.mjs` | page « Explorer la France » ; ses règles testées ; sa carte et sa liste de communes |
