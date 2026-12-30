@@ -36,7 +36,7 @@ Préparés par `scripts/build-communes.mjs`.
 | Part de diagnostics F et G | ADEME | en continu | automatique |
 | Logements sociaux (part des résidences principales) | INSEE, recensement | dernière | automatique |
 | Logements autorisés | Ministère de la Transition écologique, Sitadel | trois dernières années complètes | automatique |
-| Eau du robinet conforme | Ministère de la Santé | année en cours à partir de juillet, sinon la précédente | automatique |
+| Eau du robinet : conformité, nitrates, pesticides, PFAS, dureté | Ministère de la Santé | année en cours à partir de juillet, sinon la précédente | automatique |
 | Maisons, époque et taille des logements, entreprises | INSEE, dossier complet | dernière | automatique |
 | Dentistes, infirmiers, kinésithérapeutes, sages-femmes | DREES | dernière | automatique |
 | Électricité par logement, raccordement au gaz | Ministère de la Transition écologique, somme des quartiers INSEE | dernière | automatique |
