@@ -125,7 +125,10 @@ Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-po
 | --- | --- |
 | Contour, hauteur et altitude des bâtiments | IGN, BD TOPO, lue en direct |
 | Relief jusqu'à 29 km | IGN, RGE ALTI, 865 altitudes par endroit |
-| Zones de trajet en voiture ou à pied | IGN, service d'itinéraires de la Géoplateforme, sur la BD TOPO ; ni bouchons, ni transports en commun |
+| Zones de trajet en voiture ou à pied | IGN, service d'itinéraires de la Géoplateforme, sur la BD TOPO ; sans les bouchons |
+| Horaires des transports d'Île-de-France | [Île-de-France Mobilités](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites), [licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf), chaque mois. Le fichier `data/transports/idf.json` suit la même licence |
+
+`scripts/build-transports.mjs` ne garde que les passages de 6 h 55 à 9 h d'un mardi ou d'un jeudi ordinaire, celui des quatre semaines à venir où circulent le plus de trajets, et regroupe les trajets identiques : 2,4 Mo, 0,4 Mo une fois compressés. Une autre région s'ajoute dans la liste `REGIONS` du même fichier.
 
 ## Ce qui manque, et pourquoi
 

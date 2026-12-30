@@ -292,5 +292,6 @@ body:has(.temps) :is(header, main, footer) { max-width: 1280px; }
 .prix-cle { display: flex; align-items: center; gap: 3px; font-size: 14px; }
 .prix-cle[hidden] { display: none; }
 .prix-cle i { flex: 0 1 44px; height: 12px; }
-.prix-cle span { margin: 0 6px; }
+.prix-cle span { margin: 0 6px; white-space: nowrap; }
 @media (max-width: 860px) { #travaux fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; } #travaux :is(legend, label:has([type=search])) { grid-column: 1 / -1; } #travaux, .travail { grid-template-columns: minmax(0, 1fr); } .travail #carte { height: 48vh; } }
+.reach small span, .maplibregl-popup span { display: block; }

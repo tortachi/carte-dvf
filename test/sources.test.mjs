@@ -87,6 +87,7 @@ test('chaque module de la carte est préchargé', () => {
         'ombres.js',
         'navette.js',
         'travail.js',
+        'horaires.js',
       ].includes(f)
     )
       assert.ok(html.includes(`modulepreload" href="js/${f}"`), f);

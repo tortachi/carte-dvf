@@ -15,6 +15,7 @@
     "data:loyers": "node scripts/build-loyers.mjs",
     "data:reseaux": "node scripts/build-reseaux.mjs",
     "data:population": "node scripts/build-population.mjs",
+    "data:transports": "node scripts/build-transports.mjs",
     "data:immeubles": "node scripts/build-immeubles.mjs",
     "data:autour": "node scripts/build-autour.mjs",
     "pages": "node scripts/build-pages.mjs",

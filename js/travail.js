@@ -1,9 +1,9 @@
 // Page « Vivre près du travail » : les communes à portée d'un ou deux lieux de travail, avec leurs prix.
 import { basemap } from './basemap.js';
-import { failed, link, list } from './communes.js';
+import { failed, json, link, list, once } from './communes.js';
 import { LOCALE } from './lieu.js';
-import { fifths, frame, KINDS, MODES, ORDERS, readPlan, steps, TIMES, within, writePlan, zoneUrl } from './navette.js';
-import { eur, eurm2, h, m2, n0, plural } from './ui.js';
+import { byZones, fifths, frame, KINDS, MODES, ORDERS, readPlan, regionOf, steps, TIMES, within, writePlan, zoneUrl } from './navette.js';
+import { day, eur, eurm2, h, m2, n0, plural } from './ui.js';
 
 const $ = (id) => document.getElementById(id),
   root = document.documentElement,
@@ -106,49 +106,85 @@ function zone(work, min) {
     );
   return asked.get(url);
 }
+/** Horaires : la liste des régions, puis le fichier de celle du travail, préparé une seule fois. */
+const regions = once(() => json('../data/transports/regions.json')),
+  nets = new Map();
+const timetable = (id) => {
+  if (!nets.has(id))
+    nets.set(
+      id,
+      once(async () => {
+        const [{ open }, file] = await Promise.all([import('./horaires.js'), json(`../data/transports/${id}.json`)]);
+        return open(file);
+      }),
+    );
+  return nets.get(id)();
+};
+/** Trajets vers un lieu de travail : { way(commune), zone, day }. */
+async function ways(work, communes) {
+  if (work.mode !== 'transports') {
+    const zones = await Promise.all(steps(work.min).map(async (min) => [min, await zone(work, min)]));
+    return { way: byZones(zones), zone: zones.at(-1)[1] };
+  }
+  const known = await regions(),
+    region = regionOf(known, work.at);
+  if (!region) throw Object.assign(new Error('région sans horaires'), { known: known.map((r) => r.nom) });
+  const net = await timetable(region.id),
+    { commutes } = await import('./horaires.js'),
+    [w, s, e, n] = region.cadre,
+    near = communes.filter((c) => c[3] !== null && c[3] >= w && c[3] <= e && c[4] >= s && c[4] <= n),
+    found = commutes(net, work.at, near.map((c) => [c[3], c[4]]), work.min), // prettier-ignore
+    by = new Map(near.map((c, i) => [c[1], found[i]]));
+  return { way: (c) => by.get(c[1]) ?? null, zone: null, day: net.day };
+}
 async function look() {
   const works = plan.works.filter(Boolean),
     run = ++turn;
   if (!works.length) return;
   say('Calcul des trajets…');
   $('resultat').replaceChildren();
-  let zones, d;
-  try {
-    [d, zones] = await Promise.all([
-      list().catch(() => null),
-      Promise.all(works.map((w) => Promise.all(steps(w.min).map(async (min) => [min, await zone(w, min)])))),
-    ]);
-  } catch (e) {
-    console.warn('Trajets', e);
-    if (run === turn) say('Le calcul de trajets de l’IGN ne répond pas. ', h('button', { type: 'button', class: 'link', onclick: look }, 'Réessayer')); // prettier-ignore
-    return;
-  }
+  const d = await list().catch(() => null);
   if (run !== turn) return;
   if (!d) {
     say('');
     return $('resultat').replaceChildren(failed(look));
   }
-  drawn = { works, zones, d, found: within(d.communes, zones, plan) };
+  let reach;
+  try {
+    reach = await Promise.all(works.map((w) => ways(w, d.communes)));
+  } catch (e) {
+    console.warn('Trajets', e.message);
+    if (run !== turn) return;
+    return e.known
+      ? say(`Les horaires des transports ne sont pas encore là pour cet endroit. Ils couvrent : ${e.known.join(', ')}. Ailleurs, choisissez la voiture ou la marche.`) // prettier-ignore
+      : say('Le calcul des trajets ne répond pas. ', h('button', { type: 'button', class: 'link', onclick: look }, 'Réessayer'));
+  }
+  if (run !== turn) return;
+  drawn = { works, reach, d, found: within(d.communes, reach.map((r) => r.way), plan) }; // prettier-ignore
   results();
   paint(true);
 }
 
 /* ---------- Réponses ---------- */
-const trip = (t) => `moins de ${t} min`;
-const journeys = ({ times }) =>
-  drawn.works.length > 1 ? `moins de ${times.map((t, i) => `${t} min pour ${short(i)}`).join(', ')}` : trip(times[0]);
+/** « moins de 30 min », ou « 38 min : RER B, Bus 118 » quand on connaît les horaires. */
+const trip = ({ min, lines }, i) =>
+  (lines ? `${min} min` : `moins de ${min} min`) +
+  (drawn.works.length > 1 ? ` pour ${short(i)}` : '') +
+  (lines ? ` : ${lines.join(', ') || 'à pied'}` : '');
+const journeys = ({ trips }) => trips.map((t, i) => h('span', {}, trip(t, i)));
 /** « 12 Rue X 33000 Bordeaux » → « Bordeaux ». */
 const short = (i) => drawn.works[i].name.replace(/^.*\b\d{5}\s+/, '');
 function results() {
   const { found, d } = drawn;
   found.sort(ORDERS[plan.order][1]);
   if (!found.length) {
-    say(drawn.works.length > 1 ? 'Aucune commune n’est à portée des deux lieux de travail. Allongez l’un des trajets.' : 'Aucune commune à portée n’a assez de ventes pour afficher un prix. Allongez le trajet.'); // prettier-ignore
+    say(drawn.works.length > 1 ? 'Aucune commune n’est à portée des deux lieux de travail. Allongez l’un des trajets.' : 'Aucune commune à portée n’a assez de ventes pour afficher un prix. Allongez le trajet ou changez de moyen de transport.'); // prettier-ignore
     return $('resultat').replaceChildren();
   }
   const mid = [...found].sort((a, b) => a.ppm2 - b.ppm2)[Math.floor(found.length / 2)];
   say(h('b', {}, `${plural(found.length, 'commune')} à portée`), found.length > 2 ? ` : la moitié sous ${eurm2(mid.ppm2)}.` : '.');
-  const first = found.slice(0, shown),
+  const date = drawn.reach.find((r) => r.day)?.day,
+    first = found.slice(0, shown),
     starred = first.some((r) => !r.recent);
   $('resultat').replaceChildren(
     h('div', { class: 'tools' }, h('label', {}, 'Trier par', h('select', { id: 'tri', onchange: (e) => { plan.order = e.target.value; shown = STEP; history.replaceState(null, '', writePlan(plan)); results(); $('tri').focus(); } }, Object.entries(ORDERS).map(([k, [t]]) => option(k, t, k === plan.order))))), // prettier-ignore
@@ -192,6 +228,9 @@ function results() {
       'p',
       { class: 'note' },
       plan.budget ? `Surface : ce que ${eur(plan.budget)} permettent au prix médian. ` : '',
+      date
+        ? `Transports : meilleur trajet du matin pour arriver entre 8 h 30 et 9 h, d’après les horaires du ${day(date)}, marche comprise. `
+        : '',
       `Une commune compte si son centre est à portée et si elle a eu assez de ventes.${starred ? ` * Prix ${d.span}, faute d’assez de ventes sur un an.` : ''}`,
     ),
   );
@@ -213,7 +252,7 @@ function paint(move) {
   if (!ready || !drawn) return;
   const zones = {
       type: 'FeatureCollection',
-      features: drawn.zones.map((l, i) => ({ type: 'Feature', properties: { color: ZONE[i] }, geometry: l.at(-1)[1] })),
+      features: drawn.reach.flatMap(({ zone: g }, i) => (g ? [{ type: 'Feature', properties: { color: ZONE[i] }, geometry: g }] : [])),
     },
     works = {
       type: 'FeatureCollection',
@@ -238,8 +277,11 @@ function paint(move) {
   legend();
   if (!move) return;
   map.resize();
-  const [w, s, e, n] = drawn.zones.map((l) => frame(l.at(-1)[1])).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]); // prettier-ignore
-  map.fitBounds([w, s, e, n], { padding: 30, animate: false });
+  // Cadre : les zones de trajet, les lieux de travail et les communes trouvées.
+  const { features } = zones,
+    all = features.length ? features.map((f) => frame(f.geometry)) : drawn.found.map((r) => [r.c[3], r.c[4], r.c[3], r.c[4]]),
+    [w, s, e, n] = [...all, ...drawn.works.map((x) => [...x.at, ...x.at])].reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]); // prettier-ignore
+  map.fitBounds([w, s, e, n], { padding: 30, maxZoom: 12, animate: false });
 }
 function legend() {
   const l = drawn.found.map((r) => r.ppm2),
@@ -255,7 +297,7 @@ function touched(e) {
   popup?.remove();
   popup = new gl.Popup({ maxWidth: '260px', locale: LOCALE })
     .setLngLat([r.c[3], r.c[4]])
-    .setDOMContent(h('div', {}, h('b', {}, link(drawn.d, r.c)), h('p', {}, `${eurm2(r.ppm2)}, ${journeys(r)}`)))
+    .setDOMContent(h('div', {}, h('b', {}, link(drawn.d, r.c)), h('p', {}, eurm2(r.ppm2)), h('p', {}, ...journeys(r))))
     .addTo(map);
 }
 async function open() {

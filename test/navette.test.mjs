@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fifths, frame, readPlan, steps, within, writePlan, zoneUrl } from '../js/navette.js';
+import { byZones, fifths, frame, readPlan, regionOf, steps, within as reach, writePlan, zoneUrl } from '../js/navette.js';
 
+const within = (towns, works, q) => reach(towns, works.map(byZones), q); // prettier-ignore
 const square = (x, y, r) => ({ type: 'Polygon', coordinates: [[[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r], [x - r, y - r]]] }); // prettier-ignore
 const town = (name, x, y, all, house = null) => [name, name, 0, x, y, all, house, null];
 test('trajet : communes à portée des deux lieux de travail', () => {
@@ -29,4 +30,11 @@ test('trajet : l’adresse de la page garde la recherche', () => {
   const plan = { works: [{ at: [-0.5, 44.8], min: 45, mode: 'voiture', name: 'Rue X, Bordeaux' }, null], type: 'maison', budget: 200000, order: 'trajet' }; // prettier-ignore
   assert.deepEqual(readPlan(writePlan(plan)), plan);
   assert.deepEqual(readPlan('#a=1,2,33,voiture&b=1,2,30,constructor&type=toString&budget=5&tri=x'), { works: [null, null], type: 'logement', budget: 0, order: 'prix' }); // prettier-ignore
+});
+test('trajet : régions couvertes par les horaires, et trajets mêlés', () => {
+  const idf = { id: 'idf', cadre: [1.4, 48.1, 3.6, 49.3] };
+  assert.equal(regionOf([idf], [2.35, 48.86]), idf);
+  assert.equal(regionOf([idf], [-0.57, 44.84]), null);
+  const found = reach([town('a', 0, 0, [2000, 1]), town('b', 1, 0, [3000, 1])], [byZones([[30, square(0, 0, 2)]]), (c) => (c[0] === 'a' ? { min: 41, lines: ['RER B'] } : null)]); // prettier-ignore
+  assert.deepEqual(found.map((r) => [r.c[0], r.times, r.trips[1].lines]), [['a', [30, 41], ['RER B']]]); // prettier-ignore
 });
