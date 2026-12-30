@@ -23,9 +23,10 @@ const ZONES = [
     '69123 69266',
   ],
   [`${IDF}/paris/`, '75056'],
-  [`${IDF}/plaine-commune/`, '93001 93031 93039 93027 93066 93070 93072 93079'],
+  [`${IDF}/plaine-commune/`, '93001 93031 93039 93027 93059 93066 93070 93072 93079'],
   [`${IDF}/est-ensemble/`, '93006 93008 93010 93061 93045 93048 93053 93055 93063'],
 ];
+// Pierrefitte-sur-Seine (93059), réunie à Saint-Denis en 2025, garde ici son ancien code : ses ventes d'avant le portent encore.
 const TOWNS = new Map(ZONES.flatMap(([url, codes]) => codes.split(' ').map((c) => [c.slice(0, 5), { url, part: c.endsWith('*') }]))); // « * » : une partie de la commune seulement
 /** { url, text } si les loyers peuvent être plafonnés dans cette commune, null sinon. */
 export function capped(code = '') {
