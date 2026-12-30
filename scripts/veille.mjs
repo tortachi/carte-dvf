@@ -17,7 +17,7 @@ export function services(src) {
   return {
     wmts: [...all(/\bwmts\(\s*'([^']+)'/g), ...all(/\binsee\('([^']+)'\)/g).map((l) => `INSEE.FILOSOFI.${l}.SECRET`)],
     wms: all(/\bwms\(\s*'([^']+)'/g),
-    wfs: all(/\bwfs(?:Box)?\(\s*'([^']+)'/g),
+    wfs: all(/\b(?:wfs(?:Box)?|read|sitesIn)\(\s*'([^':]+:[^']+)'/g),
     images: all(/\$\{GEO\}\/(annexes\/[^`$]+\.png)`/g),
   };
 }

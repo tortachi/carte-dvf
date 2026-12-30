@@ -63,6 +63,12 @@ export const streets = (hits, path) => {
     ...(path <= 500 ? [good(`Piste cyclable à ${meters(path)}`)] : []),
   ];
 };
+/** Distances en mètres, ou rien : voie où les trains passent à l'air libre, poste électrique, station d'épuration. */
+export const networks = ({ train, post, plant }) => [
+  ...(train != null && train <= 300 ? [see(`Voie ferrée à ${meters(train)} : écoutez passer les trains`)] : []),
+  ...(post != null && post <= 100 ? [see(`Poste électrique à ${meters(post)}`)] : []),
+  ...(plant != null && plant <= 500 ? [see(`Station d’épuration à ${meters(plant)} : des odeurs sont possibles`)] : []),
+];
 export const fields = (crops, waste) => [
   ...(crops ? [see('Cultures à moins de 150 m')] : []),
   ...(waste <= 200 ? [see(`Friche à ${meters(waste)} : un projet peut y voir le jour`)] : []),

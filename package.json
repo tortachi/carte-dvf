@@ -13,6 +13,7 @@
     "data:equipements": "node scripts/build-equipements.mjs",
     "data:risques": "node scripts/build-risques.mjs",
     "data:loyers": "node scripts/build-loyers.mjs",
+    "data:reseaux": "node scripts/build-reseaux.mjs",
     "data:immeubles": "node scripts/build-immeubles.mjs",
     "data:autour": "node scripts/build-autour.mjs",
     "pages": "node scripts/build-pages.mjs",

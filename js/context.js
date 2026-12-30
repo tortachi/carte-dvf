@@ -2,6 +2,7 @@
 import { DPE, GEO, SCHOOL } from './acces.js';
 import { EQUIP } from './equip.js';
 import { LIEUX } from './autour.js';
+import { PIPES } from './reseaux.js';
 
 const wms = (l) =>
   `${GEO}/wms-v/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${l}&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=true`;
@@ -355,6 +356,30 @@ export const LAYERS = [
     live: true,
     min: 14,
     key: [['#8a1c7c', 'Pylône']],
+  },
+  {
+    id: 'postes',
+    group: 'Risques et nature',
+    label: 'Postes électriques',
+    live: true,
+    min: 12,
+    key: [['#c23b22', 'Poste électrique']],
+  },
+  {
+    id: 'epuration',
+    group: 'Risques et nature',
+    label: 'Stations d’épuration',
+    live: true,
+    min: 12,
+    key: [['#7a4a1e', 'Station d’épuration des eaux usées']],
+  },
+  {
+    id: 'canalisations',
+    group: 'Risques et nature',
+    label: 'Canalisations de gaz et de pétrole',
+    ...PIPES,
+    opacity: 0.9,
+    hint: 'Tracé public volontairement imprécis, de quelques centaines de mètres.',
   },
   {
     id: 'sismique',

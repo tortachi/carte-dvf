@@ -19,6 +19,12 @@ export const SAMPLES = {
   '/trouver/criteres.json': await sampleCriteria(),
   '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
   '/data/risques/2A.json': JSON.stringify({ lu: '2026-12-01', noms: ['Séisme', 'Sécheresse'], com: { '2A004': [[0], [[1, 3, 2017]]] } }),
+  // Deux lignes, une voie ferrée et quelques points près d'Ajaccio, au format de scripts/build-reseaux.mjs.
+  '/data/reseaux/electricite.json': '[[2,87000,419500,1000,0],[0,87000,419000,500,500,500,0]]',
+  '/data/reseaux/trains.json': '[[0,87300,419000,100,500]]',
+  '/data/reseaux/postes.json': '[[87400,419300,"Poste d’essai"]]',
+  '/data/reseaux/centrales.json': '[[87369,419267,1,"Centrale d’essai"],[87500,419000,3,0]]',
+  '/data/reseaux/eoliennes.json': '[[87600,419400,150]]',
   '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
   '/data/zfe-cadres.json': '[]',
 };
@@ -59,6 +65,11 @@ export function services(url) {
   if (url.includes('gaspar/risques')) return { data: [{ risques_detail: [{ libelle_risque_long: 'Feu de forêt' }] }] };
   if (url.includes('ligne_electrique'))
     return { features: [{ geometry: { type: 'LineString', coordinates: [[8.7, 41.9208, 3], [8.8, 41.9208, 3]] }, properties: { voltage: '225 kV' } }] }; // prettier-ignore
+  if (url.includes('troncon_de_voie_ferree'))
+    return { features: [{ geometry: { type: 'LineString', coordinates: [[8.7, 41.922], [8.8, 41.922]] }, properties: { nature: 'Voie ferrée principale', position_par_rapport_au_sol: '0' } }] }; // prettier-ignore
+  if (url.includes('poste_de_transformation') || /epuration|d%2525puration/.test(url)) return { features: [] };
+  if (url.includes('LAYERS=CANALISATIONS') && url.includes('GetFeatureInfo'))
+    return { features: [{ properties: { cat_fluide: 'Gaz naturel', transporteur: 'Exploitant d’essai' } }] };
   if (/bdtopo|irve/i.test(url) && url.includes('/wfs')) {
     const properties = {
         toponyme: 'Lieu d’essai',

@@ -14,4 +14,5 @@ export const sheet = () =>
     import('./immeuble.js'),
     import('./sitadel.js'),
     import('./ecoles.js'),
+    import('./voisinage.js'),
   ]).then(([fiche]) => fiche);

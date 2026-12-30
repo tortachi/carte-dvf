@@ -18,6 +18,7 @@ const SCREENS = [
   ['préparer un achat', 'acheter/', "document.querySelectorAll('#pret-form input').length > 2 && " + text('#pret', '/€/')],
   ['deviner le prix', 'deviner/', "document.querySelectorAll('.where circle').length === 1 && !!document.querySelector('#prix')"],
   ['explorer', 'explorer/', "document.querySelectorAll('.france path').length > 90 && !!document.querySelector('#classement .note')"],
+  ...(existsSync(join(dir, 'data/reseaux/trains.json')) ? [['carte des réseaux', 'reseaux/', "!!window.__map?.getLayer('trains')"]] : []),
   // Cette page a besoin des indicateurs, absents quand un seul département est préparé : scripts/parcours.mjs l'essaie alors.
   ...(existsSync(join(dir, 'data/indicateurs/resume.json'))
     ? [

@@ -7,6 +7,7 @@ import { land, risks, urbanism } from './terrain.js';
 import { moving, nearby, schools } from './quotidien.js';
 import { officialRisks } from './risques.js';
 import { permitsAround } from './permis.js';
+import { networks } from './voisinage.js';
 
 /**
  * Rubriques de la fiche, de la plus utile à un acheteur à la plus rare. Toutes sont repliées : l'essentiel se lit sur leur titre.
@@ -23,6 +24,7 @@ const SECTIONS = [
   { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
   { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
+  { title: 'Trains et réseaux', src: 'IGN, Géorisques', fn: networks },
   { title: 'Niveau de vie', src: 'INSEE', fn: area, mute: true },
   { title: 'Réseau mobile', src: 'Arcep', fn: phones, mute: true },
   { title: 'Champs et friches', src: 'IGN, INAO, Cerema (Cartofriches)', fn: land },
