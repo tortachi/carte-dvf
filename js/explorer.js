@@ -6,11 +6,13 @@ import {
   CODE,
   DEP,
   facts,
+  GROWTH,
   KINDS,
   LAT,
   LON,
   NAME,
   ORDERS,
+  PEOPLE,
   PEOPLES,
   PRICE,
   ranking,
@@ -18,6 +20,7 @@ import {
   SIZES,
   sizeOf,
 } from './decouvrir.js';
+import { growth } from './indicators.js';
 import { address, spot } from './image.js';
 import { pagePath, slug } from './pages.js';
 import { imageButton } from './partager.js';
@@ -297,7 +300,11 @@ async function ranks() {
   }
   const dep = state.ou ? DEPS.findIndex(([c]) => c === state.ou) : null,
     all = ranking(l, { tri: state.tri, dep, min: +state.taille }),
-    moves = ORDERS[state.tri].by === CHANGE;
+    { by } = ORDERS[state.tri],
+    moves = by === CHANGE,
+    grows = by === GROWTH;
+  const main = (c) => (grows ? growth(c[by]) : moves ? pct(c[by] / 100) : eurm2(c[PRICE])),
+    second = (c) => (grows ? plural(c[PEOPLE], 'habitant') : moves ? eurm2(c[PRICE]) : plural(c[SALES], 'vente'));
   const [picture, said] = imageButton(async () => [
     {
       title: ORDERS[state.tri].label,
@@ -311,11 +318,11 @@ async function ranks() {
       rows: all.slice(0, 10).map((c, i) => ({
         left: `${i + 1}. ${nice(c)}`,
         small: dep === null ? DEPS[c[DEP]][1] : '',
-        right: moves ? pct(c[CHANGE] / 100) : eurm2(c[PRICE]),
-        rightSmall: moves ? eurm2(c[PRICE]) : plural(c[SALES], 'vente'),
+        right: main(c),
+        rightSmall: second(c),
       })),
       link: address('explorer/'),
-      foot: await SOURCE(),
+      foot: grows ? 'INSEE, recensements' : await SOURCE(),
     },
     `${ORDERS[state.tri].label} ${NAMES.get(state.ou) ?? ''}`,
   ]);
@@ -331,12 +338,7 @@ async function ranks() {
                 'li',
                 {},
                 h('span', {}, h('a', { href: townPage(c) }, nice(c)), dep === null && h('small', {}, DEPS[c[DEP]][1])),
-                h(
-                  'span',
-                  {},
-                  h('b', {}, moves ? pct(c[CHANGE] / 100) : eurm2(c[PRICE])),
-                  h('small', {}, moves ? eurm2(c[PRICE]) : plural(c[SALES], 'vente')),
-                ),
+                h('span', {}, h('b', {}, main(c)), h('small', {}, second(c))),
               ),
             ),
         )
@@ -367,9 +369,11 @@ async function ranks() {
       'p',
       { class: 'note' },
       'Communes d’au moins 100 ventes en cinq ans. ',
-      moves
-        ? 'Prix des deux dernières années publiées comparés aux deux précédentes, à type de bien égal. Seules figurent les communes où l’écart dépasse le hasard. Un programme neuf ou quelques biens d’exception peuvent suffire à déplacer un prix.'
-        : 'Prix médian des logements vendus, sur un an quand les ventes suffisent.',
+      grows
+        ? 'Ici, celles de plus de 2 000 habitants. Population du dernier recensement comparée à celle de 1968, dans les limites actuelles de la commune.'
+        : moves
+          ? 'Prix des deux dernières années publiées comparés aux deux précédentes, à type de bien égal. Seules figurent les communes où l’écart dépasse le hasard. Un programme neuf ou quelques biens d’exception peuvent suffire à déplacer un prix.'
+          : 'Prix médian des logements vendus, sur un an quand les ventes suffisent.',
     ),
   );
 }

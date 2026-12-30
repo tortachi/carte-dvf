@@ -31,7 +31,7 @@ export function outline(geo, w = 600) {
   return { w, h: Math.ceil((north - 41.3) * k), from: [west, north], scale: [+(flat * k).toFixed(3), +k.toFixed(3)], deps };
 }
 /** Une ligne par commune d'au moins 100 ventes ; l'ordre des colonnes est décrit dans js/decouvrir.js. */
-export const townRows = (list, depIndex, people) =>
+export const townRows = (list, depIndex, people, growth = () => null) =>
   list
     .filter((c) => c.n >= 100)
     .map((c) => [
@@ -44,11 +44,12 @@ export const townRows = (list, depIndex, people) =>
       people(c.code),
       c.lon === null ? null : +c.lon.toFixed(3),
       c.lat === null ? null : +c.lat.toFixed(3),
+      growth(c.code),
     ]);
 export const explorePage = (deps) => ({
   title: 'Explorer la France : villes, budget, classements | Au m²',
   description:
-    'Une ville au hasard, la surface qu’un budget permet dans chaque département, et les communes où les prix montent ou baissent le plus.',
+    'Une ville au hasard, la surface qu’un budget permet dans chaque département, et les communes où les prix ou la population montent ou baissent le plus.',
   path: 'explorer/index.html',
   depth: 1,
   crumbs: [['Explorer', null]],
@@ -113,4 +114,23 @@ export const networkPage = () => ({
 <form id="aller" class="tools"><label>Aller à une commune ou une adresse<input id="lieu" type="search" autocomplete="off" enterkeyhint="search"></label><button class="btn">Aller</button></form>
 <div class="reseaux"><div id="carte"></div><fieldset id="choix"><legend>Réseaux affichés</legend><div id="liste"></div></fieldset></div><p id="etat" role="status"></p>
 <p class="note">Sources : BD TOPO de l’IGN, et Géorisques pour les canalisations et les centrales nucléaires. Les lignes électriques enterrées n’y sont pas. Le tracé des canalisations est volontairement imprécis : avant de creuser, il faut interroger <a href="https://www.reseaux-et-canalisations.ineris.fr/">le guichet national des réseaux</a>. Les barrages sont ceux qui ont un nom ou mesurent au moins 200 m. Les voies ferrées fermées ou en projet ne sont pas dessinées.</p>`,
+});
+/** Page « Remonter le temps » : le même endroit à deux époques. */
+export const pastPage = () => ({
+  title: 'Remonter le temps : votre rue en 1950 et aujourd’hui | Au m²',
+  description:
+    'Photos aériennes de toute la France depuis 1950, et cartes anciennes : comparez un lieu à deux époques en faisant glisser une barre.',
+  path: 'autrefois/index.html',
+  depth: 1,
+  crumbs: [['Remonter le temps', null]],
+  script: 'autrefois.js',
+  styles: ['vendor/maplibre-gl.css'],
+  body: `<h1>Remonter le temps</h1><p>Le même endroit, à deux époques. Faites glisser la barre, ou cherchez votre rue.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<form id="aller" class="tools"><label>Aller à une commune ou une adresse<input id="lieu" type="search" autocomplete="off" enterkeyhint="search"></label><button class="btn">Aller</button></form>
+<div class="temps"><div class="form"><label>À gauche<select id="e-avant"></select></label><label>À droite<select id="e-apres"></select></label></div>
+<div id="vues"><div id="apres"></div><div id="avant"></div><div id="barre" role="slider" tabindex="0" aria-label="Limite entre les deux époques" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span id="n-avant"></span><i></i><span id="n-apres"></span></div></div>
+<p id="etat" role="status"></p>
+<p class="actions"><button type="button" class="btn" id="defiler">Faire défiler les époques</button><label class="check"><input type="checkbox" id="noms" checked>Noms des lieux et des rues</label></p></div>
+<h2>Des endroits méconnaissables</h2><ul id="lieux" class="near"></ul>
+<p class="note">Photos aériennes et cartes de l’IGN, carte de Cassini de la BnF. Chaque époque réunit des photos prises sur plusieurs années. Celles de 1965 à 1995 ne couvrent pas toute la France. Les noms sont ceux d’aujourd’hui. Habitants : INSEE, recensement le plus proche, dans les limites actuelles de la commune.</p>`,
 });

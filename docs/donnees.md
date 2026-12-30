@@ -108,6 +108,17 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 `scripts/build-reseaux.mjs` lit chaque mois la BD TOPO de l'IGN et range dix fichiers dans `data/reseaux/` (2,4 Mo) : lignes électriques aériennes, voies ferrées en service, voies navigables, remontées mécaniques, postes, centrales, éoliennes, stations d'épuration, aéroports, et barrages qui ont un nom ou mesurent au moins 200 m. Les tracés sont simplifiés à une vingtaine de mètres. L'IGN ne dit pas quelles centrales sont nucléaires : celles en service viennent de la liste des installations nucléaires de Géorisques. Les canalisations restent lues en direct. Un réseau qui perd un tiers de ses objets garde sa version en ligne.
 
+## Le passé
+
+| Donnée | Source |
+| --- | --- |
+| Photos aériennes de 1950 à aujourd'hui, en huit époques | IGN, BD ORTHO et BD ORTHO historique. 1965-1980 est incomplet, 1980-1995 très partiel |
+| Carte de 1950, carte d'état-major (1820-1866) | IGN |
+| Carte de Cassini (XVIIIᵉ siècle) | BnF et IGN |
+| Habitants de chaque commune depuis 1876 | [INSEE, historique des populations communales](https://www.insee.fr/fr/statistiques/3698339), dans les limites actuelles des communes ; Mayotte n'y est pas |
+
+Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-population.mjs` range les recensements dans `data/population/`, un fichier par département (4 Mo) : tous jusqu'en 1999, puis un sur cinq. L'indicateur « Habitants depuis 1968 » en vient aussi.
+
 ## Ce qui manque, et pourquoi
 
 - **Géorisques** : le service revient de maintenance. Le rapport à l'adresse échoue encore par moments ; le site réessaie, puis donne les risques recensés dans la commune.

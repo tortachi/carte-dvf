@@ -29,6 +29,10 @@ export const SAMPLES = {
   '/data/reseaux/remontees.json': '[[2,87200,419100,100,100]]',
   '/data/reseaux/aeroports.json': '[[87700,419100,2,"Aéroport d’essai"]]',
   '/data/reseaux/eoliennes.json': '[[87600,419400,150]]',
+  '/data/population/2A.json': JSON.stringify({
+    years: [1936, 1954, 1962, 1968, 1975, 1982, 1990, 1999, 2010, 2025],
+    com: { '2A004': [25542, 28109, 33642, 43438, 49065, 54089, 58949, 52880, 65542, 76706] },
+  }),
   '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
   '/data/zfe-cadres.json': '[]',
 };
@@ -58,6 +62,8 @@ export function services(url) {
       features: [address('Ajaccio', 'municipality', [8.7369, 41.9267]), address('Cours Napoléon, Ajaccio', 'street', [8.7373, 41.9225])],
     };
   }
+  if (url.includes('ORTHOPHOTOS.1980-1995')) return null; // époque sans photo ici
+  if (url.includes('geo.api.gouv.fr/communes')) return [{ nom: 'Ajaccio', code: '2A004' }];
   if (url.includes('zone_urba')) return { features: [{ properties: { libelle: 'UB', typezone: 'U' } }] };
   if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
   if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };

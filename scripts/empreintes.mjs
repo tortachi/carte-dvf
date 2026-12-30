@@ -13,6 +13,7 @@ export const FAMILIES = {
   loyers: 'build-loyers.mjs',
   risques: 'build-risques.mjs',
   reseaux: 'build-reseaux.mjs',
+  population: 'build-population.mjs',
 };
 /** Copies locales de services publics, faites seulement par une installation privée : « --copies » les ajoute. */
 export const COPIES = { argile: 'build-copie.mjs', ecoles: 'build-copie.mjs', permis: 'build-copie.mjs' };

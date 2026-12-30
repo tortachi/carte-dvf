@@ -18,4 +18,5 @@ done
 # Ces deux-là ont un repli : on prévient, sans bloquer.
 for f in electricite trains postes centrales eoliennes epuration navigation barrages remontees aeroports; do [ -s "data/reseaux/$f.json" ] || echo "::warning::Carte des réseaux : $f.json absent"; done
 [ -s data/risques/33.json ] || echo "::warning::Risques par commune absents : la carte interroge Géorisques en direct"
+[ -s data/population/33.json ] || echo "::warning::Population depuis 1876 absente"
 [ -s prix/pages-67.json ] || echo "::warning::Pages d'Alsace, de Moselle et de Mayotte absentes"

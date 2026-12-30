@@ -13,9 +13,10 @@ import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } f
 import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
-import { criteria, explorePage, findPage, networkPage, guessPage, outline, townRows } from './explorer.mjs';
+import { criteria, explorePage, findPage, networkPage, pastPage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, networksLink, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
+import { pastSection, since68, withColumn } from './histoire.mjs';
 import { risksSection } from './risques.mjs';
 import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldPictures, unsoldTowns } from './sans-prix.mjs';
 import { byYear, standing } from './situer.mjs';
@@ -159,7 +160,7 @@ ${styles.map((f) => `<link rel="stylesheet" href="${up}${f}">\n`).join('')}<link
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}trouver/">Trouver ma commune</a>, <a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}reseaux/">Carte des réseaux</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
+<footer><p><a href="${up}trouver/">Trouver ma commune</a>, <a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}reseaux/">Carte des réseaux</a>, <a href="${up}autrefois/">Remonter le temps</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
 </body></html>
 `;
 }
@@ -180,7 +181,7 @@ function townFigures(c, depName, span) {
     foot: `Ventes publiées par l’administration fiscale, ${span}`,
   };
 }
-function communePage(c, { depName, depMed, near, indic, span, picture, prices, risks }) {
+function communePage(c, { depName, depMed, near, indic, span, picture, prices, risks, past }) {
   const name = nice(c.name),
     main = c.recent ?? c.all,
     path = pagePath(c.code, c.name, depName);
@@ -229,6 +230,7 @@ ${
 }
 ${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)), c.code)}
 ${risksSection(risks, c.code, esc(at(name)), map)}${networksLink(c, esc(at(name)))}
+${pastSection(past, c, esc(at(name)))}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
     path,
@@ -316,7 +318,13 @@ async function survey([d, depName]) {
 async function main() {
   const json = async (f) => JSON.parse(await readFile(`${root}data/${f}`, 'utf8'));
   const [stats, coms, geo] = await Promise.all([json('stats.json'), json('stats-com.json'), json('departements.json')]);
-  const raw = await json('communes.json').catch(() => null),
+  const past = Object.fromEntries(
+    await Promise.all(
+      geo.features.map(async (f) => [f.properties.code_insee, await json(`population/${f.properties.code_insee}.json`).catch(() => null)]),
+    ),
+  );
+  const history = Object.values(past).filter(Boolean);
+  const raw = withColumn(await json('communes.json').catch(() => null), 'p68', history[0]?.years.at(-1), since68(history)),
     indic = raw && new Indicators(raw, { ...stats, com: coms });
   const names = Object.fromEntries(geo.features.map((f) => [f.properties.code_insee, f.properties.nom_officiel]));
   const span = `de ${stats.years[0]} à ${stats.years.at(-1)}`;
@@ -463,6 +471,8 @@ async function main() {
   await put('trouver/index.html', shell(findPage()));
   await mkdir(`${root}reseaux`, { recursive: true });
   await put('reseaux/index.html', shell(networkPage()));
+  await mkdir(`${root}autrefois`, { recursive: true });
+  await put('autrefois/index.html', shell(pastPage()));
   await writeFile(
     `${root}trouver/criteres.json`,
     JSON.stringify(
@@ -476,7 +486,18 @@ async function main() {
   await put('deviner/index.html', shell(guessPage(priced.map((d) => [d, names[d]]))));
   await writeFile(`${root}explorer/carte.json`, JSON.stringify(outline(geo)));
   const people = (code) => indic?.value('pop', code) ?? null;
-  await writeFile(`${root}explorer/communes.json`, JSON.stringify({ span, communes: townRows(list, (d) => priced.indexOf(d), people) }));
+  await writeFile(
+    `${root}explorer/communes.json`,
+    JSON.stringify({
+      span,
+      communes: townRows(
+        list,
+        (d) => priced.indexOf(d),
+        people,
+        (code) => indic?.value('p68', code) ?? null,
+      ),
+    }),
+  );
   // Aperçus des liens, à dessiner ensuite (scripts/build-partage.mjs) : chaque département, et les communes qui ont le plus de ventes.
   const shown = new Set([...list].sort((a, b) => b.n - a.n).slice(0, PICTURES).map((c) => c.code)); // prettier-ignore
   const pictures = priced.map((d) => [
@@ -555,6 +576,7 @@ async function main() {
         span,
         prices,
         risks,
+        past: past[d],
         picture: `partage/${shown.has(c.code) ? c.code : d}.jpg`,
       });
       bytes += Buffer.byteLength(html);
@@ -607,7 +629,7 @@ async function main() {
           crumbs: [...crumbs, [c.name, null]],
           picture: `partage/${drawn.has(c.code) ? c.code : d}.jpg`,
           tail: SCRIPT,
-          body: unsoldBody(c, { title: esc(at(c.name)), profile: indic.profile(c.code), risks, near }),
+          body: unsoldBody(c, { title: esc(at(c.name)), profile: indic.profile(c.code), risks, past: past[d], near }),
         });
       bytes += Buffer.byteLength(html);
       await put(file(c), html);

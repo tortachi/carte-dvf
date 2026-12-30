@@ -17,7 +17,7 @@ export function area(row, budget, kind) {
 }
 export const sizeOf = (m) => SIZES.findLastIndex((s) => m >= s.from);
 
-/** Communes de explorer/communes.json : [nom, code, rang du département, prix au m², ventes, évolution nette, habitants, longitude, latitude]. */
+/** Communes de explorer/communes.json : [nom, code, rang du département, prix au m², ventes, évolution nette, habitants, longitude, latitude, population depuis 1968 en %]. */
 export const NAME = 0,
   CODE = 1,
   DEP = 2,
@@ -26,23 +26,26 @@ export const NAME = 0,
   CHANGE = 5,
   PEOPLE = 6,
   LON = 7,
-  LAT = 8;
+  LAT = 8,
+  GROWTH = 9;
 export const ORDERS = {
   hausse: { label: 'Les prix montent le plus', by: CHANGE, down: true, keep: (c) => c[CHANGE] > 0 },
   baisse: { label: 'Les prix baissent le plus', by: CHANGE, down: false, keep: (c) => c[CHANGE] < 0 },
   cher: { label: 'Les plus chères au m²', by: PRICE, down: true, keep: () => true },
   abordable: { label: 'Les moins chères au m²', by: PRICE, down: false, keep: () => true },
+  essor: { label: 'La population a le plus grandi depuis 1968', by: GROWTH, down: true, keep: (c) => c[GROWTH] > 0 && c[PEOPLE] >= 2000 },
+  declin: { label: 'La population a le plus baissé depuis 1968', by: GROWTH, down: false, keep: (c) => c[GROWTH] < 0 && c[PEOPLE] >= 2000 },
 };
 export const PEOPLES = { 0: 'Toutes', 10000: 'Plus de 10 000 habitants', 50000: 'Plus de 50 000 habitants' };
 export function ranking(rows, { tri, dep = null, min = 0 }) {
   const { by, down, keep } = ORDERS[tri];
   return rows
-    .filter((c) => c[by] !== null && keep(c) && (dep === null || c[DEP] === dep) && (!min || c[PEOPLE] >= min))
+    .filter((c) => c[by] !== null && c[by] !== undefined && keep(c) && (dep === null || c[DEP] === dep) && (!min || c[PEOPLE] >= min))
     .sort((a, b) => (down ? b[by] - a[by] : a[by] - b[by]) || a[NAME].localeCompare(b[NAME], 'fr'));
 }
 
 /** Ce qui peut distinguer une commune. La pauvreté, le chômage, les logements sociaux ou la sécurité n'y sont pas : ce n'est pas un jeu. */
-const NOTABLE = ['sec', 'anc', 'mais', 'constr', 'evol', 'dens', 'tfb', 'fibre', 'med', 'temp', 'chaud', 'pluie', 'loyA', 'conso'];
+const NOTABLE = ['sec', 'anc', 'mais', 'constr', 'evol', 'p68', 'dens', 'tfb', 'fibre', 'med', 'temp', 'chaud', 'pluie', 'loyA', 'conso'];
 /** Position d'une valeur : part des autres au-dessous et au-dessus ; les égalités ne comptent d'aucun côté. */
 export function place(v, others) {
   const n = others.length;
