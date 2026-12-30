@@ -101,16 +101,16 @@ export const guessPage = (deps) => ({
 });
 /** Page « Carte des réseaux », pour les curieux des trains, de l'électricité et du gaz. */
 export const networkPage = () => ({
-  title: 'Carte des réseaux de France : trains, électricité, gaz, éoliennes | Au m²',
+  title: 'Carte des réseaux de France : trains, électricité, gaz, canaux | Au m²',
   description:
-    'Voies ferrées, lignes à haute tension, centrales, éoliennes, stations d’épuration et canalisations de gaz de toute la France sur une seule carte.',
+    'Voies ferrées, lignes à haute tension, centrales, éoliennes, voies navigables, barrages, aéroports et canalisations de gaz de toute la France sur une seule carte.',
   path: 'reseaux/index.html',
   depth: 1,
   crumbs: [['Carte des réseaux', null]],
   script: 'carte-reseaux.js',
   styles: ['vendor/maplibre-gl.css'],
-  body: `<h1>Carte des réseaux</h1><p>Trains, électricité, gaz, eaux usées : ce qui fait tourner le pays. Cochez, zoomez, touchez un objet pour savoir ce que c’est.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+  body: `<h1>Carte des réseaux</h1><p>Trains, électricité, gaz, canaux, barrages : ce qui fait tourner le pays. Cochez, zoomez, touchez un objet pour savoir ce que c’est.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <form id="aller" class="tools"><label>Aller à une commune ou une adresse<input id="lieu" type="search" autocomplete="off" enterkeyhint="search"></label><button class="btn">Aller</button></form>
 <div class="reseaux"><div id="carte"></div><fieldset id="choix"><legend>Réseaux affichés</legend><div id="liste"></div></fieldset></div><p id="etat" role="status"></p>
-<p class="note">Sources : BD TOPO de l’IGN, et Géorisques pour les canalisations et les centrales nucléaires. Les lignes électriques enterrées n’y sont pas. Le tracé des canalisations est volontairement imprécis : avant de creuser, il faut interroger <a href="https://www.reseaux-et-canalisations.ineris.fr/">le guichet national des réseaux</a>. Les voies ferrées fermées ou en projet ne sont pas dessinées.</p>`,
+<p class="note">Sources : BD TOPO de l’IGN, et Géorisques pour les canalisations et les centrales nucléaires. Les lignes électriques enterrées n’y sont pas. Le tracé des canalisations est volontairement imprécis : avant de creuser, il faut interroger <a href="https://www.reseaux-et-canalisations.ineris.fr/">le guichet national des réseaux</a>. Les barrages sont ceux qui ont un nom ou mesurent au moins 200 m. Les voies ferrées fermées ou en projet ne sont pas dessinées.</p>`,
 });

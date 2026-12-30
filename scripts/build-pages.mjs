@@ -14,7 +14,7 @@ import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
 import { criteria, explorePage, findPage, networkPage, guessPage, outline, townRows } from './explorer.mjs';
-import { cell, esc, table } from './html.mjs';
+import { cell, esc, networksLink, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
 import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldPictures, unsoldTowns } from './sans-prix.mjs';
@@ -100,7 +100,9 @@ export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHas
 /** Tous les modules d'une page, annoncés d'emblée : sans cela, le navigateur les découvre un niveau après l'autre. */
 const SCRIPT = '<script type="module" src="../../js/ville.js"></script>'; // image à partager, explication des chiffres
 const modules = (script) =>
-  [...sources(new URL(`../js/${script}`, import.meta.url))].map((f) => f.split('/').pop()).filter((f) => f !== script);
+  [...sources(new URL(`../js/${script}`, import.meta.url))]
+    .map((f) => f.split('/').slice(-2).join('/'))
+    .filter((f) => f !== `js/${script}`);
 export function shell({
   title,
   description,
@@ -145,7 +147,7 @@ ${styles.map((f) => `<link rel="stylesheet" href="${up}${f}">\n`).join('')}<link
       ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>${modules(
           script,
         )
-          .map((f) => `\n<link rel="modulepreload" href="${up}js/${f}">`)
+          .map((f) => `\n<link rel="modulepreload" href="${up}${f}">`)
           .join('')}`
       : ''
   }${data.map((f) => `\n<link rel="preload" as="fetch" crossorigin href="${up}${f}">`).join('')}
@@ -226,7 +228,7 @@ ${
     : ''
 }
 ${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)), c.code)}
-${risksSection(risks, c.code, esc(at(name)), map)}
+${risksSection(risks, c.code, esc(at(name)), map)}${networksLink(c, esc(at(name)))}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
     path,

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chain, packed, plant, railway, reactors, voltage } from '../scripts/build-reseaux.mjs';
+import { chain, dam, lift, middle, network, packed, plant, railway, reactors, voltage, waterway } from '../scripts/build-reseaux.mjs';
 import { NETS, pipesAt, readView, shapes, unpack, writeView } from '../js/reseaux.js';
 import { nearest, reachOf, track } from '../js/voisinage.js';
 import { centre } from '../js/direct.js';
+import { networksLink } from '../scripts/html.mjs';
+import { shell } from '../scripts/build-pages.mjs';
+import { networkPage } from '../scripts/explorer.mjs';
+import { existsSync } from 'node:fs';
 import * as points from '../js/points.js';
 
 test('réseaux : les tronçons qui se suivent forment une ligne, sauf à un embranchement', () => {
@@ -53,7 +57,7 @@ test('réseaux : seules les centrales nucléaires en service sont retenues', () 
 });
 test('réseaux : chaque fichier devient des objets de la carte', () => {
   const net = (id) => NETS.find((n) => n.id === id);
-  assert.deepEqual(shapes(net('trains'), [[1, 10000, 450000, 5, 0]])[0], { type: 'Feature', geometry: { type: 'LineString', coordinates: [[1, 45], [1.0005, 45]] }, properties: { k: 1 } }); // prettier-ignore
+  assert.deepEqual(shapes(net('trains'), [[1, 10000, 450000, 5, 0]])[0], { type: 'Feature', geometry: { type: 'LineString', coordinates: [[1, 45], [1.0005, 45]] }, properties: { k: 1, name: '' } }); // prettier-ignore
   assert.deepEqual(shapes(net('centrales'), [[10000, 450000, 1, 'Ici']])[0].properties, { k: 1, name: 'Ici' });
   assert.deepEqual(shapes(net('eoliennes'), [[10000, 450000, 150]])[0].properties, { k: 0, name: '150 m de haut' });
   assert.deepEqual(shapes(net('postes'), [[10000, 450000, 0]])[0].properties, { k: 0, name: '' });
@@ -110,4 +114,31 @@ test('trains et réseaux : le résumé ne signale que ce qui est vraiment proche
   assert.deepEqual(said({ train: 301, post: 101, plant: 501 }), []);
   assert.equal(said({ train: 120, post: 0, plant: 400 }).length, 3);
   assert.deepEqual(said({ train: null, post: undefined, plant: undefined }), []);
+});
+test('réseaux : la page n’annonce que des fichiers qui existent', () => {
+  const files = [...shell(networkPage()).matchAll(/modulepreload" href="\.\.\/([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(files.includes('vendor/maplibre-gl.mjs'));
+  for (const f of files) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
+});
+test('réseaux : une rivière garde son nom, et ne se mêle pas à la suivante', () => {
+  const part = (a, b, name, nature = 'Ecoulement naturel') => ({ geometry: { type: 'LineString', coordinates: [[a, 45, 3], [b, 45, 3]] }, properties: { nature, etat_de_l_objet: 'En service', name } }); // prettier-ignore
+  const rows = network(
+    [part(0, 1, 'la Loire'), part(1, 2, 'la Loire'), part(2, 3, 'l’Allier'), part(3, 4, null, 'Canal')],
+    waterway,
+    (p) => p.name,
+  );
+  assert.deepEqual(rows.map((r) => [r[0], unpack(r).name]), [[0, 'la Loire'], [0, 'l’Allier'], [1, '']]); // prettier-ignore
+  assert.deepEqual(unpack(rows[0]).path.at(-1), [2, 45]);
+});
+test('réseaux : barrages, remontées et milieux', () => {
+  const wall = (lon, toponyme = null) => ({ geometry: { type: 'LineString', coordinates: [[0, 45], [lon, 45]] }, properties: { toponyme } }); // prettier-ignore
+  assert.deepEqual([dam(wall(0.001)), dam(wall(0.001, 'Barrage du Lac')), dam(wall(0.004))], [false, true, true]);
+  const run = (nature, etat_de_l_objet = 'En service') => lift({ nature, etat_de_l_objet });
+  assert.deepEqual([run('Télécabine, téléphérique'), run('Télésiège'), run('Téléski'), run('Téléski', 'Non exploité')], [2, 1, 0, null]);
+  assert.deepEqual(middle(wall(0.004).geometry), [20, 450000]);
+  assert.deepEqual(middle({ type: 'MultiPolygon', coordinates: [[[[1, 45, 9], [3, 47, 9]]]] }), [20000, 460000]); // prettier-ignore
+});
+test('page de commune : lien vers la carte des réseaux, sauf sans position', () => {
+  assert.match(networksLink({ lat: 41.9267, lon: 8.7369 }, 'à Ajaccio'), /reseaux\/#c=41\.927,8\.737,12">.* à Ajaccio</);
+  assert.equal(networksLink({ lat: null, lon: null }, 'à X'), '');
 });

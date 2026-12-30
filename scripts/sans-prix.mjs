@@ -5,7 +5,7 @@ import { uncovered } from '../js/couverture.js';
 import { depOf } from '../js/pages.js';
 import { eurm2, n0, plural } from '../js/ui.js';
 import { page, within } from './editions.mjs';
-import { esc, table } from './html.mjs';
+import { esc, table, networksLink } from './html.mjs';
 import { risksSection } from './risques.mjs';
 import { livingSection } from './vivre.mjs';
 
@@ -77,7 +77,7 @@ export function unsoldBody(c, { title, profile, risks, near }) {
 <p>${[people(c.people), uncovered('ventes', c.code)].filter(Boolean).join('. ')} Voici ce que les autres données publiques disent de la commune.</p>
 <p class="actions"><a class="btn main" href="${map}&amp;o=commune">Voir sur la carte</a></p>
 ${livingSection(profile, title, c.code)}
-${risksSection(risks, c.code, title, map)}
+${risksSection(risks, c.code, title, map)}${networksLink(c, title)}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${o.href}">${esc(o.name)}</a><span>${people(o.people)}</span></li>`).join('')}</ul>` : ''}`;
 }
 /** « own » : [{ name, file, people, rent }]. Sans loyers connus, comme à Mayotte, leur colonne disparaît. */

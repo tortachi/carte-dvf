@@ -1,4 +1,4 @@
-// Page « Carte des réseaux » : lignes électriques, trains, centrales, éoliennes, stations d'épuration, canalisations.
+// Page « Carte des réseaux » : lignes électriques, trains, énergie, transports, eau.
 import { basemap } from './basemap.js';
 import { NETS, fluid, pipesAt, readView, shapes, writeView } from './reseaux.js';
 import { h, n0 } from './ui.js';
@@ -34,31 +34,33 @@ const legend = (net) => {
   return kinds.length === 1 ? null : h('ul', {}, kinds.map((k) => h('li', {}, chip(net, k), k.name))); // prettier-ignore
 };
 function choices() {
-  $('liste').replaceChildren(
-    ...NETS.map((net) =>
+  const box = (net) =>
+    h(
+      'div',
+      {},
       h(
-        'div',
+        'label',
         {},
-        h(
-          'label',
-          {},
-          h('input', {
-            type: 'checkbox',
-            name: net.id,
-            checked: on.has(net.id),
-            onchange: (e) => {
-              on[e.target.checked ? 'add' : 'delete'](net.id);
-              legendOf(net);
-              remember();
-              show(net);
-            },
-          }),
-          net.kinds?.length === 1 && chip(net, { color: tone(net.kinds[0]) }),
-          net.label,
-          h('small', { id: `n-${net.id}` }),
-        ),
-        h('div', { id: `l-${net.id}` }),
+        h('input', {
+          type: 'checkbox',
+          name: net.id,
+          checked: on.has(net.id),
+          onchange: (e) => {
+            on[e.target.checked ? 'add' : 'delete'](net.id);
+            legendOf(net);
+            remember();
+            show(net);
+          },
+        }),
+        net.kinds?.length === 1 && chip(net, { color: tone(net.kinds[0]) }),
+        net.label,
+        h('small', { id: `n-${net.id}` }),
       ),
+      h('div', { id: `l-${net.id}` }),
+    );
+  $('liste').replaceChildren(
+    ...[...new Set(NETS.map((n) => n.group))].map((g) =>
+      h('div', { role: 'group', 'aria-label': g }, h('p', {}, g), NETS.filter((n) => n.group === g).map(box)),
     ),
   );
   NETS.forEach(legendOf);
@@ -88,6 +90,7 @@ const load = (net) => {
     );
   return files.get(net.id);
 };
+const PIPE = NETS.find((n) => n.raster);
 const byKind = (net, value) => (net.kinds.length === 1 ? value(net.kinds[0]) : ['match', ['get', 'k'], ...net.kinds.slice(1).flatMap((k, i) => [i + 1, value(k)]), value(net.kinds[0])]); // prettier-ignore
 const grow = (value, far, near) => ['interpolate', ['linear'], ['zoom'], 5, value(far), 13, value(near)];
 /** Ordre d'empilement : bandes, traits, puis points. */
@@ -134,7 +137,7 @@ function draw(net, data) {
       id: `${net.id}-txt`,
       type: 'symbol',
       source: net.id,
-      filter: ['any', ['==', ['get', 'k'], 1], ['>=', ['zoom'], 10]],
+      filter: ['any', ['in', ['get', 'k'], ['literal', net.kinds.flatMap((k, i) => (k.big ? [i] : []))]], ['>=', ['zoom'], 10]],
       layout: {
         'text-field': byKind(net, (k) => k.letter ?? ''),
         'text-font': ['Source Sans Pro Bold'],
@@ -166,7 +169,7 @@ async function show(net) {
   }
 }
 const hint = () => {
-  const far = on.has('canalisations') && map.getZoom() < NETS.at(-1).raster.min;
+  const far = on.has('canalisations') && map.getZoom() < PIPE.raster.min;
   say(far ? 'Approchez la carte pour voir les canalisations.' : on.size ? '' : 'Cochez un réseau pour l’afficher.');
 };
 
@@ -199,10 +202,10 @@ async function touched(e) {
     return open(
       point ? hit.geometry.coordinates : [e.lngLat.lng, e.lngLat.lat],
       net.title ?? kind.name,
-      net.title ? kind.name : hit.properties.name,
+      ...(net.title ? [kind.name, hit.properties.name] : [hit.properties.name]),
     );
   }
-  if (!map.getLayer('canalisations') || map.getZoom() < NETS.at(-1).raster.min) return;
+  if (!map.getLayer('canalisations') || map.getZoom() < PIPE.raster.min) return;
   const at = [e.lngLat.lng, e.lngLat.lat];
   try {
     const found = await pipesAt(at);

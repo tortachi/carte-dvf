@@ -48,6 +48,7 @@ export const fluid = (name) => FLUIDS[name] ?? 'de produits dangereux';
 export const NETS = [
   {
     id: 'electricite',
+    group: 'Énergie',
     label: 'Lignes électriques',
     line: true,
     kinds: [
@@ -59,6 +60,7 @@ export const NETS = [
   },
   {
     id: 'trains',
+    group: 'Transports',
     label: 'Voies ferrées',
     line: true,
     kinds: [
@@ -69,6 +71,7 @@ export const NETS = [
   },
   {
     id: 'centrales',
+    group: 'Énergie',
     label: 'Centrales électriques',
     kinds: [
       { name: 'Type non précisé', color: ['#5b4a12', '#e2c25a'] },
@@ -80,31 +83,66 @@ export const NETS = [
       { name: 'Énergie de la mer', letter: 'M', color: ['#5b4a12', '#e2c25a'] },
     ],
   },
-  { id: 'eoliennes', label: 'Éoliennes', kinds: [{ name: 'Éolienne', color: ['#0b7a5c', '#5fd0ae'] }] },
-  { id: 'postes', label: 'Postes électriques', kinds: [{ name: 'Poste électrique', color: ['#c23b22', '#ff9c86'] }] },
-  { id: 'epuration', label: 'Stations d’épuration', kinds: [{ name: 'Station d’épuration', color: ['#7a4a1e', '#dba56f'] }] },
-  { id: 'canalisations', label: 'Canalisations de gaz et de pétrole', raster: PIPES, title: 'Canalisation' },
+  { id: 'eoliennes', group: 'Énergie', label: 'Éoliennes', kinds: [{ name: 'Éolienne', color: ['#0b7a5c', '#5fd0ae'] }] },
+  { id: 'postes', group: 'Énergie', label: 'Postes électriques', kinds: [{ name: 'Poste électrique', color: ['#c23b22', '#ff9c86'] }] },
+  { id: 'epuration', group: 'Eau', label: 'Stations d’épuration', kinds: [{ name: 'Station d’épuration', color: ['#7a4a1e', '#dba56f'] }] },
+  {
+    id: 'navigation',
+    group: 'Transports',
+    label: 'Voies navigables',
+    line: true,
+    kinds: [
+      { name: 'Rivière ou fleuve', color: ['#0093a7', '#54d3e4'], width: 2.4 },
+      { name: 'Canal', color: ['#00606e', '#b4f1f8'], width: 1.6 },
+    ],
+    title: 'Voie navigable',
+  },
+  {
+    id: 'remontees',
+    group: 'Transports',
+    label: 'Téléphériques et remontées',
+    line: true,
+    kinds: [
+      { name: 'Téléski, tapis ou autre', color: ['#c96a00', '#e0a050'], width: 1 },
+      { name: 'Télésiège', color: ['#a64b00', '#ffb55c'], width: 1.6 },
+      { name: 'Télécabine ou téléphérique', color: ['#6b2d00', '#ffe0b8'], width: 2.6 },
+    ],
+    title: 'Remontée mécanique',
+  },
+  {
+    id: 'aeroports',
+    group: 'Transports',
+    label: 'Aéroports et aérodromes',
+    kinds: [
+      { name: 'Héliport', letter: 'H', color: ['#4a5168', '#c3cadd'] },
+      { name: 'Petit aérodrome', letter: 'P', color: ['#4a5168', '#c3cadd'] },
+      { name: 'Aéroport', letter: 'A', color: ['#4a5168', '#c3cadd'], big: true },
+    ],
+  },
+  { id: 'barrages', group: 'Eau', label: 'Barrages', kinds: [{ name: 'Barrage', color: ['#1f4e79', '#9cc3ec'] }] },
+  { id: 'canalisations', group: 'Énergie', label: 'Canalisations de gaz et de pétrole', raster: PIPES, title: 'Canalisation' },
 ];
-/** Une ligne du fichier : [sorte, x, y, dx, dy, …] en dix-millièmes de degré → { kind, path }. */
+/** Une ligne du fichier : [sorte, x, y, dx, dy, …, nom] en dix-millièmes de degré → { kind, path, name }. */
 export function unpack([kind, ...steps]) {
-  const path = [];
+  const path = [],
+    name = typeof steps.at(-1) === 'string' ? steps.pop() : '';
   let x = 0,
     y = 0;
   for (let i = 0; i + 1 < steps.length; i += 2) path.push([(x += steps[i]) / 1e4, (y += steps[i + 1]) / 1e4]);
-  return { kind, path };
+  return { kind, path, name };
 }
 /** Fichier d'un réseau → objets de la carte ; « k » est leur sorte. */
 export function shapes(net, list) {
   if (net.line)
     return list.map((row) => {
-      const { kind, path } = unpack(row);
-      return { type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: { k: kind } };
+      const { kind, path, name } = unpack(row);
+      return { type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: { k: kind, name } };
     });
   return list.map(([x, y, a, b]) => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [x / 1e4, y / 1e4] },
     properties:
-      net.id === 'centrales'
+      net.kinds.length > 1
         ? { k: a, name: b || '' }
         : net.id === 'eoliennes'
           ? { k: 0, name: a ? `${n0(a)} m de haut` : '' }

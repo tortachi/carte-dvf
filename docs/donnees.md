@@ -106,7 +106,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 ## Carte des réseaux
 
-`scripts/build-reseaux.mjs` lit chaque mois la BD TOPO de l'IGN et range six fichiers dans `data/reseaux/` (2 Mo) : lignes électriques aériennes, voies ferrées en service, postes, centrales, éoliennes, stations d'épuration. Les tracés sont simplifiés à une vingtaine de mètres. L'IGN ne dit pas quelles centrales sont nucléaires : celles en service viennent de la liste des installations nucléaires de Géorisques. Les canalisations restent lues en direct. Un réseau qui perd un tiers de ses objets garde sa version en ligne.
+`scripts/build-reseaux.mjs` lit chaque mois la BD TOPO de l'IGN et range dix fichiers dans `data/reseaux/` (2,4 Mo) : lignes électriques aériennes, voies ferrées en service, voies navigables, remontées mécaniques, postes, centrales, éoliennes, stations d'épuration, aéroports, et barrages qui ont un nom ou mesurent au moins 200 m. Les tracés sont simplifiés à une vingtaine de mètres. L'IGN ne dit pas quelles centrales sont nucléaires : celles en service viennent de la liste des installations nucléaires de Géorisques. Les canalisations restent lues en direct. Un réseau qui perd un tiers de ses objets garde sa version en ligne.
 
 ## Ce qui manque, et pourquoi
 
