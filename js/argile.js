@@ -48,10 +48,15 @@ export function directory(bytes) {
 }
 const inflate = async (buffer) =>
   new Uint8Array(await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+/** Sans délai, une lecture qui ne finit jamais laisserait la couche vide toute la visite : la table des matières n'est lue qu'une fois. */
+const limited = (signal) => {
+  const limit = AbortSignal.timeout(30000);
+  return !signal ? limit : (AbortSignal.any?.([signal, limit]) ?? signal);
+};
 async function part(start, length, signal) {
   const r = await fetch(copyOf('argile') ? 'data/copie/argile/carte.pmtiles' : CLAY, {
     headers: { Range: `bytes=${start}-${start + length - 1}` },
-    signal,
+    signal: limited(signal),
   });
   if (r.status !== 206) {
     await r.body?.cancel(); // sans lecture partielle, le serveur enverrait 122 Mo

@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { published, replaceable } from './avant.mjs';
 import { exposure } from './exposition.mjs';
 import {
   dossierComplet,
@@ -583,15 +584,14 @@ const SOURCES = {
   },
 };
 
-const previous = await fetch(PREVIOUS, { signal: AbortSignal.timeout(120000) })
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null);
+const { data: previous, lost } = await published(PREVIOUS);
 const covered = (k) => {
   const i = previous?.fields.indexOf(k) ?? -1;
   return i < 0 ? 0 : Object.values(previous.com).filter((v) => v[i] !== null && v[i] !== undefined).length;
 };
 const data = {},
-  years = {};
+  years = {},
+  failed = [];
 let fresh = 0;
 await Promise.all(
   Object.entries(SOURCES).map(async ([name, fn]) => {
@@ -612,11 +612,13 @@ await Promise.all(
           .join(' '),
       );
     } catch (e) {
+      failed.push(name);
       console.warn(`::warning::Source « ${name} » indisponible : ${e.message}`);
     }
   }),
 );
 if (!fresh) throw new Error('Aucune source disponible');
+replaceable(failed, lost);
 if (previous)
   for (const k of previous.fields)
     if (!data[k]) {
@@ -724,10 +726,12 @@ try {
   console.warn(`::warning::Quartiers prioritaires indisponibles : ${e.message}`);
 }
 
-const lastIrve = () =>
-  fetch(new URL('irve.json', PREVIOUS))
-    .then((r) => r.json())
-    .then((d) => d.layer); // à défaut, celle du site en ligne
+// À défaut, celle du site en ligne.
+const lastIrve = async () => {
+  const { layer } = await within(LIMIT / 15, async () => (await get(new URL('irve.json', PREVIOUS))).json());
+  if (!layer) throw new Error('couche inconnue');
+  return layer;
+};
 try {
   const layer = await within(LIMIT / 5, irve).catch(lastIrve);
   await writeFile(new URL('../data/irve.json', import.meta.url), JSON.stringify({ layer }));

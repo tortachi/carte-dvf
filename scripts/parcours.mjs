@@ -264,6 +264,8 @@ const TRIPS = {
     await p.see(/Un bien enregistré s’affiche ici/);
     await give('{}');
     await p.see(/n’est pas une sauvegarde/, '#status');
+    // Le navigateur ne signale pas deux fois le même fichier : le champ doit être vidé pour qu'on puisse le reprendre.
+    assert.equal(await p.eval(() => document.querySelector('#view input[type=file]').value), '');
     await give(null);
     await p.see(/1 bien ajouté/, '#status');
     await p.see(/Visité, demandé 250 000 €/);
