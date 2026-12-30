@@ -123,7 +123,7 @@ const past = (dep) => {
   if (!files.has(dep))
     files.set(
       dep,
-      fetch(`../data/population/${dep}.json`)
+      fetch(`../data/population/${dep}.json`, { signal: AbortSignal.timeout(30000) })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => (files.delete(dep), null)),
     );

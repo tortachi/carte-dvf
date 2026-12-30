@@ -13,17 +13,19 @@ const numbers = (s, n) => {
 };
 /** Diagnostics dans un cadre (« cadre=o,s,e,n ») ou autour d'un point (« autour=lon,lat,mètres »), les plus récents d'abord. */
 export function ratings(db, { cadre, autour, limite }) {
-  const max = Math.min(+limite || 500, 1500),
+  const max = Math.min(Math.max(Math.trunc(limite) || 500, 1), 1500),
     p = numbers(autour, 3);
   let box = numbers(cadre, 4);
   if (p) {
-    if (p[2] > 2000 || Math.abs(p[1]) > 80) return null;
+    if (!(p[2] > 0 && p[2] <= 2000) || Math.abs(p[1]) > 80) return null;
     const dy = p[2] / 111000,
       dx = dy / Math.cos((p[1] * Math.PI) / 180);
     box = [p[0] - dx, p[1] - dy, p[0] + dx, p[1] + dy];
   }
   // Au-delà d'un demi-degré, la carte ne montre pas les diagnostics un par un.
-  if (!box || box[2] < box[0] || box[3] < box[1] || box[2] - box[0] > 0.5 || box[3] - box[1] > 0.5) return null;
+  // Hors du globe, le parcours des cases ne finirait jamais.
+  if (!box || Math.max(...box.map(Math.abs)) > 181 || box[2] < box[0] || box[3] < box[1] || box[2] - box[0] > 0.5 || box[3] - box[1] > 0.5)
+    return null;
   const q = db.prepare(
     'SELECT * FROM dpe WHERE cell BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND lat BETWEEN ? AND ? AND dpe IS NOT NULL ORDER BY day DESC, no LIMIT ?',
   );

@@ -98,7 +98,14 @@ export function suggest(input, list, pick, communesToo = true) {
     if (q.length < 3) return close();
     const id = q.replace(/\s/g, '').toUpperCase();
     if (communesToo && /^(\d{2}|2[AB])\d{6}[\dA-Z]{2}\d{4}$/.test(id)) {
-      const at = await parcelPoint(id).catch(() => null);
+      let at;
+      try {
+        at = await parcelPoint(id);
+      } catch {
+        if (me === run) status('La recherche de parcelle ne répond pas. Réessayez dans un instant.');
+        return;
+      }
+      if (me !== run) return; // la saisie a changé entre-temps
       hits = at ? [{ center: at, label: `Parcelle ${id}`, sub: 'Référence cadastrale', zoom: 18, parcel: id }] : [];
     } else
       try {

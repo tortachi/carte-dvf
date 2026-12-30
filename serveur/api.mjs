@@ -34,8 +34,14 @@ export function answers(folder) {
   return {
     /** Rend [code HTTP, contenu]. */
     get(url) {
-      const u = new URL(url, 'http://localhost'),
-        route = ROUTES[u.pathname.replace(/^\/api\//, '')];
+      let u;
+      try {
+        u = new URL(url, 'http://localhost');
+      } catch {
+        return [400, { erreur: 'adresse illisible' }];
+      }
+      const name = u.pathname.replace(/^\/api\//, ''),
+        route = Object.hasOwn(ROUTES, name) && ROUTES[name];
       if (!route) return [404, { erreur: 'inconnu' }];
       try {
         const b = base(route[0]);
@@ -43,7 +49,7 @@ export function answers(folder) {
         const body = route[1](b.db, Object.fromEntries(u.searchParams));
         return body ? [200, { ...body, copie: b.date }] : [400, { erreur: 'demande incomplète' }];
       } catch (e) {
-        console.error(e);
+        console.error(`${new Date().toISOString()} ${name} :`, e); // sans la demande : elle contient l'adresse cherchée
         return [500, { erreur: 'base illisible' }];
       }
     },

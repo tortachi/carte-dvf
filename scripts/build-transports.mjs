@@ -252,11 +252,24 @@ async function region(id) {
     await rm(dir, { recursive: true, force: true });
   }
 }
-/** Une région en panne garde ses horaires d'avant ; la commande échoue quand même, pour que la récolte soit retentée. */
+const ONLINE = `${process.env.PREVIOUS_DATA || 'https://tortachi.github.io/carte-dvf/data/'}transports/`,
+  KEPT = 45; // jours : au-delà, des horaires repris de la fois d'avant sont signalés
+/** Horaires d'avant encore bons à servir sans alerte : une panne d'un mois se répare le plus souvent seule. */
+export const fresh = (region, now = Date.now()) => now - Date.parse(region?.jour) < KEPT * 86400000;
+/** Lit un fichier d'horaires du site en ligne, quand la copie locale a disparu. */
+const online = async (file) => {
+  const r = await fetch(ONLINE + file, { signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+};
+/** Une région en panne garde ses horaires d'avant. La commande n'échoue, et n'alerte, que s'ils manquent ou vieillissent. */
 async function main(only) {
   const out = fileURLToPath(new URL('../data/transports/', import.meta.url)),
     list = `${out}regions.json`,
-    before = await readFile(list, 'utf8').then(JSON.parse, () => []),
+    before = await readFile(list, 'utf8')
+      .then(JSON.parse)
+      .catch(() => online('regions.json'))
+      .catch(() => []),
     done = new Map(before.filter((r) => REGIONS[r.id]).map((r) => [r.id, r])),
     queue = only ? [only] : Object.keys(REGIONS);
   await mkdir(out, { recursive: true });
@@ -264,9 +277,19 @@ async function main(only) {
     for (let id; (id = queue.shift());)
       await within(LIMIT, () => region(id)).then(
         (r) => done.set(id, r),
-        (e) => {
-          console.error(`Transports, ${REGIONS[id].name} : ${e.message}${done.has(id) ? ', horaires précédents gardés' : ''}`);
-          process.exitCode = 1;
+        async (e) => {
+          const file = `${out}${id}.json`,
+            old = done.get(id);
+          // La liste peut venir du site en ligne sans que le fichier de la région soit ici.
+          const held =
+            old &&
+            (await stat(file)
+              .catch(async () => writeFile(file, JSON.stringify(await online(`${id}.json`))))
+              .then(() => true)
+              .catch(() => false));
+          if (!held) done.delete(id);
+          console.error(`Transports, ${REGIONS[id].name} : ${e.message}${held ? `, horaires du ${old.jour} gardés` : ''}`);
+          if (!held || !fresh(old)) process.exitCode = 1;
         },
       );
   };

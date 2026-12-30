@@ -79,7 +79,7 @@ async function ratingsIn(box, signal) {
   });
 }
 
-async function coownershipsIn(box, signal) {
+async function coownershipsIn(box) {
   return (await coproTiles(box))
     .filter((x) => within(x, box))
     .map((c) =>
@@ -94,7 +94,7 @@ async function coownershipsIn(box, signal) {
     );
 }
 
-async function antennasIn(box, signal) {
+async function antennasIn(box) {
   const spots = new Map();
   for (const [op, lon, lat, gen] of await tileLists('mobile', tilesIn(box)).then((l) => l.flat()))
     if (within([lon, lat], box)) {
@@ -115,7 +115,7 @@ async function antennasIn(box, signal) {
   });
 }
 
-async function lanesIn(box, signal) {
+async function lanesIn(box) {
   return (await lanes(box)).map(([k, ...xy]) => ({
     type: 'Feature',
     geometry: { type: 'LineString', coordinates: pairs(xy) },
@@ -123,7 +123,7 @@ async function lanesIn(box, signal) {
   }));
 }
 
-async function accidentsIn(box, signal) {
+async function accidentsIn(box) {
   return (await tileLists('accidents', tilesIn(box)))
     .flat()
     .filter((x) => within(x, box))
@@ -196,7 +196,7 @@ async function carParksIn(box, signal) {
   );
 }
 
-async function shopsIn(box, signal) {
+async function shopsIn(box) {
   return (await equipment(tilesIn(box)))
     .filter((x) => within(x.slice(1), box))
     .map(([k, lon, lat, name]) =>

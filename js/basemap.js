@@ -10,7 +10,7 @@ let source;
 const PATIENCE = 8000; // au-delà, les ventes s'affichent sur un fond uni
 /** Plan IGN gris ; en mode sombre, la clarté de chaque couleur est inversée. S'il tarde, rend un fond uni et appelle « late » à son arrivée. */
 export async function basemap(dark, late) {
-  source ??= fetch(`${FOND}plan.json`).then((r) => {
+  source ??= fetch(`${FOND}plan.json`, { signal: AbortSignal.timeout(60000) }).then((r) => {
     if (!r.ok) throw new Error(`Fond IGN : ${r.status}`);
     return r.json();
   });

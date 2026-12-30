@@ -2,6 +2,7 @@ name: Tests
 
 on:
   pull_request:
+  workflow_call: # la publication (deploy.yml) refait ces contrôles avant de mettre en ligne
 
 permissions:
   contents: read
@@ -22,6 +23,8 @@ jobs:
       - run: npm test
       # Mise en forme : « npx prettier@3.10.3 --write . » la refait.
       - run: npx --yes prettier@3.10.3 --check .
+      # Erreurs de code : variable inconnue ou inutile, clé en double… (eslint.config.mjs)
+      - run: npm run lint
       # Le vrai site, avec un seul département, ouvert dans un navigateur.
       - run: npm run data -- 2A
       - run: npm run pages -- 2A && npm run partage && npm run infos

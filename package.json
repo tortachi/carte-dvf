@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "lint": "npx --yes eslint@9.39.5 .",
     "data": "node scripts/build-data.mjs",
     "data:communes": "node scripts/build-communes.mjs",
     "data:equipements": "node scripts/build-equipements.mjs",

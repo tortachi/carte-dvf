@@ -26,7 +26,7 @@ export async function townImage(page) {
   const { at, ...card } = JSON.parse(page.getElementById('image').textContent),
     { address, spot } = await import('./image.js');
   if (at) {
-    const r = await fetch(new URL('../explorer/carte.json', import.meta.url));
+    const r = await fetch(new URL('../explorer/carte.json', import.meta.url), { signal: AbortSignal.timeout(30000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const map = await r.json();
     card.map = { ...map, ...spot(map, ...at) };

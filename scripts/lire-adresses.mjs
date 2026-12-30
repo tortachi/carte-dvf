@@ -131,7 +131,7 @@ export function search(db, { q = '', lon, lat, limite }) {
     }
     found.sort((a, b) => b.score - a.score);
   }
-  const max = Math.min(+limite || 6, 20),
+  const max = Math.min(Math.max(Math.trunc(limite) || 6, 1), 20),
     features = [],
     labels = new Set();
   for (const { c, s, hit } of found) {
@@ -155,7 +155,7 @@ export function search(db, { q = '', lon, lat, limite }) {
 }
 /** Adresse la plus proche d'un point, à moins de 500 m environ. */
 export function reverse(db, { lon, lat }) {
-  if (!lon || !lat || !Number.isFinite(+lon + +lat)) return null;
+  if (!lon || !lat || !(Math.abs(lon) <= 180 && Math.abs(lat) <= 90)) return null;
   const at = [+lon, +lat],
     ids = new Set(),
     cells = db.prepare('SELECT street FROM near WHERE cell = ?');

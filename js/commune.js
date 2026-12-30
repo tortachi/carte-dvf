@@ -38,7 +38,7 @@ function pictureOf(code, url) {
     picture = {
       code,
       kids: imageButton(async () => {
-        const r = await fetch(url);
+        const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return townImage(new DOMParser().parseFromString(await r.text(), 'text/html'));
       }),

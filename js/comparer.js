@@ -308,7 +308,7 @@ async function salesAt(id) {
     salesOf.set(
       code,
       once(async () => {
-        const r = await fetch(salesUrl(code, '', ROOT));
+        const r = await fetch(salesUrl(code, '', ROOT), { signal: AbortSignal.timeout(30000) });
         if (r.status === 404) return [];
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return unpackSales(await readPacked(r));

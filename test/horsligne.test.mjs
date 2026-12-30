@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { comparePage, POLICY } from '../scripts/build-pages.mjs';
+import { comparePage, POLICY, THEME } from '../scripts/build-pages.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 /** Exécute sw.js avec des caches et un réseau simulés. */
@@ -118,6 +118,8 @@ test('hors connexion : autres sites et envois laissés tranquilles, lectures lim
 });
 test('sécurité : la carte et les autres pages ont la même règle, avec la bonne empreinte', () => {
   assert.ok(read('index.html').includes(`content="${POLICY}"`));
+  // L'empreinte vaut pour le script écrit dans chaque page : une copie différente serait bloquée.
+  assert.ok(read('index.html').includes(`<script>${THEME}</script>`));
   assert.ok(!/unsafe-(inline|eval)/.test(POLICY.match(/script-src [^;]*/)[0]));
   const page = comparePage([['33', '</script>']]);
   assert.ok(page.includes(POLICY) && page.includes('[["33","\\u003c/script>"]]'));

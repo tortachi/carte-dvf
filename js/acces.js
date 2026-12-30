@@ -1,6 +1,7 @@
 // Accès aux services publics et aux fichiers par carreaux, communs aux couches de la carte et à la fiche d'une parcelle.
 import { tilesIn } from './core.js';
 import { dated, first } from './copie.js';
+import { trace } from './journal.js';
 import { n0, plural } from './ui.js';
 
 export const GEO = 'https://data.geopf.fr';
@@ -20,7 +21,10 @@ export async function json(url, signal, again = /^https:/.test(url)) {
   } catch (e) {
     // Ni après une longue attente ou un abandon, ni quand la réponse est claire : absent, ou trop de demandes.
     const passing = status === 400 || status >= 500 || (!status && e instanceof TypeError);
-    if (!again || !passing) throw e;
+    if (!again || !passing) {
+      if (!signal?.aborted) trace(url, e); // un abandon voulu n'est pas une panne
+      throw e;
+    }
     await new Promise((ok) => setTimeout(ok, 700));
     if (signal?.aborted) throw e;
     return json(url, signal, false);
@@ -56,7 +60,8 @@ export const addressAt = ([lon, lat]) =>
     () => json(`${GEO}/geocodage/reverse?index=address&limit=1&lon=${lon}&lat=${lat}`),
   ).then((r) => r.features[0]?.properties);
 
-const tileCache = new Map();
+const tileCache = new Map(),
+  TILES_HELD = 300; // carreaux gardés en mémoire ; une longue visite ne doit pas la remplir
 /** Listes rangées par carreaux de 0,2° ; un carreau absent est un carreau vide. */
 export function tileLists(folder, tiles) {
   const load = async (k) => {
@@ -74,10 +79,16 @@ export function tileLists(folder, tiles) {
             k,
             load(k).catch((e) => {
               tileCache.delete(k);
+              trace(`data/${k}.json`, e);
               throw e;
             }),
           );
-        return tileCache.get(k);
+        const tile = tileCache.get(k);
+        // Remis en fin de liste : le carreau le plus anciennement lu part d'abord.
+        tileCache.delete(k);
+        tileCache.set(k, tile);
+        if (tileCache.size > TILES_HELD) tileCache.delete(tileCache.keys().next().value);
+        return tile;
       }),
   );
 }

@@ -30,6 +30,11 @@ services:
       COEURS: ${COEURS:-2}
       BASES: ${BASES:-oui}
     volumes: ['public:/srv']
+    # En défaut si la dernière fabrication réussie date de plus de JOURS + 7 jours.
+    healthcheck:
+      test: ['CMD-SHELL', '[ -n "$$(find -L /srv/courant -maxdepth 0 -mtime -$$((JOURS + 7)))" ]']
+      interval: 10m
+      start_period: 1m
   # Lit les bases d'adresses et de diagnostics. Joignable seulement par « site ».
   service:
     build:
@@ -40,5 +45,11 @@ services:
     init: true
     logging: *journal
     volumes: ['public:/srv:ro']
+    # Une adresse inconnue suffit à dire qu'il répond.
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.status === 404 ? 0 : 1), () => process.exit(1))"]
+      interval: 1m
+      timeout: 10s
 volumes:
   public:

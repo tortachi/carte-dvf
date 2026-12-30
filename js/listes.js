@@ -39,7 +39,7 @@ const sort = el(
 );
 let all = null;
 const list = () =>
-  (all ??= fetch(national)
+  (all ??= fetch(national, { signal: AbortSignal.timeout(30000) })
     .then((r) => {
       if (!r.ok) throw new Error(r.status);
       return r.json();
