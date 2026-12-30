@@ -594,8 +594,12 @@ const TRIPS = {
     await p.mouse(x, y);
     await p.see(/Centrale nucléaire\s+Centrale d’essai\s+Prix et ventes à cet endroit/, '.maplibregl-popup');
     await p.click('#choix input[name=eoliennes]');
-    await p.until('choix dans l’adresse', () => /r=trains\.centrales\.eoliennes|r=centrales\.trains\.eoliennes/.test(location.hash));
+    await p.until('choix dans l’adresse', () => /r=centrales\.trains\.eoliennes/.test(location.hash));
     await p.until('éoliennes dessinées', () => !!window.__map.getLayer('eoliennes'));
+    for (const id of ['navigation', 'remontees', 'aeroports', 'barrages']) {
+      await p.click(`#choix input[name=${id}]`);
+      await p.until(`${id} dessinés`, (x) => !!window.__map.getLayer(x), id);
+    }
     await p.click('#choix input[name=trains]');
     await p.until('trains retirés', () => !window.__map.getLayer('trains'));
     await p.click('#choix input[name=epuration]'); // fichier coupé : la page le dit et propose de réessayer

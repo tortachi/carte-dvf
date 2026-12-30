@@ -14,7 +14,7 @@ import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
 import { criteria, explorePage, findPage, networkPage, guessPage, outline, townRows } from './explorer.mjs';
-import { cell, esc, table } from './html.mjs';
+import { cell, esc, networksLink, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
 import { around, UNSOLD, unsoldBody, unsoldDepartment, unsoldPictures, unsoldTowns } from './sans-prix.mjs';
@@ -228,7 +228,7 @@ ${
     : ''
 }
 ${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)), c.code)}
-${risksSection(risks, c.code, esc(at(name)), map)}
+${risksSection(risks, c.code, esc(at(name)), map)}${networksLink(c, esc(at(name)))}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
     path,

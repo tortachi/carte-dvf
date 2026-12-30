@@ -219,3 +219,5 @@ body:has(.reseaux) :is(header, main, footer) { max-width: 1280px; }
   #carte { height: 62vh; }
   .maplibregl-ctrl-group button { width: 42px !important; height: 42px !important; }
 }
+#liste > div + div { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+#liste > div > p { margin: 0; font-size: 14px; color: var(--ink-2); }

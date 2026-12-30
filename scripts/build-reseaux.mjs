@@ -1,4 +1,4 @@
-// Réseaux de toute la France pour la page « Carte des réseaux » : data/reseaux/{electricite,trains,postes,centrales,eoliennes,epuration}.json
+// Réseaux de toute la France pour la page « Carte des réseaux » : data/reseaux/{réseau}.json
 // Sources : BD TOPO de l'IGN ; Géorisques pour les centrales nucléaires. Un fichier en panne est repris du site en ligne.
 import { mkdir, access, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +56,7 @@ export function chain(lines) {
   return out;
 }
 const units = (x) => Math.round(x * 1e4); // environ 10 m
-/** [sorte, x, y, dx, dy, …] : des écarts courts, en dix-millièmes de degré. */
+/** [sorte, x, y, dx, dy, …] : des écarts courts, en dix-millièmes de degré. « network » y ajoute le nom, s'il existe. */
 export function packed(kind, path) {
   const out = [kind];
   let x = 0,
@@ -69,26 +69,34 @@ export function packed(kind, path) {
   }
   return out;
 }
-function network(list, kindOf) {
-  const kinds = new Map();
+/** « nameOf » : nom à garder ; deux tronçons de noms différents ne sont pas mis bout à bout. */
+export function network(list, kindOf, nameOf = () => '') {
+  const groups = new Map();
   for (const f of list) {
     const k = kindOf(f.properties);
     if (k === null) continue;
-    const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
-    kinds.set(k, (kinds.get(k) ?? []).concat(lines.map((l) => l.map((p) => p.slice(0, 2)))));
+    const name = nameOf(f.properties) ?? '',
+      id = `${k}|${name}`,
+      g = groups.get(id) ?? groups.set(id, { k, name, lines: [] }).get(id);
+    for (const l of f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)
+      g.lines.push(l.map((p) => p.slice(0, 2)));
   }
-  return [...kinds].flatMap(([k, lines]) =>
+  return [...groups.values()].flatMap(({ k, name, lines }) =>
     chain(lines)
       .map((l) => packed(k, thin(l, 0.0002)))
-      .filter((l) => l.length > 4),
+      .filter((l) => l.length > 4)
+      .map((l) => (name ? [...l, name] : l)),
   );
 }
-const middle = (g) => {
-  const flat = g.coordinates.flat(Infinity),
-    size = g.type === 'Point' ? g.coordinates.length : g.coordinates.flat(g.type === 'Polygon' ? 1 : 2)[0].length,
-    of = (i) => flat.filter((_, k) => k % size === i),
-    mid = (l) => (l.reduce((a, b) => Math.min(a, b)) + l.reduce((a, b) => Math.max(a, b))) / 2;
-  return [units(mid(of(0))), units(mid(of(1)))];
+/** Milieu de l'emprise, sans l'altitude que l'IGN donne pour certains objets. */
+export const middle = ({ coordinates }) => {
+  const points = [],
+    walk = (c) => (typeof c[0] === 'number' ? points.push(c) : c.forEach(walk));
+  walk(coordinates);
+  return [0, 1].map((i) => {
+    const l = points.map((p) => p[i]);
+    return units((l.reduce((a, b) => Math.min(a, b)) + l.reduce((a, b) => Math.max(a, b))) / 2);
+  });
 };
 /** Tension en kV → 2 pour 400, 1 pour 225, 0 au-dessous ; null si la ligne est hors service. */
 export const voltage = ({ voltage: v }) => (v === 'Hors tension' ? null : parseInt(v) >= 400 ? 2 : parseInt(v) >= 225 ? 1 : 0);
@@ -110,6 +118,16 @@ export function plant({ nature_detaillee: kind, toponyme }) {
   if (i === 2 && /géothermique/.test(kind)) return 5;
   return i < 0 ? 0 : i + 2;
 }
+/** 1 pour un canal, 0 pour une rivière. */
+export const waterway = ({ nature, etat_de_l_objet: state }) =>
+  state && state !== 'En service' ? null : /^Canal/.test(nature ?? '') ? 1 : 0;
+/** 2 pour une télécabine ou un téléphérique, 1 pour un télésiège, 0 pour un téléski ou un tapis. */
+export const lift = ({ nature, etat_de_l_objet: state }) =>
+  state !== 'En service' ? null : /^Télécabine/.test(nature) ? 2 : nature === 'Télésiège' ? 1 : 0;
+const long = (line) => line.slice(1).reduce((s, p, i) => s + distance(line[i][0], line[i][1], p[0], p[1]), 0);
+/** Les barrages qui ont un nom, et ceux de 200 m et plus : l'IGN dessine aussi des milliers de petites digues d'étang. */
+export const dam = ({ geometry, properties }) =>
+  /barrage|digue|écluse/i.test(properties.toponyme ?? '') || (geometry.type === 'LineString' && long(geometry.coordinates) >= 200);
 const named = (f, ...more) => [...middle(f.geometry), ...more, f.properties.toponyme || 0];
 
 export const NETS = {
@@ -147,6 +165,24 @@ export const NETS = {
     (await features('BDTOPO_V3:zone_d_activite_ou_d_interet', "nature LIKE 'Station d%puration'", 'geometrie,toponyme')).map((f) =>
       named(f),
     ),
+  navigation: async () =>
+    network(
+      await features(
+        'BDTOPO_V3:troncon_hydrographique',
+        'navigabilite=true',
+        'geometrie,nature,etat_de_l_objet,cpx_toponyme_de_cours_d_eau',
+      ),
+      waterway,
+      (p) => p.cpx_toponyme_de_cours_d_eau?.split('/')[0],
+    ),
+  barrages: async () =>
+    (await features('BDTOPO_V3:construction_lineaire', "nature='Barrage'", 'geometrie,toponyme')).filter(dam).map((f) => named(f)),
+  remontees: async () =>
+    network(await features('BDTOPO_V3:transport_par_cable', '', 'geometrie,nature,toponyme,etat_de_l_objet'), lift, (p) => p.toponyme),
+  aeroports: async () =>
+    (await features('BDTOPO_V3:aerodrome', '', 'geometrie,nature,categorie,toponyme,etat_de_l_objet'))
+      .filter((f) => f.properties.etat_de_l_objet === 'En service')
+      .map((f) => named(f, /^H/.test(f.properties.nature) ? 0 : f.properties.categorie === 'Internationale' ? 2 : 1)),
 };
 async function main() {
   await mkdir(OUT, { recursive: true });
@@ -162,7 +198,7 @@ async function main() {
         old = await before()
           .then((t) => JSON.parse(t).length)
           .catch(() => 0);
-      if (list.length < 1000 || shrunk(list.length, old)) throw new Error(`${list.length} objets au lieu de ${old}`);
+      if (list.length < 300 || shrunk(list.length, old)) throw new Error(`${list.length} objets au lieu de ${old}`);
       const text = JSON.stringify(list);
       await writeFile(file, text);
       console.log(`${name} : ${list.length} objets, ${Math.round(text.length / 1000)} ko`);
