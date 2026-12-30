@@ -1,4 +1,5 @@
 // Page « Remonter le temps » : deux cartes l'une sur l'autre, qu'une barre découvre.
+import { wfs } from './acces.js';
 import { basemap } from './basemap.js';
 import { LOCALE, searchBox } from './lieu.js';
 import { ERAS, PLACES, era, readView, sample, tiles, writeView } from './epoques.js';
@@ -128,19 +129,19 @@ const past = (dep) => {
     );
   return files.get(dep);
 };
-let town = null, // { name, list }
+let town = null, // { name, list } ; null en mer ou avant la réponse, undefined si l'IGN ne répond pas
   turn = 0,
   timer;
-/** Commune d'un point ; à Paris, Lyon et Marseille, l'arrondissement. */
-async function townAt(lon, lat) {
-  const ask = async (more = '') => {
-    const r = await fetch(`https://geo.api.gouv.fr/communes?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&fields=nom,code${more}`, { signal: AbortSignal.timeout(8000) }); // prettier-ignore
-    return r.ok ? (await r.json())[0] : null;
-  };
-  const c = await ask();
-  return ['75056', '69123', '13055'].includes(c?.code) ? ((await ask('&type=arrondissement-municipal')) ?? c) : c;
+/** Commune d'un point ; à Paris, Lyon et Marseille, l'arrondissement. Rien en mer. */
+async function townAt(...at) {
+  const [towns, parts] = await Promise.all(
+    ['commune', 'arrondissement_municipal'].map((l) =>
+      wfs(`ADMINEXPRESS-COG-CARTO.LATEST:${l}`, 'geometrie', at, 1, 'nom_officiel,code_insee'),
+    ),
+  );
+  return parts[0] ?? towns[0] ?? null;
 }
-/** Commune au centre, et époques qui existent là. */
+/** Commune au centre, et époques qui existent là : chacune s'affiche dès qu'elle est connue. */
 async function look() {
   const mine = ++turn,
     { lng, lat } = maps.apres.getCenter(),
@@ -153,22 +154,29 @@ async function look() {
           () => null, // sans réponse, l'époque reste proposée
         ),
   );
-  const place = townAt(lng, lat).catch(() => null);
-  const gone = (await Promise.all(found)).filter(Boolean);
-  if (mine !== turn) return;
-  absent.clear();
-  gone.forEach((id) => absent.add(id));
-  choices();
-  const c = await place,
-    file = c && (await past(depOf(c.code)));
-  if (mine !== turn) return;
-  town = c ? { name: c.nom.replace(' Arrondissement', ' arrondissement'), list: points(file, c.code) } : null;
-  tell();
+  const name = async () => {
+    const c = await townAt(lng, lat).catch((e) => (console.warn('Commune', e), undefined)),
+      file = c && (await past(depOf(c.code_insee)));
+    if (mine !== turn) return;
+    town = c && { name: c.nom_officiel.replace(' Arrondissement', ' arrondissement'), list: points(file, c.code_insee) };
+    tell();
+  };
+  const eras = async () => {
+    const gone = (await Promise.all(found)).filter(Boolean);
+    if (mine !== turn) return;
+    absent.clear();
+    gone.forEach((id) => absent.add(id));
+    choices();
+    tell();
+  };
+  await Promise.all([name(), eras()]);
 }
 function tell() {
   const lost = SIDES.find((s) => absent.has(view[s]));
   if (lost) return say(`Rien ici pour « ${era(view[lost]).label} ». Choisissez une autre époque.`);
-  if (!town) return say('');
+  const { lat, lng } = maps.apres.getCenter(),
+    link = h('a', { href: `../#c=${lat.toFixed(4)},${lng.toFixed(4)},14` }, 'Prix et ventes ici');
+  if (!town) return say(town === undefined ? link : '');
   const [a, b] = SIDES.map((s) => around(town.list, era(view[s]).year));
   const text =
     a && b && a[0] !== b[0]
@@ -176,8 +184,7 @@ function tell() {
       : a || b
         ? ` : ${plural((b ?? a)[1], 'habitant')} en ${(b ?? a)[0]}. `
         : '. ';
-  const { lat, lng } = maps.apres.getCenter();
-  say(h('b', {}, town.name), text, h('a', { href: `../#c=${lat.toFixed(4)},${lng.toFixed(4)},14` }, 'Prix et ventes ici'));
+  say(h('b', {}, town.name), text, link);
 }
 
 /* ---------- Défilé des époques ---------- */

@@ -63,7 +63,9 @@ export function services(url) {
     };
   }
   if (url.includes('ORTHOPHOTOS.1980-1995')) return null; // époque sans photo ici
-  if (url.includes('geo.api.gouv.fr/communes')) return [{ nom: 'Ajaccio', code: '2A004' }];
+  if (url.includes('arrondissement_municipal')) return { features: [] };
+  if (url.includes('ADMINEXPRESS-COG-CARTO.LATEST%3Acommune'))
+    return { features: [{ properties: { nom_officiel: 'Ajaccio', code_insee: '2A004' } }] };
   if (url.includes('zone_urba')) return { features: [{ properties: { libelle: 'UB', typezone: 'U' } }] };
   if (url.includes('assiette_sup')) return { features: [{ properties: { suptype: 'ac1' } }] };
   if (url.includes('elevation')) return { elevations: [12, 12, 12, 12, 12] };
