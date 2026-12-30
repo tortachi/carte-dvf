@@ -314,3 +314,10 @@ legend { padding: 0 0 2px; font-weight: 650; }
   #report :is(th, td):first-child { padding-left: 0; white-space: normal; }
   #report tr, #report p { break-inside: avoid; }
 }
+/* Habitants depuis 1876. */
+.pop { display: block; width: 100%; max-width: 480px; height: auto; margin: 12px 0 4px; }
+.pop path { fill: var(--r2); fill-opacity: .14; }
+.pop polyline { fill: none; stroke: var(--r2); stroke-width: 2; stroke-linejoin: round; }
+.pop circle { fill: var(--r2); stroke: var(--paper); stroke-width: 2; }
+.pop text { font-size: 14px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pop .n { font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }

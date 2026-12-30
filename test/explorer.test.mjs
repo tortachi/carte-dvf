@@ -52,6 +52,6 @@ test('carte simplifiée : métropole seulement, tracés fermés dans le cadre', 
 test('liste des communes : jamais sous 100 ventes, évolution seulement si elle est nette', () => {
   const c = (o) => ({ name: 'X', code: '33001', dep: '33', n: 150, all: 2000.4, recent: null, nRecent: 3, lon: -1.23456, lat: 45.1, evo: null, ...o }); // prettier-ignore
   const rows = townRows([c(), c({ n: 99 }), c({ recent: 2100, nRecent: 40, evo: { net: true, change: 0.0512 } }), c({ evo: { net: false, change: 0.3 } })], () => 0, () => 7); // prettier-ignore
-  assert.deepEqual(rows[0], ['X', '33001', 0, 2000, 150, null, 7, -1.235, 45.1]);
+  assert.deepEqual(rows[0], ['X', '33001', 0, 2000, 150, null, 7, -1.235, 45.1, null]);
   assert.deepEqual([rows.length, rows[1][3], rows[1][4], rows[1][5], rows[2][5]], [3, 2100, 40, 5.1, null]);
 });

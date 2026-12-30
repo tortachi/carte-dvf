@@ -6,6 +6,8 @@ import { n0, eur } from './ui.js';
 
 const d1 = (x) => x.toFixed(1).replace('.', ',').replace(/,0$/, '');
 const pc = (x) => `${d1(x)} %`;
+/** Variation d'une population : au-delà du double, « × 5,2 » se lit mieux que « +420 % ». */
+export const growth = (x) => (x >= 100 ? `× ${d1(1 + x / 100)}` : `${x > 0 ? '+' : ''}${n0(x)} %`.replace('-', '−'));
 export const THEMES = {
   prix: { label: 'Prix de vente au m²' },
   tend: {
@@ -170,6 +172,13 @@ export const THEMES = {
     note: 'Rythme annuel moyen entre les deux derniers recensements comparables, à environ six ans d’écart.',
     src: 'INSEE, recensement',
   },
+  p68: {
+    label: 'Habitants depuis 1968',
+    legend: 'Population depuis 1968, %',
+    f: growth,
+    note: 'Habitants en plus ou en moins entre 1968 et le dernier recensement, dans les limites actuelles de la commune.',
+    src: 'INSEE, recensements',
+  },
   med: {
     label: 'Accès à un médecin généraliste',
     legend: 'Consultations accessibles par habitant et par an',
@@ -219,7 +228,7 @@ const trendText = (e) => (e[1] ? THEMES.tend.f(e[0]) : 'pas d’écart net');
 // Portrait de commune : une rubrique, puis ses lignes.
 export const PROFILE = {
   'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
-  Habitants: ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom'],
+  Habitants: ['pop', 'evol', 'p68', 'dens', 'rev', 'pauv', 'chom'],
   'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
   'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'ecole', 'fibre', 'eau', 'ets', 'crea'],
   'Énergie et climat': ['pm25', 'conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],

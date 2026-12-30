@@ -20,6 +20,7 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - **Une fiche par parcelle** : année du bâtiment, copropriété, collège de secteur et résultats des écoles, règlement d'urbanisme, trajets en 15 minutes, accidents, friches, réseau mobile, commerces, voies ferrées et réseaux proches.
 - **Trouver ma commune** : un budget et des critères à cocher (mer, école, médecins, fibre, risques, air, montagne), puis la liste et la carte des communes qui conviennent.
 - **Carte des réseaux** : voies ferrées, lignes et postes électriques, centrales, éoliennes, voies navigables, barrages, téléphériques, aéroports, stations d'épuration, canalisations de gaz et de pétrole de toute la France.
+- **Remonter le temps** : le même endroit en 1950 et aujourd'hui, ou sur les cartes de Cassini et d'état-major ; la population de chaque commune depuis 1876.
 - **Explorer** : une ville au hasard et ce qui la distingue, la surface qu'un budget permet dans chaque département, les communes où les prix montent ou baissent le plus.
 - **Devinez le prix** : un jeu en cinq communes, avec un lien de défi. Le record reste sur l'appareil.
 - **Images à partager** : une ville, un classement ou un score, dessinés sur l'appareil. Un lien envoyé par message montre la ville et son prix.

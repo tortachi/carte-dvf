@@ -166,6 +166,7 @@ export function parcelView() {
       h(
         'p',
         { class: 'links' },
+        h('a', { href: `autrefois/#c=${at[1].toFixed(5)},${at[0].toFixed(5)},17` }, 'Voir en 1950'),
         h(
           'a',
           {

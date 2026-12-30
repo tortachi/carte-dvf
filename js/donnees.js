@@ -390,6 +390,19 @@ function part(name, put) {
       }),
     );
 }
+const pasts = new Map(); // département → habitants par recensement
+/** Population d'un département depuis 1876 : null tant qu'elle se lit, ou si elle manque. Elle n'est qu'un plus : son absence ne se dit pas. */
+export function pastOf(code) {
+  const d = depOf(code);
+  if (!pasts.has(d)) {
+    pasts.set(d, null);
+    getJson(`data/population/${d}.json`).then((x) => {
+      pasts.set(d, x);
+      if (x) repaint();
+    });
+  }
+  return pasts.get(d);
+}
 /** Valeurs d'un thème pour toutes les communes, pour colorier la carte. */
 export const column = (key) =>
   part(`t-${key}`, (d) => {

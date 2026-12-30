@@ -608,6 +608,33 @@ const TRIPS = {
     await p.click('#aller button');
     await p.see(/Carte centrée sur Ajaccio/, '#etat');
   },
+  async 'remonter le temps'({ p }) {
+    await p.goto('autrefois/#c=41.9267,8.7369,14');
+    await p.see(/Ajaccio : 28 109 habitants en 1954, 76 706 en 2025\. Prix et ventes ici/, '#etat');
+    await p.until('époque absente écartée', () => document.querySelector('#e-avant option[value="1980"]').disabled);
+    await p.choose('#e-avant', 'etatmajor');
+    await p.until('époque dans l’adresse', () => /a=etatmajor&b=auj/.test(location.hash));
+    await p.see(/1820-1866/, '#n-avant');
+    await p.eval(() => document.querySelector('#barre').focus());
+    await p.key('ArrowRight');
+    await p.until('barre au clavier', () => document.querySelector('#barre').getAttribute('aria-valuenow') === '55');
+    await p.eval(() => void window.__map.jumpTo({ center: [8.74, 41.93], zoom: 13 }));
+    await p.until('cartes liées', () => Math.abs(window.__avant.getCenter().lng - 8.74) < 1e-6);
+    await p.click('#noms');
+    await p.click('texte=Faire défiler les époques');
+    await p.see(/Arrêter/, '#defiler');
+    await p.until('époque suivante', () => /a=1965/.test(location.hash));
+    await p.click('#defiler');
+    await p.see(/Faire défiler/, '#defiler');
+    await p.click('texte=La Grande-Motte');
+    await p.until('lieu montré', () => Math.abs(window.__map.getCenter().lat - 43.561) < 0.01 && /a=1950/.test(location.hash));
+    await p.fill('#lieu', 'xxx');
+    await p.click('#aller button');
+    await p.see(/Aucun lieu trouvé/, '#etat');
+    await p.fill('#lieu', 'ajaccio');
+    await p.click('#aller button');
+    await p.until('ville cherchée', () => Math.abs(window.__map.getCenter().lat - 41.9267) < 0.01);
+  },
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');
     await p.see(/Choisissez un autre lieu|sur \d+ départements/, '#nuage'); // un seul département préparé : le site le dit

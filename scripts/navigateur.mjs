@@ -263,7 +263,7 @@ export async function openBrowser() {
       });
     /**
      * Ouvre un onglet neuf, sans mémoire des autres. « services(url) » remplace les services publics :
-     * il rend un objet JSON, ou rien pour une panne. Sans lui, l'onglet accède vraiment au réseau.
+     * il rend un objet JSON, null pour une adresse qui n'existe pas (404), ou rien pour une panne. Sans lui, l'onglet accède vraiment au réseau.
      */
     const open = async (base, { phone = false, services } = {}) => {
       const { browserContextId } = await send('Target.createBrowserContext');
@@ -281,7 +281,7 @@ export async function openBrowser() {
             ? tell('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' })
             : tell('Fetch.fulfillRequest', {
                 requestId,
-                responseCode: 200,
+                responseCode: body === null ? 404 : 200,
                 responseHeaders: [
                   { name: 'content-type', value: 'application/json' },
                   { name: 'access-control-allow-origin', value: '*' },

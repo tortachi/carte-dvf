@@ -12,6 +12,7 @@ test('page 404 : aucun lien relatif, hors des moteurs de recherche', () => {
 test('mentions : tout service interrogé par le navigateur est annoncé', () => {
   const known = {
       'data.geopf.fr': 'IGN',
+      'geo.api.gouv.fr': 'service officiel des communes',
       'data.ademe.fr': 'ADEME',
       'www.georisques.gouv.fr': 'Géorisques',
       'static.data.gouv.fr': 'data.gouv.fr',

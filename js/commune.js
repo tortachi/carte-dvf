@@ -1,13 +1,14 @@
 // Portrait d'une commune : l'essentiel, puis le détail.
-import { h, plural } from './ui.js';
+import { h, plural, s } from './ui.js';
 import { grouped } from './indicators.js';
 import { explained, told } from './comprendre.js';
 import { uncovered } from './couverture.js';
 import { depOf, of, pagePath } from './pages.js';
 import { capped, COAST } from './plafond.js';
 import { imageButton, townImage } from './partager.js';
-import { state } from './etat.js';
-import { deps, indic, national, portrait, waiting } from './donnees.js';
+import { map, state } from './etat.js';
+import { deps, indic, national, pastOf, portrait, waiting } from './donnees.js';
+import { curve, drawable, every, NOTE, points, tale } from './passe.js';
 
 const unfolded = new Set(); // rubriques dépliées, gardées d'une commune à l'autre
 const explainedNow = new Set(); // explications ouvertes, gardées de même
@@ -43,6 +44,27 @@ function pictureOf(code, url) {
       }),
     };
   return picture.kids;
+}
+const grown = ([tag, attrs, kids]) => s(tag, attrs, ...kids.map((k) => (typeof k === 'string' ? k : grown(k))));
+let census = false; // liste des recensements dépliée, gardée d'une commune à l'autre
+/** Population depuis 1876, et le chemin vers les photos anciennes. */
+function pastView(p) {
+  const list = points(pastOf(p.code), p.code),
+    { lng, lat } = map.getCenter();
+  return [
+    drawable(list) && h('h3', {}, 'Autrefois'),
+    drawable(list) && h('p', {}, tale(list).join(' ')),
+    drawable(list) && grown(curve(list)),
+    drawable(list) &&
+      h(
+        'details',
+        { open: census, ontoggle: (e) => (census = e.target.open) },
+        h('summary', {}, 'Tous les recensements'),
+        h('p', {}, `${every(list)}.`),
+      ),
+    drawable(list) && h('p', { class: 'src' }, NOTE),
+    h('p', {}, h('a', { href: `autrefois/#c=${lat.toFixed(4)},${lng.toFixed(4)},14` }, 'Voir cet endroit en 1950, vu du ciel')),
+  ];
 }
 export function communeView() {
   const p = state.place;
@@ -89,6 +111,7 @@ export function communeView() {
         ),
       ),
     ),
+    ...pastView(p),
     coast && h('p', {}, h('b', {}, 'Recul de la côte. '), COAST),
     cap &&
       h(

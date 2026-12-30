@@ -208,6 +208,8 @@ body:has(.reseaux) :is(header, main, footer) { max-width: 1280px; }
 .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--paper) !important; }
 .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--paper) !important; }
 .maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-attrib a { color: inherit !important; }
+.maplibregl-ctrl-attrib-button { min-height: 0; padding: 0; }
 :root[data-theme=dark] .maplibregl-ctrl-attrib, :root[data-theme=dark] .maplibregl-ctrl-scale { background: rgb(22 29 51 / .85) !important; color: var(--ink); }
 :root[data-theme=dark] :is(.maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button) { filter: invert(1); }
 @media (prefers-color-scheme: dark) {
@@ -221,3 +223,35 @@ body:has(.reseaux) :is(header, main, footer) { max-width: 1280px; }
 }
 #liste > div + div { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 #liste > div > p { margin: 0; font-size: 14px; color: var(--ink-2); }
+/* Remonter le temps : deux cartes superposées, coupées par une barre. */
+body:has(.temps) :is(header, main, footer) { max-width: 1280px; }
+#vues { position: relative; height: min(74vh, 780px); min-height: 380px; border: 1px solid var(--line); background: var(--wash); overflow: hidden; }
+#apres, #avant { position: absolute !important; inset: 0; }
+#avant { z-index: 1; }
+#barre { position: absolute; z-index: 3; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
+#barre::before { content: ""; position: absolute; top: 0; bottom: 0; left: 20px; width: 4px; background: #fff; box-shadow: 0 0 0 1px rgb(12 16 30 / .5); }
+#barre i { position: absolute; top: 50%; left: 0; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(12 16 30 / .5); }
+#barre i::before, #barre i::after { content: ""; position: absolute; top: 17px; width: 9px; height: 9px; border: solid #14203c; border-width: 2.5px 0 0 2.5px; }
+#barre i::before { left: 9px; transform: rotate(-45deg); }
+#barre i::after { right: 9px; transform: rotate(135deg); }
+#barre:focus-visible { outline: none; }
+#barre:focus-visible i { outline: 3px solid var(--bar); outline-offset: 2px; }
+#barre span { position: absolute; top: 12px; padding: 5px 10px; font-size: 14px; font-weight: 650; line-height: 1.2; white-space: nowrap; color: #fff; background: rgb(12 16 30 / .82); border-radius: 4px; pointer-events: none; }
+#n-avant { right: 32px; }
+#n-apres { left: 32px; }
+#vues .maplibregl-ctrl-top-right { top: 46px; }
+#etat { min-height: 1.6em; }
+#lieux li { display: block; }
+#lieux small { display: block; }
+#lieux button { min-height: 34px; text-align: left; }
+@media (max-width: 860px) {
+  #vues { height: 58vh; }
+  #barre span { font-size: 13px; padding: 5px 8px; }
+}
+/* Habitants depuis 1876. */
+.pop { display: block; width: 100%; max-width: 480px; height: auto; margin: 12px 0 4px; }
+.pop path { fill: var(--bar); fill-opacity: .14; }
+.pop polyline { fill: none; stroke: var(--bar); stroke-width: 2; stroke-linejoin: round; }
+.pop circle { fill: var(--bar); stroke: var(--paper); stroke-width: 2; }
+.pop text { font-size: 14px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pop .n { font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }

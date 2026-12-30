@@ -72,6 +72,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/cout.js`, `js/projet.js` | Même page : coût par mois, louer ou acheter, prêt à taux zéro ; calculs testés, puis affichage |
 | `js/criteres.js`, `js/trouver.js` | Page « Trouver ma commune » : règles testées, puis affichage |
 | `js/reseaux.js`, `js/carte-reseaux.js`, `scripts/build-reseaux.mjs` | Page « Carte des réseaux » : catalogue et lecture testés, affichage, récolte |
+| `js/epoques.js`, `js/autrefois.js` | Page « Remonter le temps » : époques, lieux et adresse testés, deux cartes et leur barre |
+| `js/passe.js`, `scripts/build-population.mjs`, `scripts/histoire.mjs` | Population depuis 1876 : phrases et courbe communes à la carte et aux pages, récolte, section des pages |
 | `js/voisinage.js` | Rubrique « Trains et réseaux » de la fiche |
 | `js/plafond.js` | Communes où les loyers sont plafonnés, et phrase sur le recul de la côte |
 | `scripts/milieu.mjs` | Récolte par commune : sécurité, air, côte, mer, montagne, écoles |

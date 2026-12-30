@@ -82,3 +82,9 @@ Une commune convient si elle remplit tous les critères ; une valeur non publié
 Une commune a sa page à partir de 20 ventes de logements. Le prix en tête porte sur les douze derniers mois publiés, ou sur toute la période s'il y a moins de dix ventes sur un an.
 
 Ces pages sont lues par les moteurs de recherche. Les conditions de réutilisation de DVF (article R112 A-3 du livre des procédures fiscales) interdisent d'y rendre les ventes indexables ou les personnes identifiables : les pages ne contiennent que des statistiques, chacune fondée sur au moins dix ventes, sans adresse ni parcelle.
+
+## Population depuis 1876
+
+Les recensements sont ceux de l'INSEE, ramenés aux limites actuelles de chaque commune : une fusion n'y fait pas de marche. La définition a changé avec le temps (population totale jusqu'en 1954, sans doubles comptes jusqu'en 1999, municipale depuis) ; les longues tendances restent comparables, pas les petits écarts. La courbe demande au moins huit recensements et vingt habitants à son plus haut. L'évolution depuis 1968 n'est pas calculée sous 50 habitants à cette date, et le classement de la page « Explorer » ne retient que les communes de plus de 2 000 habitants.
+
+« Remonter le temps » montre, pour chaque époque, la population du recensement le plus proche, à dix ans près.
