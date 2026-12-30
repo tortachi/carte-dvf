@@ -1,5 +1,5 @@
 // Page « Préparer un achat » : ce logement mois par mois, louer ou acheter, prêt à taux zéro.
-import { energyCosts, incomeLimit, monthly, rentOrBuy, YEARS, zeroRate } from './cout.js';
+import { energyCosts, incomeLimit, monthly, rentOrBuy, resale, YEARS, zeroRate } from './cout.js';
 import { failed, indicators, json, list, nice, picker } from './communes.js';
 import { FEES, loan } from './pret.js';
 import { capped } from './plafond.js';
@@ -18,8 +18,15 @@ export const HOME = {
   hausse: 1,
   epargne: 2,
   entretien: 0.5,
+  usage: 'principale',
+  prixan: 0,
+  agence: 5,
 };
-export const HOME_CHOICES = { logis: ['appartement', 'maison'], dpe: ['', 'A', 'B', 'C', 'D', 'E', 'F', 'G'] };
+export const HOME_CHOICES = {
+  logis: ['appartement', 'maison'],
+  dpe: ['', 'A', 'B', 'C', 'D', 'E', 'F', 'G'],
+  usage: ['principale', 'autre'],
+};
 export const HOME_LIMITS = {
   taille: [9, 1000],
   charges: [0, 5000],
@@ -28,6 +35,8 @@ export const HOME_LIMITS = {
   hausse: [-5, 10],
   epargne: [0, 10],
   entretien: [0, 5],
+  prixan: [-5, 10],
+  agence: [0, 10],
 };
 const PRICES = [
   [-1, 'Si les prix baissent de 1 % par an'],
@@ -90,6 +99,11 @@ export function project({ state, number, choice, changed }) {
         number('epargne', 'Ce que rapporterait votre épargne (% par an)', { step: 0.1 }),
         number('entretien', 'Entretien (% du prix, par an)', { step: 0.1 }),
       ),
+    );
+    $('revendre-form').replaceChildren(
+      choice('usage', 'Ce logement sera', (v) => (v === 'autre' ? 'Loué ou autre' : 'Habité par vous')),
+      number('prixan', 'Hausse des prix (% par an)', { step: 0.5, value: String(state.prixan) }),
+      number('agence', 'Frais de vente (% du prix)', { step: 0.5 }),
     );
     aidForm();
   }
@@ -254,6 +268,63 @@ export function project({ state, number, choice, changed }) {
       cap ? h('p', {}, `${cap.text} `, h('a', { href: cap.url }, 'Voir les montants')) : '',
     );
   }
+  function showSale() {
+    const main = state.usage === 'principale',
+      after = [5, 10, 15],
+      all = after.map((y) => resale({ ...terms(), price: state.prix, growth: state.prixan, after: y, agency: state.agence, main })),
+      round = (v) => eur(Math.round(v / 100) * 100),
+      row = (label, f, strong) =>
+        h('tr', {}, h('th', { scope: 'row' }, label), ...all.map((r) => h('td', {}, strong ? h('b', {}, f(r)) : f(r)))),
+      ten = all[1];
+    $('revendre').replaceChildren(
+      h(
+        'p',
+        { class: 'verdict' },
+        ten.left < 0
+          ? h(
+              'span',
+              {},
+              'Après 10 ans, la vente ',
+              h('b', {}, `ne suffirait pas à solder le prêt : il manquerait ${round(-ten.left)}`),
+              '.',
+            )
+          : h(
+              'span',
+              {},
+              'Après 10 ans de mensualités, la vente vous laisserait ',
+              h('b', {}, round(ten.left)),
+              `, pour un apport de ${round(ten.own)}.`,
+            ),
+      ),
+      h(
+        'div',
+        { class: 'scroll' },
+        h(
+          'table',
+          {},
+          h('thead', {}, h('tr', {}, h('td', {}), ...after.map((y) => h('th', { scope: 'col' }, `${y} ans`)))),
+          h(
+            'tbody',
+            {},
+            row('Prix de vente', (r) => round(r.sale)),
+            row('Frais de vente', (r) => round(r.costs)),
+            row('Prêt à rembourser', (r) => round(r.owed + r.penalty)),
+            main ? '' : row('Impôt sur la plus-value', (r) => round(r.tax)),
+            row('Il vous reste', (r) => round(r.left), true),
+            row('Prix qui rend l’apport', (r) => round(r.floor)),
+          ),
+        ),
+      ),
+      h(
+        'p',
+        { class: 'note' },
+        main
+          ? 'La vente d’une résidence principale n’est pas imposée. '
+          : 'Impôt : 19 % et 17,2 % de prélèvements sociaux sur le gain, réduits à partir de la sixième année, avec les forfaits pour frais et travaux et la surtaxe au-delà de 50 000 €. Règles de 2026. La location meublée peut coûter plus cher. ',
+        'Le prêt comprend l’indemnité maximale de remboursement anticipé, qui se négocie. Les mensualités déjà payées, l’entretien et l’inflation ne sont pas comptés. Personne ne connaît les prix de demain : essayez aussi une baisse.',
+      ),
+    );
+  }
   const REFUSALS = {
     premier: () => 'Ce prêt est réservé à ceux qui n’ont pas été propriétaires de leur logement ces deux dernières années.',
     ancien: () =>
@@ -297,6 +368,7 @@ export function project({ state, number, choice, changed }) {
   let turn = 0;
   async function show() {
     const run = ++turn;
+    showSale();
     if (!state.lieu) {
       showMonth(null, null);
       showRent(null, null);
