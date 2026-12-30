@@ -259,13 +259,13 @@ const buyPage = () =>
     depth: 1,
     crumbs: [['Préparer un achat', null]],
     script: 'achat.js',
-    body: `<h1>Préparer un achat</h1><p>Votre prêt, ce que coûte vraiment un logement, les communes à votre portée et leur comparaison.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+    body: `<h1>Préparer un achat</h1><p>Commencez par le prêt, puis ouvrez l’outil qu’il vous faut.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <h2>Votre prêt</h2><div id="pret-form" class="form"></div><details id="revenus"></details><div id="pret" role="status"></div><p class="note">Le taux et l’assurance sont des exemples : remplacez-les par ceux de votre banque. Les frais d’acquisition varient selon le département et le prix. Ce calcul est une indication, pas une offre de prêt.</p>
-<h2>Le vrai coût par mois</h2><p>Un logement coûte plus que son prêt. Décrivez celui que vous visez.</p><div id="logis-form" class="form"></div><div id="mois" role="status"></div>
-<h2>Louer ou acheter ?</h2><div id="louer-form" class="form"></div><div id="louer" role="status"></div><details id="reglages"></details>
-<h2>Avez-vous droit au prêt à taux zéro ?</h2><p>L’État prête sans intérêts une partie de la somme à ceux qui achètent leur premier logement pour y vivre.</p><div id="aide-form" class="form"></div><div id="aide" role="status"></div><p class="note">Règles de 2026, à titre d’indication : une banque ou un <a href="https://www.anil.org/">conseiller de l’Adil</a> confirmera, gratuitement pour ce dernier. Ces réponses ne quittent pas votre appareil et ne sont pas gardées. <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10871">Lire la règle officielle</a></p>
-<h2>Où acheter à ce prix</h2><div id="ou-form" class="form"></div><div id="ou"></div>
-<h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
+<div class="folds outils"><details id="o-mois"><summary><span><h2>Le vrai coût par mois</h2><small>Avec l’énergie, les charges et la taxe foncière</small></span></summary><div id="logis-form" class="form"></div><div id="mois" role="status"></div></details>
+<details id="o-louer"><summary><span><h2>Louer ou acheter ?</h2><small>Quand acheter devient gagnant</small></span></summary><div id="louer-form" class="form"></div><div id="louer" role="status"></div><details id="reglages"></details></details>
+<details id="o-aide"><summary><span><h2>Le prêt à taux zéro</h2><small>Savoir si vous y avez droit, et pour combien</small></span></summary><p>L’État prête sans intérêts une partie de la somme à ceux qui achètent leur premier logement pour y vivre.</p><div id="aide-form" class="form"></div><div id="aide" role="status"></div><p class="note">Règles de 2026, à titre d’indication : une banque ou un <a href="https://www.anil.org/">conseiller de l’Adil</a> confirmera, gratuitement pour ce dernier. Ces réponses ne quittent pas votre appareil et ne sont pas gardées. <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10871">Lire la règle officielle</a></p></details>
+<details id="o-ou"><summary><span><h2>Où acheter à ce prix</h2><small>Les communes où votre budget suffit</small></span></summary><div id="ou-form" class="form"></div><div id="ou"></div></details>
+<details id="o-comparer"><summary><span><h2>Comparer des communes</h2><small>Jusqu’à trois, ligne par ligne</small></span></summary><div id="ajout" class="form"></div><div id="comparer"></div></details></div>`,
   });
 
 /** « deps » : [code, nom] des départements qui ont leur fichier, écrits dans la page pour que le formulaire s'affiche aussitôt. */

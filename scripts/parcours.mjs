@@ -523,6 +523,8 @@ const TRIPS = {
     });
     await p.click('texte=Comparer');
     await p.see(/Prix des maisons/, '#comparer');
+    assert.ok(await p.eval(() => document.querySelector('#o-comparer').open), 'outil déplié');
+    assert.ok(!(await p.eval(() => document.querySelector('#o-aide').open)), 'outil non demandé replié');
     await p.fill('#f-ajout', 'ajaccio');
     await p.key('Enter');
     await p.see(/Ajaccio Retirer/, '#comparer');
@@ -536,7 +538,11 @@ const TRIPS = {
   async 'louer ou acheter, coût par mois, taux zéro'({ p }) {
     await p.goto('acheter/#dpe=F&taille=100');
     await p.see(/Énergie : indiquez la commune/, '#mois');
+    await p.click('texte=Louer ou acheter');
     await p.see(/Indiquez la commune du logement/, '#louer');
+    await p.click('#louer button');
+    assert.equal(await p.eval(() => document.activeElement.id), 'f-lieu');
+    await p.click('texte=Le prêt à taux zéro');
     await p.fill('#f-lieu', 'ajaccio');
     await p.key('Enter');
     await p.see(/environ 300\s€.*moyenne de 40 diagnostics/s, '#mois');
