@@ -143,6 +143,8 @@ Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-po
 - [Pays de la Loire](https://transport.data.gouv.fr/datasets/arrets-horaires-et-circuits-des-lignes-de-transports-en-commun-en-pays-de-la-loire-gtfs-destineo-reseaux-aom-aleop-1) : Destineo
 - [Provence-Alpes-Côte d’Azur](https://transport.data.gouv.fr/datasets/reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone) : Aix-Marseille, Nice, Toulon, Cars Zou express, Cars Zou, Trains Marseille - Nice, Trains Zou, Avignon, Cannes, Antibes, Menton, Fréjus et Saint-Raphaël, Draguignan, Brignoles, Bandol, Arles, Manosque, Digne, Gap, Briançon, Cavaillon, Carpentras, Orange ; TER
 
+Au 30 décembre 2026, les serveurs des cars Mobigo et des bus d'Antibes refusent la connexion, et les horaires publiés pour Abbeville et Manosque sont périmés : ces réseaux manquent. Ils reviendront d'eux-mêmes dès que leurs fichiers seront lisibles.
+
 Le Rhône manque : le Grand Lyon ne donne les horaires de ses métros, trams et bus qu'aux titulaires d'un compte. En Corse, les horaires publiés sont périmés ou retirés. Dans les Hauts-de-France, les cars des départements sont publiés sans licence et ne sont pas repris. L'outre-mer reste à assembler.
 
 ## Ce qui manque, et pourquoi

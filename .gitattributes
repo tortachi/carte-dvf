@@ -4,3 +4,5 @@ data/** linguist-generated
 *.woff2 binary
 *.png binary
 *.webp binary
+fond/** linguist-generated
+*.pbf binary
