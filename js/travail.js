@@ -128,8 +128,7 @@ async function ways(work, communes) {
   }
   const known = await regions(),
     region = regionOf(known, work.at, communes);
-  if (!region)
-    throw Object.assign(new Error('région sans horaires'), { known: known.map((r) => r.nom + (r.sans ? ` (sauf ${r.sans})` : '')) });
+  if (!region) throw Object.assign(new Error('région sans horaires'), { away: true });
   const net = await timetable(region.id),
     { commutes } = await import('./horaires.js'),
     [w, s, e, n] = region.cadre,
@@ -156,8 +155,8 @@ async function look() {
   } catch (e) {
     console.warn('Trajets', e.message);
     if (run !== turn) return;
-    return e.known
-      ? say(`Les horaires des transports ne sont pas encore là pour cet endroit. Ils couvrent : ${e.known.join(', ')}. Ailleurs, choisissez la voiture ou la marche.`) // prettier-ignore
+    return e.away
+      ? say('Les horaires des transports manquent pour cet endroit. Choisissez la voiture ou la marche.')
       : say('Le calcul des trajets ne répond pas. ', h('button', { type: 'button', class: 'link', onclick: look }, 'Réessayer'));
   }
   if (run !== turn) return;

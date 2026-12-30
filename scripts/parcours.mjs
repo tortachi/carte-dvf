@@ -687,7 +687,7 @@ const TRIPS = {
     await p.see(/Ajaccio.*\d+ min : (à pied|Bus 1)/s, '#resultat');
     await p.see(/horaires du 12 janvier 2027/, '#resultat');
     await p.goto('travail/#a=48.85,2.35,30,transports&na=Paris');
-    await p.see(/ne sont pas encore là pour cet endroit\. Ils couvrent : Corse d’essai/, '#etat');
+    await p.see(/horaires des transports manquent pour cet endroit/, '#etat');
   },
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');
