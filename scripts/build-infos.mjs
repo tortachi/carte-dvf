@@ -27,6 +27,8 @@ export const mentions = () =>
 <h2>Données de ventes</h2>
 <p>Les ventes viennent des <a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees">Demandes de valeurs foncières</a>, publiées par la DGFiP sans le nom des acheteurs ni des vendeurs. Il est interdit de s’en servir pour identifier des personnes, ou de rendre les ventes trouvables par un moteur de recherche.</p>
 <p>Une erreur dans une vente se corrige auprès de l’administration, qui publie ces données.</p>
+<h2>Propriétaires des parcelles</h2>
+<p>La fiche d’une parcelle dit si elle appartient à une collectivité, un bailleur social, une société ou une association, d’après les <a href="https://www.data.gouv.fr/datasets/fichiers-des-locaux-et-des-parcelles-des-personnes-morales">fichiers des personnes morales</a> de la DGFiP. Ce fichier ne contient pas les particuliers. Le nom d’une société civile, d’une copropriété ou d’une succession n’est pas repris, car il peut désigner une famille. Pour faire retirer un nom, écrivez-nous.</p>
 <h2>Nous écrire</h2>
 <p><a href="${REPORT}">Signalez une erreur ou posez une question</a> sur GitHub, avec un compte gratuit. Votre message y est public.</p>
 <h2>Réutiliser le site</h2>

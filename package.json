@@ -19,6 +19,7 @@
     "data:transports": "node scripts/build-transports.mjs",
     "data:immeubles": "node scripts/build-immeubles.mjs",
     "data:autour": "node scripts/build-autour.mjs",
+    "data:proprietaires": "node scripts/build-proprietaires.mjs",
     "pages": "node scripts/build-pages.mjs",
     "partage": "node scripts/build-partage.mjs",
     "infos": "node scripts/build-infos.mjs",

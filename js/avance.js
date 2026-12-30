@@ -7,6 +7,7 @@ export const sheet = () =>
     import('./logement.js'),
     import('./terrain.js'),
     import('./quotidien.js'),
+    import('./proprietaire.js'),
     import('./risques.js'),
     import('./catnat.js'),
     import('./dangers.js'),

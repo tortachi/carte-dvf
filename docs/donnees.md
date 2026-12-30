@@ -64,6 +64,12 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 À la publication, `npm run pages` découpe ces indicateurs dans `data/indicateurs/` : un résumé national, un fichier par département et un par thème. Le navigateur ne lit que ceux de l'écran affiché.
 
+## Propriétaires des parcelles
+
+`scripts/build-proprietaires.mjs` lit chaque mois les [parcelles des personnes morales](https://www.data.gouv.fr/datasets/fichiers-des-locaux-et-des-parcelles-des-personnes-morales) de la DGFiP (Licence Ouverte 2.0, une édition par an, situation au 1er janvier). Les particuliers, les entrepreneurs individuels, les sociétés à une seule personne et presque toutes les copropriétés n'y sont pas.
+
+Des noms de personnes y restent pourtant. Celui d'une société civile (SCI, groupement agricole ou forestier), d'une copropriété, d'une indivision ou d'une succession n'est jamais repris, seulement sa forme. Sans numéro d'entreprise, un nom n'est repris que s'il commence par celui d'un groupement (« Syndicat… », « Association… »).
+
 ## Autour d'un logement
 
 `scripts/build-autour.mjs` lit chaque mois :

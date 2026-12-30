@@ -181,7 +181,7 @@ const TRIPS = {
     await p.click('.sales button');
     const facts = await p.until('résumés de la fiche', () => {
       const l = [...document.querySelectorAll('.context summary')].map((s) => [...s.children].map((x) => x.textContent));
-      return l.length === 14 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
+      return l.length === 15 && !l.some(([, f]) => f === '…') && Object.fromEntries(l);
     });
     assert.equal(facts.Urbanisme, 'zone UB, 1 contrainte');
     assert.equal(facts['Risques connus'], '1 risque connu');
@@ -190,6 +190,7 @@ const TRIPS = {
     assert.equal(facts['Champs et friches'].length > 0, true);
     assert.match(facts['Écoles'], /^école à /);
     assert.equal(facts['Bâtiment'], 'vers 1965');
+    assert.equal(facts['Propriétaire'], 'particulier ou copropriété');
     await p.click('texte=Écoles');
     await p.see(/Collège public de secteur : Collège Fesch\..*brevet 2025 : 88 % de réussite, 2 points au-dessus/, '.context');
     assert.match(facts['Trains et réseaux'], /^voie ferrée à \d+/);

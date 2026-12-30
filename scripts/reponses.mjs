@@ -33,6 +33,8 @@ export const SAMPLES = {
   '/data/reseaux/remontees.json': '[[2,87200,419100,100,100]]',
   '/data/reseaux/aeroports.json': '[[87700,419100,2,"Aéroport d’essai"]]',
   '/data/reseaux/eoliennes.json': '[[87600,419400,150]]',
+  // Aucune parcelle d'Ajaccio dans cet exemple : la fiche dit « particulier ou copropriété ».
+  '/data/proprios/2A/2A004.json.gz': '[2026,[[4,"COMMUNE D’AJACCIO","COM"]],{}]',
   '/data/population/2A.json': JSON.stringify({
     years: [1936, 1954, 1962, 1968, 1975, 1982, 1990, 1999, 2010, 2025],
     com: { '2A004': [25542, 28109, 33642, 43438, 49065, 54089, 58949, 52880, 65542, 76706] },
