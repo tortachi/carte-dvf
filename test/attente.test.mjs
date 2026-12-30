@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitted, FRANCE, WaitingMap } from '../js/attente.js';
+import { fitted, FRANCE, margins, WaitingMap } from '../js/attente.js';
 
 const box = { clientWidth: 800, clientHeight: 600 };
 test('carte d’attente : part de l’adresse, ou de la France entière', () => {
@@ -34,4 +34,16 @@ test('cadre : la marge éloigne, le centre suit la projection', () => {
     far = fitted([0, 40, 10, 50], 800, 600, { padding: 100 });
   assert.ok(far.zoom < near.zoom);
   assert.ok(near.center[1] > 45 && near.center[1] < 45.5);
+});
+test('France entière : sur grand écran, la Corse reste à gauche de l’échelle ; sur téléphone, toute la largeur sert', () => {
+  for (const [w, hh] of [[880, 800], [1500, 900], [390, 844]]) { // prettier-ignore
+    const m = new WaitingMap({ clientWidth: w, clientHeight: hh }, null, () => {}),
+      world = 512 * 2 ** m.zoom,
+      y = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)), // projection exacte : getBounds() l'arrondit
+      px = (lon) => w / 2 + ((lon - m.center[0]) / 360) * world,
+      py = (lat) => hh / 2 + ((y(m.center[1]) - y(lat)) / (2 * Math.PI)) * world;
+    assert.ok(px(-5.2) > -1 && px(9.6) < w - margins(w).right + 1, `${w} px : de ${px(-5.2)} à ${px(9.6)}`);
+    assert.ok(py(51.1) > -1 && py(41.3) < hh + 1, `${hh} px : de ${py(51.1)} à ${py(41.3)}`);
+  }
+  assert.equal(margins(390).right, 0);
 });

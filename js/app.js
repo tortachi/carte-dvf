@@ -1,5 +1,5 @@
 // Démarrage.
-import { FRANCE, WaitingMap, ZOOMS } from './attente.js';
+import { FRANCE, margins, WaitingMap, ZOOMS } from './attente.js';
 import { $, h, untip } from './ui.js';
 import { isLocal, readHash, setMap, state, writeHash } from './etat.js';
 import { communes, firstSales, loadVisible, national, rescan, status } from './donnees.js';
@@ -84,7 +84,7 @@ async function drawMap(wait, at, located) {
     map = new gl.Map({
       container: 'map',
       style: { version: 8, sources: {}, layers: [] },
-      ...(at || wait.moved ? { center: wait.center, zoom: wait.zoom } : { bounds: FRANCE }),
+      ...(at || wait.moved ? { center: wait.center, zoom: wait.zoom } : { bounds: FRANCE, fitBoundsOptions: { padding: margins($('map').clientWidth) } }),
       ...ZOOMS,
       locale: {
         'NavigationControl.ZoomIn': 'Zoomer',

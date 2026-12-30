@@ -6,18 +6,26 @@ export const FRANCE = [
   [-5.2, 41.3],
   [9.6, 51.1],
 ];
+/** Marges autour de la France : sur grand écran, l'échelle et les sources, en bas à droite, ne couvrent pas la Corse. */
+export const margins = (w) => ({ top: 0, bottom: 0, left: 0, right: w > 700 ? 120 : 0 });
 export const ZOOMS = { minZoom: 4, maxZoom: 19.5 };
 const clamp = (z, low = ZOOMS.minZoom, high = ZOOMS.maxZoom) => Math.min(high, Math.max(low, z));
 const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
   back = (y) => (360 / Math.PI) * Math.atan(Math.exp(y)) - 90;
 
-/** Position qui fait tenir un cadre dans une carte de w sur hh pixels. */
+/** Position qui fait tenir un cadre dans une carte de w sur hh pixels. « padding » : un nombre, ou une marge par côté. */
 export function fitted(box, w, hh, { padding = 0, minZoom, maxZoom } = {}) {
   const [west, south, east, north] = box.flat(),
     [lo, hi] = [mercator(south), mercator(north)],
-    wide = Math.max(1, w - 2 * padding) / (((east - west) / 360) * 512),
-    tall = Math.max(1, hh - 2 * padding) / (((hi - lo) / (2 * Math.PI)) * 512);
-  return { center: [(west + east) / 2, back((lo + hi) / 2)], zoom: clamp(Math.log2(Math.min(wide, tall)), minZoom, maxZoom) };
+    { top, bottom, left, right } = typeof padding === 'number' ? { top: padding, bottom: padding, left: padding, right: padding } : padding,
+    wide = Math.max(1, w - left - right) / (((east - west) / 360) * 512),
+    tall = Math.max(1, hh - top - bottom) / (((hi - lo) / (2 * Math.PI)) * 512),
+    zoom = clamp(Math.log2(Math.min(wide, tall)), minZoom, maxZoom),
+    world = 512 * 2 ** zoom;
+  return {
+    center: [(west + east) / 2 + (((right - left) / 2) * 360) / world, back((lo + hi) / 2 + (((top - bottom) / 2) * 2 * Math.PI) / world)],
+    zoom,
+  };
 }
 
 export class WaitingMap {
@@ -27,7 +35,7 @@ export class WaitingMap {
     this.onmove = moved;
     this.moved = false; // la vraie carte doit-elle reprendre cette position ?
     this.canvas = { style: {} };
-    Object.assign(this, at ?? fitted(FRANCE, container.clientWidth, container.clientHeight));
+    Object.assign(this, at ?? fitted(FRANCE, container.clientWidth, container.clientHeight, { padding: margins(container.clientWidth) }));
     this.zoom = clamp(this.zoom);
   }
   getZoom() {
