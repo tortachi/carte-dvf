@@ -4,6 +4,9 @@ import { chain, packed, plant, railway, reactors, voltage } from '../scripts/bui
 import { NETS, pipesAt, readView, shapes, unpack, writeView } from '../js/reseaux.js';
 import { nearest, reachOf, track } from '../js/voisinage.js';
 import { centre } from '../js/direct.js';
+import { shell } from '../scripts/build-pages.mjs';
+import { networkPage } from '../scripts/explorer.mjs';
+import { existsSync } from 'node:fs';
 import * as points from '../js/points.js';
 
 test('réseaux : les tronçons qui se suivent forment une ligne, sauf à un embranchement', () => {
@@ -110,4 +113,9 @@ test('trains et réseaux : le résumé ne signale que ce qui est vraiment proche
   assert.deepEqual(said({ train: 301, post: 101, plant: 501 }), []);
   assert.equal(said({ train: 120, post: 0, plant: 400 }).length, 3);
   assert.deepEqual(said({ train: null, post: undefined, plant: undefined }), []);
+});
+test('réseaux : la page n’annonce que des fichiers qui existent', () => {
+  const files = [...shell(networkPage()).matchAll(/modulepreload" href="\.\.\/([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(files.includes('vendor/maplibre-gl.mjs'));
+  for (const f of files) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
 });

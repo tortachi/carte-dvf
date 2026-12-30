@@ -100,7 +100,9 @@ export const POLICY = `default-src 'self'; script-src 'self' 'sha256-${createHas
 /** Tous les modules d'une page, annoncés d'emblée : sans cela, le navigateur les découvre un niveau après l'autre. */
 const SCRIPT = '<script type="module" src="../../js/ville.js"></script>'; // image à partager, explication des chiffres
 const modules = (script) =>
-  [...sources(new URL(`../js/${script}`, import.meta.url))].map((f) => f.split('/').pop()).filter((f) => f !== script);
+  [...sources(new URL(`../js/${script}`, import.meta.url))]
+    .map((f) => f.split('/').slice(-2).join('/'))
+    .filter((f) => f !== `js/${script}`);
 export function shell({
   title,
   description,
@@ -145,7 +147,7 @@ ${styles.map((f) => `<link rel="stylesheet" href="${up}${f}">\n`).join('')}<link
       ? `\n<script type="module" src="${up}js/${script}"></script>\n<script type="module" src="${up}js/horsligne.js"></script>${modules(
           script,
         )
-          .map((f) => `\n<link rel="modulepreload" href="${up}js/${f}">`)
+          .map((f) => `\n<link rel="modulepreload" href="${up}${f}">`)
           .join('')}`
       : ''
   }${data.map((f) => `\n<link rel="preload" as="fetch" crossorigin href="${up}${f}">`).join('')}
