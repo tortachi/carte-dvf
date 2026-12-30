@@ -38,7 +38,8 @@ function worker(others = {}) {
       if (!box.online) throw new Error('hors ligne');
       asked.push(key(r));
       if (box.mute) await box.mute;
-      const answer = { ok: true, from: 'réseau', clone: () => ({ from: 'copie' }) };
+      const status = box.status ?? 200,
+        answer = { ok: status < 400, status, from: 'réseau', clone: () => ({ from: 'copie' }) };
       return answer;
     },
   });
@@ -64,6 +65,15 @@ test('hors connexion : le programme est lu sur l’appareil, les données au ré
   w.box.online = false;
   assert.equal((await w.get('data/stats.json')).from, 'copie');
   await assert.rejects(w.get('data/jamais-lu.json'), /hors ligne/);
+});
+test('site en panne : la copie sert à la place de l’erreur, mais une page absente reste absente', async () => {
+  const w = worker();
+  await w.get('data/stats.json');
+  w.box.status = 503;
+  assert.equal((await w.get('data/stats.json')).from, 'copie');
+  assert.equal((await w.get('data/jamais-lu.json')).status, 503);
+  w.box.status = 404;
+  assert.equal((await w.get('data/stats.json')).status, 404);
 });
 test('réseau qui cale : la copie sert sans attendre, et la réponse tardive est gardée', async () => {
   const w = worker();

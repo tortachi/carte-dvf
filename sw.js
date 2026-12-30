@@ -49,7 +49,8 @@ async function fromNetwork(request, wait) {
   let timer;
   const late = new Promise((ok) => (timer = setTimeout(ok, mute ? 300 : PATIENCE)));
   try {
-    return await Promise.race([net, late.then(async () => ((mute = true), (await copy()) ?? net))]);
+    const r = await Promise.race([net, late.then(async () => ((mute = true), (await copy()) ?? net))]);
+    return r.status >= 500 ? ((await copy()) ?? r) : r; // site en panne : la copie vaut mieux qu'une erreur
   } catch (e) {
     const kept = await copy();
     if (kept) return kept;

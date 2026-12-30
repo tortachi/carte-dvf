@@ -90,6 +90,18 @@ export const nearby = async (at, id, mark) => {
   ];
 };
 
+let drawnBy = null; // boutons dont la zone est sur la carte : fonction qui les relâche
+let heard = false;
+/** Une seule écoute pour toutes les fiches : une par fiche les garderait toutes en mémoire. */
+function hear() {
+  if (heard) return;
+  heard = true;
+  document.addEventListener('trajet', ({ detail }) => {
+    if (detail) return;
+    drawnBy?.();
+    drawnBy = null;
+  });
+}
 /** Dessine sur la carte la zone accessible en 15 minutes, ou l'efface. */
 function reach(at) {
   const out = h('p', { class: 'sub', role: 'status' }),
@@ -99,14 +111,13 @@ function reach(at) {
     ];
   let on = null,
     run = 0;
-  document.addEventListener('trajet', ({ detail }) => {
-    if (!detail && on) {
-      on = null;
-      run++;
-      out.textContent = '';
-      buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    }
-  });
+  hear();
+  const release = () => {
+    on = null;
+    run++;
+    out.textContent = '';
+    buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  };
   const buttons = modes.map(([mode, label]) =>
     h(
       'button',
@@ -123,12 +134,15 @@ function reach(at) {
             document.dispatchEvent(new CustomEvent('trajet', { detail: null }));
             return;
           }
+          if (drawnBy !== release) drawnBy?.();
+          drawnBy = release;
           out.textContent = 'Calcul en cours…';
           try {
             const { geometry } = await json(
               `${GEO}/navigation/isochrone?resource=bdtopo-valhalla&point=${at.join()}&costType=time&costValue=15&timeUnit=minute&profile=${mode}&crs=EPSG:4326&geometryFormat=geojson`,
             );
             if (mine !== run) return;
+            if (out.isConnected === false) return release(); // fiche quittée entre-temps : sa zone n'a plus lieu d'être
             const km = surface(geometry);
             out.textContent = `Zone dessinée sur la carte : ${km < 10 ? km.toFixed(1).replace('.', ',') : n0(km)} km².`;
             document.dispatchEvent(new CustomEvent('trajet', { detail: geometry }));

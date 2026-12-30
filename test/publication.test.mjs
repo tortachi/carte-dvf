@@ -35,6 +35,7 @@ test('publication : un envoi direct passe les contrôles d’une PR', () => {
   const read = (f) => readFileSync(new URL(`.github/workflows/${f}`, root), 'utf8');
   assert.match(read('deploy.yml'), /uses: \.\/\.github\/workflows\/test\.yml/);
   assert.match(read('deploy.yml'), /deploy:\n    needs: controle\n/);
+  assert.match(read('deploy.yml'), /needs\.controle\.result == 'success' \|\| needs\.controle\.result == 'skipped'/);
   for (const x of ['workflow_call', 'npm test', 'npm run lint', 'npm run parcours']) assert.ok(read('test.yml').includes(x), x);
 });
 test('récolte : pannes signalées, familles incomplètes non gardées', () => {
