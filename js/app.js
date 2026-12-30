@@ -84,7 +84,9 @@ async function drawMap(wait, at, located) {
     map = new gl.Map({
       container: 'map',
       style: { version: 8, sources: {}, layers: [] },
-      ...(at || wait.moved ? { center: wait.center, zoom: wait.zoom } : { bounds: FRANCE, fitBoundsOptions: { padding: margins($('map').clientWidth) } }),
+      ...(at || wait.moved
+        ? { center: wait.center, zoom: wait.zoom }
+        : { bounds: FRANCE, fitBoundsOptions: { padding: margins($('map').clientWidth) } }),
       ...ZOOMS,
       locale: {
         'NavigationControl.ZoomIn': 'Zoomer',

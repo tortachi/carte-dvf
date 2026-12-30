@@ -36,7 +36,12 @@ test('cadre : la marge éloigne, le centre suit la projection', () => {
   assert.ok(near.center[1] > 45 && near.center[1] < 45.5);
 });
 test('France entière : sur grand écran, la Corse reste à gauche de l’échelle ; sur téléphone, toute la largeur sert', () => {
-  for (const [w, hh] of [[880, 800], [1500, 900], [390, 844]]) { // prettier-ignore
+  for (const [w, hh] of [
+    [880, 800],
+    [1500, 900],
+    [390, 844],
+  ]) {
+    // prettier-ignore
     const m = new WaitingMap({ clientWidth: w, clientHeight: hh }, null, () => {}),
       world = 512 * 2 ** m.zoom,
       y = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)), // projection exacte : getBounds() l'arrondit
