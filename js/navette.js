@@ -41,7 +41,16 @@ export function within(communes, ways, { type = 'logement', budget = 0 } = {}) {
   return out;
 }
 /** Région dont les horaires couvrent un point, d'après data/transports/regions.json. */
-export const regionOf = (regions, [x, y]) => regions.find(({ cadre: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n) ?? null;
+export function regionOf(regions, [x, y], communes) {
+  let near = null,
+    best = 0.2 ** 2; // une vingtaine de kilomètres : au-delà, on est en mer ou à l'étranger
+  for (const c of communes) {
+    const d = c[3] === null ? 1 : ((c[3] - x) * Math.cos((y * Math.PI) / 180)) ** 2 + (c[4] - y) ** 2;
+    if (d < best) [near, best] = [c, d];
+  }
+  const dep = near?.[1].slice(0, near[1].startsWith('97') ? 3 : 2);
+  return regions.find((r) => r.deps.includes(dep)) ?? null;
+}
 
 /** Bornes qui partagent les prix en cinq parts égales. */
 export function fifths(found) {
