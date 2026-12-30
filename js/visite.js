@@ -1,5 +1,5 @@
 // « Ce bien est-il au bon prix ? » : place du prix demandé parmi les ventes voisines, puis quoi vérifier avant de s'engager.
-import { below } from './estimer.js';
+import { below, ENERGY } from './estimer.js';
 import { eur, h, n0 } from './ui.js';
 import { roundPrice } from './rapport.js';
 
@@ -59,6 +59,63 @@ export function verdict(o) {
       'Comparez le prix sans les frais de notaire, ni les honoraires d’agence s’ils sont à la charge de l’acheteur : les prix publiés ne les comptent pas.',
     ),
   );
+}
+
+/** Prix de la même maison dans une autre classe énergie, et son écart avec la classe D, en %. */
+export function byClass({ mid, subject }, letter) {
+  const middle = mid / Math.exp(ENERGY[subject.energy] ?? 0),
+    price = middle * Math.exp(ENERGY[letter]);
+  return { price, part: Math.round((Math.exp(ENERGY[letter]) - 1) * 100) };
+}
+/** Une passoire se dit tout de suite ; le reste attend dans sa rubrique. */
+export function leaky(o) {
+  const { kind, energy } = o.subject;
+  if (kind !== 'maison' || !['F', 'G'].includes(energy)) return null;
+  const { price, part } = byClass(o, energy),
+    gap = roundPrice(byClass(o, 'D').price) - roundPrice(price); // les mêmes prix que dans le tableau
+  return h(
+    'p',
+    {},
+    h('b', {}, `Classée ${energy}, cette maison vaut environ ${-part}\u00a0% de moins`),
+    ` que la même en classe D, soit environ ${eur(gap)}. L’estimation en tient compte. Comparez cette somme au prix des travaux avant de négocier.`,
+  );
+}
+export function classTable(o) {
+  if (o.subject.kind !== 'maison')
+    return [
+      h(
+        'p',
+        {},
+        'Pour les appartements, les ventes ne montrent pas d’écart assez régulier entre les classes pour le chiffrer. Un logement classé F ou G reste plus cher à chauffer, et sa location est limitée.',
+      ),
+    ];
+  return [
+    h(
+      'table',
+      {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Classe'), h('th', {}, 'Prix estimé'), h('th', {}, 'Écart'))),
+      h(
+        'tbody',
+        {},
+        Object.keys(ENERGY).map((k) => {
+          const { price, part } = byClass(o, k),
+            here = k === o.subject.energy;
+          return h(
+            'tr',
+            {},
+            h('td', {}, here ? h('b', {}, `${k}, cette maison`) : k),
+            h('td', {}, eur(roundPrice(price))),
+            h('td', {}, part ? `${part > 0 ? '+' : '−'}${Math.abs(part)}\u00a0%` : ''),
+          );
+        }),
+      ),
+    ),
+    h(
+      'p',
+      { class: 'note' },
+      `Écarts moyens mesurés sur les ventes de maisons en France, par rapport à la classe D.${o.subject.energy ? '' : ' Classe inconnue : le prix estimé est supposé proche de la classe D.'}`,
+    ),
+  ];
 }
 
 const official = (id, text) => ({ text, href: `https://www.service-public.gouv.fr/particuliers/vosdroits/${id}` });

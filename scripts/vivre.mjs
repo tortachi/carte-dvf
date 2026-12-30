@@ -1,5 +1,6 @@
 // Page d'une commune : les indicateurs publics, comparés à la France.
 import { grouped } from '../js/indicators.js';
+import { capped, COAST } from '../js/plafond.js';
 import { plural } from '../js/ui.js';
 import { esc, table } from './html.mjs';
 
@@ -23,17 +24,23 @@ export function digest(list) {
   return plural(list.length, 'chiffre');
 }
 /** « title » : « à Bordeaux », déjà en HTML. Rien sans indicateurs. */
-export const livingSection = ({ rows, abc }, title) =>
-  rows.length
-    ? `<h2>Vivre ${title}</h2>${abc ? `<p>${esc(abc)}</p>` : ''}<div class="folds">${grouped(rows)
-        .map(
-          ([g, list]) =>
-            `<details><summary>${esc(g)}<small>${esc(digest(list))}</small></summary>${table(
-              ['Indicateur', 'Ici', 'France'],
-              list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]),
-            )}</details>`,
-        )
-        .join(
-          '',
-        )}</div><p class="note">Touchez le nom d’un chiffre pour savoir ce qu’il veut dire. La colonne France donne la commune où vit le Français médian.</p>`
-    : '';
+export const livingSection = ({ rows, abc, coast }, title, code) => {
+  if (!rows.length) return '';
+  const cap = capped(code),
+    more = [
+      abc && `<p>${esc(abc)}</p>`,
+      coast && `<p><b>Recul de la côte.</b> ${esc(COAST)}</p>`,
+      cap && `<p><b>Loyers plafonnés.</b> ${esc(cap.text)} <a href="${cap.url}">Voir les montants</a></p>`,
+    ];
+  return `<h2>Vivre ${title}</h2>${more.filter(Boolean).join('')}<div class="folds">${grouped(rows)
+    .map(
+      ([g, list]) =>
+        `<details><summary>${esc(g)}<small>${esc(digest(list))}</small></summary>${table(
+          ['Indicateur', 'Ici', 'France'],
+          list.map((r) => [`${esc(r.label)}${r.year ? ` <small>${r.year}</small>` : ''}`, esc(r.value), esc(r.france)]),
+        )}</details>`,
+    )
+    .join(
+      '',
+    )}</div><p class="note">Touchez le nom d’un chiffre pour savoir ce qu’il veut dire. La colonne France donne la commune où vit le Français médian.</p>`;
+};

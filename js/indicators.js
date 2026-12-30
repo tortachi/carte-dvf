@@ -198,6 +198,13 @@ export const THEMES = {
     note: 'Ce que la commune doit encore rembourser, divisé par le nombre d’habitants.',
     src: 'Observatoire des finances locales (OFGL)',
   },
+  pm25: {
+    label: 'Particules fines dans l’air',
+    legend: 'Particules fines, en microgrammes par m³',
+    f: (x) => `${d1(x)} µg/m³`,
+    note: 'Quantité moyenne sur l’année des particules les plus fines (PM2,5), qui pénètrent dans les poumons. L’Organisation mondiale de la santé conseille de rester sous 5, l’Europe imposera 10 en 2030. Estimation pour l’air de la commune : près d’une grande route, il y en a plus.',
+    src: 'Ineris et ministère de la Transition écologique',
+  },
   dens: {
     label: 'Densité de population',
     legend: 'Habitants par km²',
@@ -214,14 +221,32 @@ export const PROFILE = {
   'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
   Habitants: ['pop', 'evol', 'dens', 'rev', 'pauv', 'chom'],
   'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
-  'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'fibre', 'eau', 'ets', 'crea'],
-  'Énergie et climat': ['conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
+  'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'ecole', 'fibre', 'eau', 'ets', 'crea'],
+  'Énergie et climat': ['pm25', 'conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
   'Risques naturels': ['argile', 'inond', 'submer'],
-  Sécurité: ['camb'],
+  Sécurité: ['camb', 'vols', 'viol', 'degr', 'vehi'],
 };
 /** Ce qu'un acheteur regarde d'abord ; le reste est rangé par rubrique. */
 const KEY = ['tend', 'loyA', 'tfb', 'camb', 'med', 'inond'];
+const CRIME =
+  'Faits enregistrés par la police et la gendarmerie en un an, pour 1 000 habitants. Là où il passe beaucoup de monde, le chiffre monte : les victimes n’habitent pas toutes la commune. Il n’est pas publié quand les faits sont trop rares.';
 export const EXTRA = {
+  vols: { label: 'Vols sans violence pour 1 000 habitants', f: d1, note: CRIME, src: 'Ministère de l’Intérieur' },
+  viol: {
+    label: 'Violences hors de la famille pour 1 000 habitants',
+    f: d1,
+    note: `Coups et blessures, hors du cadre familial. ${CRIME}`,
+    src: 'Ministère de l’Intérieur',
+  },
+  degr: { label: 'Dégradations pour 1 000 habitants', f: d1, note: CRIME, src: 'Ministère de l’Intérieur' },
+  vehi: { label: 'Vols dans les voitures pour 1 000 habitants', f: d1, note: CRIME, src: 'Ministère de l’Intérieur' },
+  ecole: {
+    label: 'Écoles maternelles et élémentaires',
+    f: n0,
+    solo: true,
+    note: 'Écoles ouvertes dans la commune, publiques et privées.',
+    src: 'Ministère de l’Éducation nationale',
+  },
   pop: { label: 'Habitants', f: n0, solo: true, note: 'Habitants recensés dans la commune.', src: 'INSEE' },
   pauv: {
     label: 'Taux de pauvreté',
@@ -435,6 +460,7 @@ export class Indicators {
       abc: ABC[abc],
       radon: this.value('radon', code),
       small: !!this.value('pvd', code),
+      coast: !!this.value('cote', code),
     };
   }
 }

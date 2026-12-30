@@ -4,6 +4,7 @@ import { grouped } from './indicators.js';
 import { explained, told } from './comprendre.js';
 import { uncovered } from './couverture.js';
 import { depOf, of, pagePath } from './pages.js';
+import { capped, COAST } from './plafond.js';
 import { imageButton, townImage } from './partager.js';
 import { state } from './etat.js';
 import { deps, indic, national, portrait, waiting } from './donnees.js';
@@ -61,7 +62,8 @@ export function communeView() {
       h('h2', {}, 'Portrait de la commune'),
       h('p', { class: 'sub' }, ready === null ? 'Chargement…' : 'Les indicateurs communaux ne sont pas disponibles.'),
     );
-  const { rows, abc, radon, small, page: has, wines } = indic.profile(p.code),
+  const { rows, abc, radon, small, coast, page: has, wines } = indic.profile(p.code),
+    cap = capped(p.code),
     dep = deps?.[depOf(p.code)]?.name,
     page = has;
   return h(
@@ -87,6 +89,15 @@ export function communeView() {
         ),
       ),
     ),
+    coast && h('p', {}, h('b', {}, 'Recul de la côte. '), COAST),
+    cap &&
+      h(
+        'p',
+        {},
+        h('b', {}, 'Loyers plafonnés. '),
+        `${cap.text} `,
+        h('a', { href: cap.url, target: '_blank', rel: 'noopener' }, 'Voir les montants'),
+      ),
     small && h('p', {}, h('b', {}, 'Petite ville de demain. '), 'L’État aide la commune à rénover son centre.'),
     wines.length > 0 &&
       h(

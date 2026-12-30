@@ -1,6 +1,7 @@
 // Page « Préparer un achat » : prêt, communes à portée, comparaison.
 import { h, n0, eur, eurm2, m2, plural } from './ui.js';
 import { failed, indicators, link, list, nice, picker } from './communes.js';
+import { HOME, HOME_CHOICES, HOME_LIMITS, project } from './projet.js';
 import { FEES, loan, maxPrice, reachable, TYPES } from './pret.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ const DEFAULTS = {
   autour: '',
   rayon: 30,
   tri: 'proche',
+  ...HOME,
 };
 const CHOICES = {
   duree: [10, 15, 20, 25, 27],
@@ -23,8 +25,9 @@ const CHOICES = {
   type: Object.keys(TYPES),
   rayon: [10, 30, 60, 100, 2000],
   tri: ['proche', 'surface', 'ventes'],
+  ...HOME_CHOICES,
 };
-const LIMITS = { prix: [1000, 1e8], apport: [0, 1e8], taux: [0, 20], assurance: [0, 5], surface: [1, 1000] };
+const LIMITS = { prix: [1000, 1e8], apport: [0, 1e8], taux: [0, 20], assurance: [0, 5], surface: [1, 1000], ...HOME_LIMITS };
 const state = { ...DEFAULTS },
   LAST = 3;
 let compared = [],
@@ -65,10 +68,10 @@ const number = (key, label, attrs = {}) =>
       inputmode: 'decimal',
       min: LIMITS[key][0],
       max: LIMITS[key][1],
-      value: state[key],
+      value: DEFAULTS[key] === 0 ? state[key] || '' : state[key], // zéro : à remplir, si l'on veut
       ...attrs,
       oninput: (e) => {
-        const v = e.target.valueAsNumber,
+        const v = DEFAULTS[key] === 0 && e.target.value === '' && !e.target.validity.badInput ? 0 : e.target.valueAsNumber,
           ok = v >= LIMITS[key][0] && v <= LIMITS[key][1];
         e.target.setAttribute('aria-invalid', String(!ok));
         if (ok) {
@@ -95,6 +98,7 @@ const choice = (key, label, names) =>
       CHOICES[key].map((v) => h('option', { value: v, selected: v === state[key] }, names(v))),
     ),
   );
+const house = project({ state, number, choice, changed: () => changed() });
 /* ---------- Prêt ---------- */
 const terms = () => ({ down: state.apport, years: state.duree, rate: state.taux, insurance: state.assurance, fees: FEES[state.bien] });
 const income = { income: '', debts: '' };
@@ -446,14 +450,17 @@ function changed() {
   timer = setTimeout(() => {
     writeHash();
     showWhere();
+    house.show();
     if (compared.length) showCompare();
   }, 200);
 }
 function draw() {
   readHash();
   loanForm();
+  house.form();
   whereForm();
   showLoan();
+  house.show();
   showWhere();
   showCompare();
 }
