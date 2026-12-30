@@ -230,7 +230,8 @@ export const PROFILE = {
   'Marché et logement': ['tend', 'loyA', 'loyM', 'rendement', 'vac', 'constr', 'mais', 'piec', 'anc', 'neuf', 'prop', 'hlm', 'sec'],
   Habitants: ['pop', 'evol', 'p68', 'dens', 'rev', 'pauv', 'chom'],
   'Impôts et finances': ['tfb', 'teom', 'surtaxe', 'sejour', 'dette'],
-  'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'ecole', 'fibre', 'eau', 'ets', 'crea'],
+  'Santé et services': ['med', 'dent', 'inf', 'kine', 'sf', 'ecole', 'fibre', 'ets', 'crea'],
+  'Eau du robinet': ['eau', 'nitr', 'pest', 'pfas', 'dur'],
   'Énergie et climat': ['pm25', 'conso', 'gaz', 'pass', 'temp', 'chaud', 'gel', 'pluie'],
   'Risques naturels': ['argile', 'inond', 'submer'],
   Sécurité: ['camb', 'vols', 'viol', 'degr', 'vehi'],
@@ -239,6 +240,9 @@ export const PROFILE = {
 const KEY = ['tend', 'loyA', 'tfb', 'camb', 'med', 'inond'];
 const CRIME =
   'Faits enregistrés par la police et la gendarmerie en un an, pour 1 000 habitants. Là où il passe beaucoup de monde, le chiffre monte : les victimes n’habitent pas toutes la commune. Il n’est pas publié quand les faits sont trop rares.';
+/** Une quantité mesurée dans l'eau ; zéro : sous le seuil de mesure. */
+const traces = (unit, digits) => (x) => (x === 0 ? 'non détectés' : `${x.toFixed(digits).replace('.', ',')} ${unit}`);
+const WATER = 'Moyenne des analyses de l’année sur les réseaux de la commune : une rue peut dépendre d’un seul d’entre eux.';
 export const EXTRA = {
   vols: { label: 'Vols sans violence pour 1 000 habitants', f: d1, note: CRIME, src: 'Ministère de l’Intérieur' },
   viol: {
@@ -336,6 +340,30 @@ export const EXTRA = {
     label: 'Eau du robinet conforme',
     f: pc,
     note: 'Part des contrôles de l’eau du robinet qui respectent les limites de qualité, sur les bactéries et les produits chimiques.',
+    src: 'Ministère de la Santé',
+  },
+  nitr: {
+    label: 'Nitrates dans l’eau',
+    f: traces('mg/L', 1),
+    note: `La limite est de 50 mg/L. Ils viennent surtout des engrais. ${WATER}`,
+    src: 'Ministère de la Santé',
+  },
+  pest: {
+    label: 'Pesticides dans l’eau',
+    f: traces('µg/L', 3),
+    note: `Total des pesticides recherchés ; la limite est de 0,5 µg/L. Le ministère ne cherche pas les mêmes partout : comparez avec prudence. ${WATER}`,
+    src: 'Ministère de la Santé',
+  },
+  pfas: {
+    label: 'PFAS (polluants éternels) dans l’eau',
+    f: traces('µg/L', 3),
+    note: `Somme de vingt PFAS ; la limite est de 0,1 µg/L. Leur recherche est récente : il y a parfois une seule analyse. ${WATER}`,
+    src: 'Ministère de la Santé',
+  },
+  dur: {
+    label: 'Calcaire dans l’eau',
+    f: (x) => `${n0(x)} °f`,
+    note: 'Dureté en degrés français : douce jusqu’à 15, dure à partir de 30. Sans danger pour la santé, mais une eau dure entartre le chauffe-eau et la robinetterie.',
     src: 'Ministère de la Santé',
   },
   teom: {

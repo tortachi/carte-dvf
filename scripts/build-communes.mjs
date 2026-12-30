@@ -27,8 +27,8 @@ import {
   yearOf,
 } from './editions.mjs';
 import { tilesIn } from '../js/base.js';
-import { splitCsv } from './csv.mjs';
 import { climates } from './climat.mjs';
+import { water } from './eau.mjs';
 import { LIFE } from './milieu.mjs';
 
 const DG = 'https://www.data.gouv.fr/api/1/datasets/r/';
@@ -309,7 +309,7 @@ const SOURCES = {
     const pick = (k) => Object.fromEntries(rows.map((r) => [r.insee_com, num(r[k])]).filter(([, v]) => v));
     return { year, tfb: pick('taux_global_tfb'), teom: pick('taux_plein_teom'), surtaxe: pick('thsurtaxrstau') };
   },
-  // Part des prélèvements d'eau du robinet conformes aux limites de qualité, bactériologiques et chimiques.
+  // Eau du robinet : part des contrôles conformes, nitrates, pesticides, PFAS et dureté.
   async eau() {
     const { resources } = await (await get('https://www.data.gouv.fr/api/1/datasets/5cf8d9ed8b4c4110294c841d/')).json(),
       now = new Date();
@@ -323,41 +323,22 @@ const SOURCES = {
       zip = join(dir, 'e.zip');
     try {
       await download(last[1], zip);
-      const read = async (name, need, each) => {
-        const child = spawn('unzip', ['-p', zip, name], { stdio: ['ignore', 'pipe', 'inherit'] }),
-          done = new Promise((ok, ko) => {
-            child.on('close', (c) => (c ? ko(new Error(`unzip : ${c}`)) : ok()));
-            child.on('error', ko);
+      // Les lignes d'une table de l'archive ; une archive incomplète arrête tout.
+      async function* table(name) {
+        const child = spawn('unzip', ['-p', zip, `DIS_${name}_*.txt`], { stdio: ['ignore', 'pipe', 'inherit'] }),
+          done = new Promise((ok) => {
+            child.on('close', ok);
+            child.on('error', () => ok('commande absente'));
           });
-        let h = null;
-        for await (const line of createInterface({ input: child.stdout, crlfDelay: Infinity })) {
-          const c = splitCsv(line);
-          if (!h) {
-            h = c;
-            for (const k of need) if (!h.includes(k)) throw new Error(`colonne ${k} absente`);
-          } else each(need.map((k) => c[h.indexOf(k)]));
+        try {
+          yield* createInterface({ input: child.stdout, crlfDelay: Infinity });
+          const code = await done;
+          if (code) throw new Error(`unzip : ${code}`);
+        } finally {
+          child.kill();
         }
-        await done;
-      };
-      const nets = new Map(),
-        sums = {},
-        eau = {};
-      await read('DIS_PLV_*.txt', ['cdreseau', 'plvconformitebacterio', 'plvconformitechimique'], ([net, bac, chi]) => {
-        const s = nets.get(net) ?? nets.set(net, [0, 0]).get(net);
-        s[0]++;
-        if (bac !== 'N' && chi !== 'N') s[1]++;
-      });
-      const seen = new Set();
-      await read('DIS_COM_UDI_*.txt', ['inseecommune', 'cdreseau'], ([c, net]) => {
-        const s = nets.get(net);
-        if (!s || seen.has(c + net)) return;
-        seen.add(c + net);
-        const o = (sums[c] ??= [0, 0]);
-        o[0] += s[0];
-        o[1] += s[1];
-      });
-      for (const [c, [n, ok]] of Object.entries(sums)) if (n >= 5) eau[c] = +((ok / n) * 100).toFixed(1);
-      return { year: last[0], eau };
+      }
+      return { year: last[0], ...(await water(table)) };
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
