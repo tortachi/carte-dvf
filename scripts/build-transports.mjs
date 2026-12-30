@@ -28,17 +28,26 @@ export function active(day, calendar, dates) {
   for (const d of dates) if (d.date === day) d.exception_type === '1' ? on.add(d.service_id) : on.delete(d.service_id);
   return on;
 }
-/** Jour ordinaire : le mardi ou jeudi des quatre semaines à venir où circulent le plus de trajets. Vacances et fêtes s'écartent d'elles-mêmes. */
+/**
+ * Jour ordinaire : le mardi ou jeudi des quatre semaines à venir où circulent le plus de trajets.
+ * Si les huit dernières semaines en comptent nettement plus, leur meilleur jour sert : c'est que le fichier
+ * s'arrête bientôt ou que des vacances scolaires commencent, souvent en décembre et janvier outre-mer.
+ */
 export function ordinary(now, calendar, dates, perService) {
-  let best = null;
-  for (let i = 1; i <= 28; i++) {
-    const d = new Date(now.getTime() + i * 86400000);
-    if (![2, 4].includes(d.getUTCDay())) continue;
-    const day = ymd(d),
-      n = [...active(day, calendar, dates)].reduce((t, s) => t + (perService.get(s) ?? 0), 0);
-    if (n > (best?.n ?? 0)) best = { day, n };
-  }
-  return best;
+  const best = (from, to) => {
+    let top = null;
+    for (let i = from; i <= to; i++) {
+      const d = new Date(now.getTime() + i * 86400000);
+      if (![2, 4].includes(d.getUTCDay())) continue;
+      const day = ymd(d),
+        n = [...active(day, calendar, dates)].reduce((t, s) => t + (perService.get(s) ?? 0), 0);
+      if (n && n >= (top?.n ?? 0) + (from > 0 && top ? 1 : 0)) top = { day, n };
+    }
+    return top;
+  };
+  const next = best(1, 28),
+    last = best(-56, 0); // à égalité, le jour le plus récent
+  return last && last.n > 1.25 * (next?.n ?? 0) ? last : next;
 }
 const KIND = { 0: 'Tram', 1: 'Métro', 2: 'Train', 3: 'Bus', 4: 'Bateau', 6: 'Téléphérique', 7: 'Funiculaire', 11: 'Trolleybus' };
 /** Trajet d'une ligne de train : « PARIS <> ARGENTAN <> GRANVILLE (TER) » → « Paris - Argentan - Granville ». */
@@ -50,7 +59,11 @@ const places = (long) => {
 };
 /** Nom d'une ligne tel qu'on le dit : « Métro 4 », « RER B », « Bus 118 », « Train Reims - Dijon ». */
 export function lineName({ route_short_name: short = '', route_long_name: long = '', route_type: type }) {
-  const name = (short || long).replaceAll('_', ' ').trim().slice(0, 40),
+  const name = (short || long)
+      .replaceAll('_', ' ')
+      .trim()
+      .replace(/^ligne (?=\w+$)/i, '')
+      .slice(0, 40),
     rail = type === '2' || (type >= 100 && type < 200),
     kind = KIND[type] ?? (type >= 700 && type < 800 ? 'Bus' : rail ? 'Train' : type >= 200 && type < 300 ? 'Car' : 'Ligne');
   if (rail && /^[A-E]$/.test(name)) return `RER ${name}`;
@@ -147,7 +160,7 @@ export async function morning(zip, now, prefix = '', box = null) {
     }),
   ]);
   const best = ordinary(now, calendar, dates, perService);
-  if (!best) throw new Error('aucun jour ordinaire dans les quatre semaines à venir');
+  if (!best) throw new Error('aucun jour ordinaire, fichier périmé');
   const on = active(best.day, calendar, dates),
     kept = new Map(
       raw
@@ -187,6 +200,23 @@ const frame = (trips, places) => {
     side = (j, f) => +at.reduce((a, p) => f(a, p[j]), at[0][j]).toFixed(3);
   return [side(1, Math.min), side(0, Math.min), side(1, Math.max), side(0, Math.max)];
 };
+/** Mairies des communes de plus de 500 habitants : { département: { code: [lon, lat] } }. Elles sont près des arrêts, plus que le milieu des ventes dans les communes étendues. */
+let halls;
+const townHalls = () =>
+  (halls ??= (async () => {
+    const r = await fetch('https://geo.api.gouv.fr/communes?fields=code,population,mairie&type=arrondissement-municipal,commune-actuelle', {
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const by = {};
+    for (const { code, population, mairie } of await r.json())
+      if (mairie && population > 500)
+        (by[code.slice(0, code.startsWith('97') ? 3 : 2)] ??= {})[code] = mairie.coordinates.map((x) => +x.toFixed(3));
+    return by;
+  })().catch((e) => {
+    console.error(`Transports : sans les mairies (${e.message})`);
+    return {};
+  }));
 async function region(id) {
   const { name, deps, files, more = {}, min, source, licence } = REGIONS[id],
     dir = await mkdtemp(join(tmpdir(), 'gtfs-'));
@@ -211,7 +241,9 @@ async function region(id) {
     }
     if (trips.length < min) throw new Error(`${name} : seulement ${trips.length} trajets le matin`);
     const body = compact(trips, places),
-      file = { source, licence, nom: name, jour: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, ...body },
+      halls = await townHalls(),
+      mairies = Object.assign({}, ...deps.split(' ').map((d) => halls[d])),
+      file = { source, licence, nom: name, jour: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, mairies, ...body },
       out = fileURLToPath(new URL(`../data/transports/${id}.json`, import.meta.url));
     await writeFile(out, JSON.stringify(file));
     console.log(`Transports, ${name} : ${trips.length} trajets le matin du ${file.jour}, ${body.stops.length / 2} arrêts, ${((await stat(out)).size / 1e6).toFixed(1)} Mo`); // prettier-ignore

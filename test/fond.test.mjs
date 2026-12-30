@@ -32,7 +32,7 @@ test('copie du fond de carte : complète, et chaque police citée a son fichier'
     icons = JSON.parse(await readFile(at('pictogrammes.json')));
   assert.ok(style.layers.length > 100 && icons.Gare);
   assert.deepEqual(fonts(style), (await readdir(at('polices'))).filter((f) => !f.endsWith('.txt')).sort());
-  for (const f of fonts(style)) assert.deepEqual((await readdir(at(`polices/${encodeURIComponent(f)}`))).length, 4);
+  for (const f of fonts(style)) assert.deepEqual((await readdir(at(`polices/${encodeURIComponent(f)}`))).length, 5);
   assert.ok(!JSON.stringify(style.layers).includes('["Source Sans Pro"]')); // nom sans fichier
   assert.throws(() => lighten({ version: 8, layers: [], sources: {} }), /inattendu/);
 });

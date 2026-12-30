@@ -71,7 +71,7 @@ export function open(file) {
   const order = Uint32Array.from({ length: count }, (_, i) => i).sort((a, b) => raw.dep[b] - raw.dep[a] || b - a),
     links = Object.fromEntries(Object.entries(raw).map(([k, l]) => [k, l.map((_, i) => l[order[i]])]));
   const walks = Array.from({ length: n }, (_, s) => near([lon[s], lat[s]], CHANGE).filter(([o]) => o !== s));
-  return { name: file.nom, day: file.jour, lines: file.lines, line, links, count, walks, near, stops: n };
+  return { name: file.nom, day: file.jour, halls: file.mairies ?? {}, lines: file.lines, line, links, count, walks, near, stops: n };
 }
 
 /** Une recherche : arriver à « target » au plus tard. « ends » : arrêts proches du travail, avec leur marche. */
