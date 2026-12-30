@@ -94,6 +94,13 @@ jobs:
           key: autour-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.autour }}
           restore-keys: autour-
       - uses: actions/cache/restore@v6
+        id: proprios
+        with:
+          path: |
+            data/proprios
+          key: proprios-${{ steps.src.outputs.mois }}-${{ steps.h.outputs.proprios }}
+          restore-keys: proprios-
+      - uses: actions/cache/restore@v6
         id: equip
         with:
           path: |
@@ -146,7 +153,7 @@ jobs:
         id: recolte
         env:
           INSEE_DIR: .insee
-        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }} ${{ steps.loyers.outputs.cache-hit != 'true' && 'loyers' || '' }} ${{ steps.risques.outputs.cache-hit != 'true' && 'risques' || '' }} ${{ steps.reseaux.outputs.cache-hit != 'true' && 'reseaux' || '' }} ${{ steps.population.outputs.cache-hit != 'true' && 'population' || '' }} ${{ steps.transports.outputs.cache-hit != 'true' && 'transports' || '' }}
+        run: scripts/recolte.sh ${{ steps.ventes.outputs.cache-hit != 'true' && 'ventes' || '' }} ${{ steps.communes.outputs.cache-hit != 'true' && 'communes' || '' }} ${{ steps.immeubles.outputs.cache-hit != 'true' && 'immeubles' || '' }} ${{ steps.autour.outputs.cache-hit != 'true' && 'autour' || '' }} ${{ steps.proprios.outputs.cache-hit != 'true' && 'proprios' || '' }} ${{ steps.equip.outputs.cache-hit != 'true' && 'equip' || '' }} ${{ steps.loyers.outputs.cache-hit != 'true' && 'loyers' || '' }} ${{ steps.risques.outputs.cache-hit != 'true' && 'risques' || '' }} ${{ steps.reseaux.outputs.cache-hit != 'true' && 'reseaux' || '' }} ${{ steps.population.outputs.cache-hit != 'true' && 'population' || '' }} ${{ steps.transports.outputs.cache-hit != 'true' && 'transports' || '' }}
       # Une récolte incomplète n'est pas gardée : la prochaine publication réessaiera.
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.recolte.outputs.ventes == '1' }}
@@ -184,6 +191,12 @@ jobs:
             data/zfe.json
             data/zfe-cadres.json
           key: ${{ steps.autour.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.recolte.outputs.proprios == '1' }}
+        with:
+          path: |
+            data/proprios
+          key: ${{ steps.proprios.outputs.cache-primary-key }}
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.recolte.outputs.equip == '1' }}
         with:

@@ -12,6 +12,7 @@ npm run data:communes       # indicateurs par commune, environ 200 Mo à téléc
 npm run data:equipements    # commerces et services, environ 140 Mo à télécharger
 npm run data:immeubles      # copropriétés et antennes mobiles, environ 440 Mo à télécharger
 npm run data:autour         # accidents, pistes cyclables, friches, services, environ 480 Mo à télécharger
+npm run data:proprietaires  # communes, sociétés, bailleurs propriétaires des parcelles, environ 420 Mo à télécharger
 npm start                   # http://localhost:8000
 npm test
 npm run lint                # erreurs de code (ESLint, sans rien installer dans le projet)
@@ -36,6 +37,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/context.js`, `js/direct.js` | Catalogue des couches publiques ; lecture de celles qui sont en direct, une fonction par couche |
 | `js/fiche.js` | Environs d'une parcelle, lus à la première fiche ouverte : liste des rubriques, résumé et affichage |
 | `js/terrain.js`, `js/logement.js`, `js/quotidien.js`, `js/permis.js` | Les rubriques de la fiche, par thème |
+| `js/proprietaire.js`, `scripts/build-proprietaires.mjs` | Rubrique « Propriétaire » ; récolte des parcelles des personnes morales, sans nom de famille |
 | `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
 | `js/carnet.js` | Biens enregistrés : notes de visite, sauvegarde et reprise d'un fichier |
 | `js/risques.js`, `js/catnat.js`, `js/dangers.js`, `scripts/risques.mjs`, `js/argile.js`, `js/loyers.js` | Géorisques, risques par commune préparés d'avance, leurs noms simples, leur place dans les pages ; carte des sols argileux ; loyers observés |

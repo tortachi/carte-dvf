@@ -23,7 +23,7 @@ test('fiche : quand tous les services sont en panne, chaque rubrique le dit et p
   const el = parcelContext('33514000AA0001', [-1.12, 45.51]);
   await until(() => !Object.values(facts(el)).includes('…'));
   const f = facts(el);
-  assert.equal(Object.keys(f).length, 14);
+  assert.equal(Object.keys(f).length, 15);
   assert.equal(f['Permis de construire'], 'à ouvrir');
   assert.equal(f['Écoles'], 'ne répond pas');
   assert.ok(el.all('button').some((b) => b.textContent === 'Réessayer'));

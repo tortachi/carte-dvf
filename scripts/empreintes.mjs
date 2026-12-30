@@ -9,6 +9,7 @@ export const FAMILIES = {
   communes: 'build-communes.mjs',
   immeubles: 'build-immeubles.mjs',
   autour: 'build-autour.mjs',
+  proprios: 'build-proprietaires.mjs',
   equip: 'build-equipements.mjs',
   loyers: 'build-loyers.mjs',
   risques: 'build-risques.mjs',

@@ -2,7 +2,7 @@
 # Lance en même temps la fabrication des familles de données demandées, puis montre leurs journaux l'un après l'autre.
 # Usage : scripts/recolte.sh ventes communes …   Chaque famille complète est notée dans $GITHUB_OUTPUT.
 set -u
-declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [equip]=data:equipements [loyers]=data:loyers [risques]=data:risques
+declare -A TACHE=([ventes]=data [communes]=data:communes [immeubles]=data:immeubles [autour]=data:autour [proprios]=data:proprietaires [equip]=data:equipements [loyers]=data:loyers [risques]=data:risques
   [argile]=data:argile [reseaux]=data:reseaux [population]=data:population [transports]=data:transports [ecoles]=data:ecoles [permis]=data:permis)
 declare -A PID
 dir=$(mktemp -d); ko=; alertes=; out=${GITHUB_OUTPUT:-/dev/null}
@@ -24,6 +24,8 @@ for f in "$@"; do
       population) a='Population depuis 1876 non actualisée' ;;
       # « Vivre près du travail » garde la voiture et la marche.
       transports) a='Horaires des transports non actualisés' ;;
+      # La rubrique « Propriétaire » le dit, le reste de la fiche ne change pas.
+      proprios) a='Propriétaires non actualisés' ;;
       # Copie locale manquée : la précédente reste, ou le site interroge le service en direct.
       argile | ecoles | permis) a="Copie « $f » non actualisée" ;;
       *) a= ;;

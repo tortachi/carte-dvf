@@ -5,6 +5,7 @@ import * as points from './points.js';
 import { area, energy, estate, phones } from './logement.js';
 import { land, risks, urbanism } from './terrain.js';
 import { moving, nearby, schools } from './quotidien.js';
+import { ownership } from './proprietaire.js';
 import { officialRisks } from './risques.js';
 import { permitsAround } from './permis.js';
 import { sunlight } from './lumiere.js';
@@ -22,6 +23,7 @@ const SECTIONS = [
   { title: 'Urbanisme', src: 'Géoportail de l’urbanisme', fn: urbanism },
   { title: 'Énergie', src: 'ADEME', fn: energy, copy: 'dpe' },
   { title: 'Bâtiment', src: 'IGN et DGFiP, Anah', fn: estate },
+  { title: 'Propriétaire', src: 'DGFiP, parcelles des personnes morales', fn: ownership, mute: true },
   { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
   { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
