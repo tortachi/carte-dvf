@@ -51,6 +51,7 @@ test('mer : colonne d’un fichier dBase, puis distance à la commune du littora
 test('loyers plafonnés : la commune, ses arrondissements, ou une partie seulement', () => {
   assert.match(capped('75111').url, /paris/);
   assert.match(capped('69383').url, /rhone/);
+  assert.match(capped('93059').url, /plaine-commune/); // réunie à Saint-Denis, mais a encore sa page
   assert.match(capped('38151').text, /une partie de cette commune/);
   assert.equal(capped('33514'), null);
   assert.equal(capped(undefined), null);
