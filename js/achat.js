@@ -459,6 +459,7 @@ function changed() {
 const FILLED = {
   mois: ['lieu', 'logis', 'taille', 'dpe', 'charges', 'fonciere'],
   louer: ['loyer', 'hausse', 'epargne', 'entretien'],
+  revendre: ['usage', 'prixan', 'agence'],
   ou: ['autour', 'rayon', 'type', 'surface', 'tri'],
 };
 function unfold() {

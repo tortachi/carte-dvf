@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { energyCosts, incomeLimit, monthly, rentOrBuy, zeroRate } from '../js/cout.js';
+import { energyCosts, incomeLimit, monthly, rentOrBuy, zeroRate, gainTax, resale, surtax } from '../js/cout.js';
 
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} au lieu de ${b}`);
 test('coût mensuel : une énergie inconnue ne casse pas le total', () => {
@@ -56,4 +56,31 @@ test('énergie : dépense au m² par classe, sans les classes trop rares', () =>
   near(e.D.perM2, 20);
   near(e[''].perM2, 76000 / 3400);
   assert.deepEqual(energyCosts({}), {});
+});
+
+test('plus-value : abattements, forfaits et surtaxe', () => {
+  near(gainTax({ price: 100000, sale: 157500, years: 5 }), 50000 * 0.362); // pas encore d'abattement, ni de forfait pour travaux
+  near(gainTax({ price: 100000, sale: 162500, years: 10 }), 40000 * (0.7 * 0.19 + 0.9175 * 0.172));
+  near(gainTax({ price: 100000, sale: 162500, years: 22 }), 40000 * 0.72 * 0.172); // l'impôt s'éteint à 22 ans, les prélèvements à 30
+  near(gainTax({ price: 100000, sale: 162500, years: 21 }), 40000 * (0.04 * 0.19 + 0.736 * 0.172));
+  assert.equal(gainTax({ price: 100000, sale: 500000, years: 30 }), 0);
+  assert.equal(gainTax({ price: 100000, sale: 105000, years: 3 }), 0);
+  assert.equal(surtax(50000), 0);
+  near(surtax(55000), 1100 - 250);
+  near(surtax(80000), 1600);
+  near(surtax(105000), 3150 - 500);
+  near(surtax(300000), 18000);
+});
+test('revendre : ce qui reste une fois le prêt soldé', () => {
+  const plan = { price: 200000, down: 20000, years: 20, rate: 0, insurance: 0, fees: 0.08, growth: 0, after: 10, agency: 5, main: true };
+  const r = resale(plan);
+  near(r.owed, 98000); // 196 000 € empruntés, la moitié rendue
+  near(r.left, 200000 - 10000 - 98000);
+  near(r.floor * 0.95 - 98000, 20000);
+  assert.equal(resale({ ...plan, after: 20 }).owed, 0);
+  const lent = resale({ ...plan, rate: 3.5 });
+  near(lent.penalty, lent.owed * 0.0175);
+  assert.ok(lent.owed > 98000);
+  assert.ok(resale({ ...plan, main: false, growth: 5 }).tax > 0);
+  assert.equal(resale({ ...plan, main: false }).tax, 0);
 });

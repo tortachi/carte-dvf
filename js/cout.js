@@ -34,6 +34,60 @@ export function rentOrBuy({ price, down, years, rate, insurance, fees, rent, cha
   return since;
 }
 
+/* ---------- Revendre : impôt sur la plus-value, règles de 2026 (Code général des impôts, art. 150 VB, 150 VC, 200 B et 1609 nonies G) ---------- */
+const BRACKETS = [
+  [50000, 0.02, 0.05],
+  [100000, 0.03, 0.1],
+  [150000, 0.04, 0.15],
+  [200000, 0.05, 0.2],
+  [250000, 0.06, 0.25],
+]; // au-delà de, taux de la surtaxe, lissage sur les 10 000 € suivants
+export function surtax(gain) {
+  const b = BRACKETS.findLast(([from]) => gain > from);
+  return b ? gain * b[1] - Math.max(0, b[0] + 10000 - gain) * b[2] : 0;
+}
+/** Impôt et prélèvements sociaux après « years » années pleines. « sale » : prix de vente, frais du vendeur déduits. */
+export function gainTax({ price, sale, years }) {
+  // Forfaits admis sans justificatif : 7,5 % de frais d'achat, et 15 % de travaux après cinq ans.
+  const gain = sale - price * (1 + 0.075 + (years > 5 ? 0.15 : 0)),
+    held = Math.max(0, years - 5);
+  if (gain <= 0) return 0;
+  const income = years >= 22 ? 0 : 1 - 0.06 * held,
+    social = years >= 30 ? 0 : years >= 22 ? 0.72 - 0.09 * (years - 22) : 1 - 0.0165 * held;
+  return gain * income * 0.19 + surtax(gain * income) + gain * social * 0.172;
+}
+/** Capital encore dû après « after » années. */
+const owedAfter = (l, { years, rate, after }) => {
+  if (after >= years) return 0;
+  const r = rate / 1200,
+    n = years * 12,
+    m = after * 12;
+  return r ? (l.amount * ((1 + r) ** n - (1 + r) ** m)) / ((1 + r) ** n - 1) : l.amount * (1 - m / n);
+};
+/**
+ * Ce qui reste d'une vente après « after » années. « growth » : évolution des prix, en % par an ; « agency » : frais de vente, en % du prix ;
+ * « main » : résidence principale, sans impôt. « floor » : prix de vente à partir duquel on retrouve son apport.
+ */
+export function resale({ price, down, years, rate, insurance, fees, growth, after, agency, main }) {
+  const l = loan({ price, down, years, rate, insurance, fees }),
+    owed = owedAfter(l, { years, rate, after }),
+    penalty = Math.min(owed * 0.03, (owed * rate) / 200), // indemnité maximale de remboursement anticipé
+    own = Math.min(down, price + l.costs);
+  const at = (sale) => {
+    const costs = (sale * agency) / 100,
+      tax = main ? 0 : gainTax({ price, sale: sale - costs, years: after });
+    return { sale, costs, tax, left: sale - costs - tax - owed - penalty };
+  };
+  let low = 0,
+    high = (price + owed) * 3;
+  for (let i = 0; i < 50; i++) {
+    const mid = (low + high) / 2;
+    if (at(mid).left < own) low = mid;
+    else high = mid;
+  }
+  return { ...at(price * (1 + growth / 100) ** after), owed, penalty, own, floor: high };
+}
+
 /* ---------- Prêt à taux zéro : règles de 2026 (Code de la construction, art. D31-10-1 et suivants) ---------- */
 const ZONES = ['A', 'B1', 'B2', 'C'],
   PEOPLE = [1, 1.5, 1.8, 2.1, 2.4, 2.7, 3, 3.3], // coefficient selon la taille du foyer
