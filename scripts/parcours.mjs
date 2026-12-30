@@ -433,7 +433,7 @@ const TRIPS = {
     await p.eval(() => {
       const real = window.fetch,
         gate = new Promise((ok) => (window.__fond = ok));
-      window.fetch = (url, o) => (/gris\.json/.test(url) ? gate.then(() => real(url, o)) : real(url, o));
+      window.fetch = (url, o) => (/fond\/plan\.json/.test(url) ? gate.then(() => real(url, o)) : real(url, o));
     });
     await p.click('#t-draw');
     release();

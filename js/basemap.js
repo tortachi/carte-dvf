@@ -2,11 +2,15 @@ const IGN = 'https://data.geopf.fr';
 export const WMTS_ORTHO = `${IGN}/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg`;
 export const TILES = (layer) => `${IGN}/tms/1.0.0/${layer}/{z}/{x}/{y}.pbf`;
 
+// Style, pictogrammes et polices : copies servies par le site (scripts/build-fond.mjs). Seules les tuiles viennent de l'IGN.
+const FOND = new URL('../fond/', import.meta.url).href,
+  GLYPHS = `${FOND}polices/{fontstack}/{range}.pbf`;
+
 let source;
 const PATIENCE = 8000; // au-delà, les ventes s'affichent sur un fond uni
 /** Plan IGN gris ; en mode sombre, la clarté de chaque couleur est inversée. S'il tarde, rend un fond uni et appelle « late » à son arrivée. */
 export async function basemap(dark, late) {
-  source ??= fetch(`${IGN}/annexes/ressources/vectorTiles/styles/PLAN.IGN/gris.json`).then((r) => {
+  source ??= fetch(`${FOND}plan.json`).then((r) => {
     if (!r.ok) throw new Error(`Fond IGN : ${r.status}`);
     return r.json();
   });
@@ -30,19 +34,22 @@ export async function basemap(dark, late) {
       version: 8,
       sources: {},
       layers: [{ id: 'bg', type: 'background', paint: { 'background-color': dark ? '#10162a' : '#f3f5f9' } }],
-      glyphs: `${IGN}/annexes/ressources/vectorTiles/fonts/{fontstack}/{range}.pbf`,
+      glyphs: GLYPHS,
     };
   }
+  Object.assign(style, { glyphs: GLYPHS, sprite: `${FOND}pictogrammes` });
   for (const s of Object.values(style.sources)) {
-    delete s.url;
     s.minzoom = 0;
     s.maxzoom = 18;
     s.attribution = '© <a href="https://geoservices.ign.fr" target="_blank" rel="noopener">IGN</a>';
   }
   style.layers.unshift({ id: 'bg', type: 'background', paint: { 'background-color': dark ? '#10162a' : '#ffffff' } });
   if (dark)
-    for (const l of style.layers)
-      if (l.id !== 'bg' && l.paint) for (const k of Object.keys(l.paint)) if (k.endsWith('color')) l.paint[k] = night(l.paint[k]);
+    for (const l of style.layers) {
+      if (l.id === 'bg' || !l.paint) continue;
+      for (const k of Object.keys(l.paint)) if (k.endsWith('color')) l.paint[k] = night(l.paint[k]);
+      if (l.paint['fill-pattern']) l.paint['fill-opacity'] = 0.15; // glaciers, marais : images claires, qui éblouissent la nuit
+    }
   return style;
 }
 

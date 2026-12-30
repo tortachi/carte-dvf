@@ -219,6 +219,9 @@ jobs:
         run: npm run pages
       - name: Dessiner les aperçus des liens
         run: npm run partage
+      # La copie du dépôt sert si l'IGN ne répond pas.
+      - name: Rafraîchir le fond de carte
+        run: node scripts/build-fond.mjs || echo "::warning::Fond de carte non rafraîchi, copie du dépôt gardée"
       - name: Écrire les mentions légales et la page 404
         run: npm run infos
       - name: Écrire les nouveautés
