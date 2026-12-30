@@ -27,36 +27,18 @@ export function nationalView() {
       { class: 'sub' },
       'Cherchez une adresse, ou zoomez jusqu’aux parcelles pour lire chaque vente publiée par l’administration fiscale.',
     ),
-    entries(),
-    h(
-      'p',
-      { class: 'actions' },
-      h(
-        'button',
-        {
-          class: 'btn',
-          onclick: () => {
-            openSheet(false);
-            locate.trigger();
-          },
-        },
-        'Voir autour de moi',
-      ),
-      h(
-        'button',
-        {
-          class: 'btn',
-          onclick: () => {
-            state.tab = 'estimer';
-            drawTarget();
-            render(true);
-            openSheet(true);
-          },
-        },
-        'Estimer un bien',
-      ),
-      h('a', { class: 'btn', href: 'acheter/' }, 'Préparer un achat'),
-    ),
+    entries({
+      around: () => {
+        openSheet(false);
+        locate.trigger();
+      },
+      estimate: () => {
+        state.tab = 'estimer';
+        drawTarget();
+        render(true);
+        openSheet(true);
+      },
+    }),
     savedView(),
   ];
   if (stats) {

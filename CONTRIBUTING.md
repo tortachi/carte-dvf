@@ -46,7 +46,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `scripts/situer.mjs`, `scripts/departement.mjs`, `scripts/html.mjs` | pages de communes et de départements : courbe des prix, place parmi les autres ; corps d'une page de département ; tableaux |
 | `scripts/sans-prix.mjs`, `scripts/vivre.mjs` | pages des communes sans ventes publiées ; tableau des indicateurs commun à toutes les pages |
 | `js/couverture.js` | où chaque source s'arrête : « non publié ici » plutôt que « aucun » |
-| `js/entrees.js` | les trois entrées de l'accueil : ma ville, explorer, jouer |
+| `js/entrees.js` | les entrées de l'accueil, par intention : un lieu en tête, où vivre, explorer |
 | `scripts/build-partage.mjs` | aperçus des liens : départements et 1 000 communes, dessinés dans Chrome à la publication |
 | `js/zone.js` | zone dessinée à la main |
 | `scripts/reponses.mjs` | réponses fixes des services publics, pour les parcours |

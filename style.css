@@ -132,6 +132,8 @@ a.btn { text-decoration: none; }
 
 footer { padding: 14px 20px 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
 footer p { margin: 0 0 8px; }
+footer details { margin-bottom: 8px; }
+footer details p:first-of-type { margin-top: 6px; }
 
 #tools { position: fixed; top: 12px; left: 412px; z-index: 2; display: flex; background: var(--paper); border-radius: 6px; box-shadow: var(--shadow); }
 #tools button { background: none; border: 0; padding: 9px 13px; }
@@ -157,10 +159,11 @@ footer p { margin: 0 0 8px; }
 :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 :root[data-theme=dark] .maplibregl-ctrl-scale { background: rgb(22 29 51 / .8); color: var(--ink); border-color: var(--ink-2); }
 
-.entries { display: grid; gap: 8px; margin: 14px 0; }
+.entries { display: grid; gap: 8px; margin: 4px 0 12px; }
+.intents { margin: 16px 0; }
+.intents > details > summary { padding: 11px 0; font-size: 16px; font-weight: 650; }
 .entries > * { display: block; width: 100%; padding: 10px 14px; border: 0; border-radius: 6px; background: var(--wash); text-align: left; text-decoration: none; }
 .entries > :hover { text-decoration: underline; text-underline-offset: 3px; }
-.entries > :first-child { background: var(--ink); color: var(--paper); }
 .entries :is(b, span) { display: block; }
 .entries span { font-size: 14px; }
 #summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -929,11 +929,14 @@ const TRIPS = {
   },
   async 'entrées de l’accueil'({ p }) {
     await p.goto('');
-    await p.click('texte=Ma ville');
+    await p.click('texte=J’ai un lieu en tête');
+    await p.click('texte=Chercher une ville ou une adresse');
     await p.until('la recherche attend un nom', () => document.activeElement.id === 'q');
+    await p.click('texte=Je veux explorer');
     await p.click('.entries a[href="explorer/"]');
     await p.see(/Explorer la France/, 'h1');
     await p.goto('');
+    await p.click('texte=Je veux explorer');
     await p.click('.entries a[href="deviner/"]');
     await p.see(/Devinez le prix/, 'h1');
   },
