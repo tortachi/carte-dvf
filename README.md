@@ -26,7 +26,7 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - **Explorer** : une ville au hasard et ce qui la distingue, la surface qu'un budget permet dans chaque département, les communes où les prix montent ou baissent le plus.
 - **Devinez le prix** : un jeu en cinq communes, avec un lien de défi. Le record reste sur l'appareil.
 - **Images à partager** : une ville, un classement ou un score, dessinés sur l'appareil. Un lien envoyé par message montre la ville et son prix.
-- **Pratique** : filtres, export CSV, lien à partager, biens enregistrés sur l'appareil avec notes de visite et sauvegarde dans un fichier, mode sombre, site installable sur téléphone. Sans compte ni traceur.
+- **Pratique** : filtres, export CSV, lien à partager, biens enregistrés sur l'appareil avec notes de visite, évolution du prix de l'annonce, nouvelles ventes à moins de 300 m et sauvegarde dans un fichier, mode sombre, site installable sur téléphone. Sans compte ni traceur.
 
 | Carte thématique | Commerces et services | Sur mobile |
 |---|---|---|

@@ -2,6 +2,7 @@
 import { readPacked, salesUrl, unpackSales, usable } from './core.js';
 import { department, failed, indicators, json, link, names, nice, once, picker, resume } from './communes.js';
 import { store } from './memoire.js';
+import { drift } from './carnet.js';
 import { EXTRA, PROFILE, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
 import { middle, outliers, relation, span, strength, ticks } from './relation.js';
@@ -385,6 +386,7 @@ function sideBySide(towns, ind, items, sales) {
     ['Étape', (x) => x.stage],
     ['Avis', (x) => x.view],
     ['Prix demandé', (x) => x.asked > 0 && eur(x.asked)],
+    ['Évolution du prix demandé', (x) => drift(x)],
     ['Notes', (x) => x.note && h('span', { class: 'said' }, x.note)],
   ]
     .filter(([, f]) => items.some(f))

@@ -271,6 +271,34 @@ const TRIPS = {
     await p.see(/1 bien ajouté/, '#status');
     await p.see(/Visité, demandé 250 000 €/);
   },
+  async 'prix de l’annonce et nouvelles ventes voisines'({ p }) {
+    await p.goto(TOWN);
+    await town(p);
+    await p.click('texte=Ventes');
+    await p.click('.sales button');
+    await p.click('texte=Enregistrer');
+    await p.fill('.notes input[type=url]', 'https://exemple.fr/annonce');
+    await p.see(/Revoir l’annonce/, '.notes');
+    // Un prix noté en janvier, corrigé aujourd'hui.
+    await p.eval(() => {
+      const [x] = JSON.parse(localStorage.saved);
+      localStorage.saved = JSON.stringify([{ ...x, asked: 250000, prices: [['2026-01-10', 250000]] }]);
+    });
+    await p.reload();
+    await p.fill('.notes input', '240000');
+    await p.see(/Prix de l’annonce : −4 % depuis le 10 janvier 2026/, '.notes');
+    // Le repère de la première lecture, auquel on retire une vente : c'est ce que fait une nouvelle publication.
+    await p.until('ventes voisines lues', () => JSON.parse(localStorage.voisines ?? '[]')[0]?.known.length > 1);
+    await p.eval(() => {
+      const [x] = JSON.parse(localStorage.voisines);
+      localStorage.voisines = JSON.stringify([{ ...x, e: 'avant', known: x.known.slice(1) }]);
+    });
+    await p.goto('');
+    await p.see(/Demandé 240 000 €, −4 % depuis le 10 janvier 2026.*1 nouvelle vente à moins de 300 m/, '.saved');
+    await p.click('.fresh summary');
+    await p.click('texte=J’ai vu ces ventes');
+    await p.until('ventes vues', () => !document.querySelector('.fresh'));
+  },
   async 'zone dessinée'({ p }) {
     await p.goto(TOWN);
     await town(p);

@@ -179,6 +179,10 @@ footer details p:first-of-type { margin-top: 6px; }
 .saved li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .saved .link { text-align: left; }
 .saved small { display: block; color: var(--ink-2); }
+.saved .fresh { margin: 4px 0 8px; }
+.saved .fresh summary { font-weight: 650; min-height: 32px; }
+.saved .fresh ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.saved .fresh li { display: block; }
 .notes { margin-top: 14px; padding: 10px 14px; background: var(--wash); border-radius: 6px; }
 .notes > summary { font-weight: 650; }
 .notes textarea { display: block; width: 100%; min-height: 92px; padding: 8px 11px; border: 1px solid var(--ink-2); border-radius: 5px; background: var(--paper); font: inherit; font-size: 15px; resize: vertical; }
