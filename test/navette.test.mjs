@@ -32,9 +32,14 @@ test('trajet : l’adresse de la page garde la recherche', () => {
   assert.deepEqual(readPlan('#a=1,2,33,voiture&b=1,2,30,constructor&type=toString&budget=5&tri=x'), { works: [null, null], type: 'logement', budget: 0, order: 'prix' }); // prettier-ignore
 });
 test('trajet : régions couvertes par les horaires, et trajets mêlés', () => {
-  const idf = { id: 'idf', cadre: [1.4, 48.1, 3.6, 49.3] };
-  assert.equal(regionOf([idf], [2.35, 48.86]), idf);
-  assert.equal(regionOf([idf], [-0.57, 44.84]), null);
+  const idf = { id: 'idf', deps: ['75', '78'] },
+    reunion = { id: 'reu', deps: ['974'] },
+    towns = [['Paris 4e', '75104', 0, 2.35, 48.85], ['Bordeaux', '33063', 0, -0.57, 44.84], ['Sans lieu', '78000', 0, null, null], ['Saint-Denis', '97411', 0, 55.45, -20.88]], // prettier-ignore
+    where = (at) => regionOf([idf, reunion], at, towns);
+  assert.equal(where([2.36, 48.86]), idf);
+  assert.equal(where([-0.57, 44.84]), null); // région sans horaires
+  assert.equal(where([55.4, -20.9]), reunion);
+  assert.equal(where([5, 40]), null); // en mer
   const found = reach([town('a', 0, 0, [2000, 1]), town('b', 1, 0, [3000, 1])], [byZones([[30, square(0, 0, 2)]]), (c) => (c[0] === 'a' ? { min: 41, lines: ['RER B'] } : null)]); // prettier-ignore
   assert.deepEqual(found.map((r) => [r.c[0], r.times, r.trips[1].lines]), [['a', [30, 41], ['RER B']]]); // prettier-ignore
 });

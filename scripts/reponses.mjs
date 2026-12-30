@@ -20,7 +20,8 @@ export const SAMPLES = {
   '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
   '/data/risques/2A.json': JSON.stringify({ lu: '2026-12-01', noms: ['Séisme', 'Sécheresse'], com: { '2A004': [[0], [[1, 3, 2017]]] } }),
   // Un bus d'Ajaccio à Ajaccio : 1 km en dix minutes, toutes les demi-heures.
-  '/data/transports/regions.json': '[{"id":"essai","nom":"Corse d’essai","jour":"2027-01-12","cadre":[8.5,41.8,9,42.1]}]',
+  '/data/transports/regions.json':
+    '[{"id":"essai","nom":"Corse d’essai","jour":"2027-01-12","deps":["2A"],"deps":["2A"],"cadre":[8.5,41.8,9,42.1]}]',
   '/data/transports/essai.json': JSON.stringify({ nom: 'Corse d’essai', jour: '2027-01-12', lines: ['Bus 1'], stops: [419267, 87369, 333, 0], trips: [[0, [0, 1], [0, 20], [480, 30]]] }), // prettier-ignore
   // Deux lignes, une voie ferrée et quelques points près d'Ajaccio, au format de scripts/build-reseaux.mjs.
   '/data/reseaux/electricite.json': '[[2,87000,419500,1000,0],[0,87000,419000,500,500,500,0]]',

@@ -127,8 +127,9 @@ async function ways(work, communes) {
     return { way: byZones(zones), zone: zones.at(-1)[1] };
   }
   const known = await regions(),
-    region = regionOf(known, work.at);
-  if (!region) throw Object.assign(new Error('région sans horaires'), { known: known.map((r) => r.nom) });
+    region = regionOf(known, work.at, communes);
+  if (!region)
+    throw Object.assign(new Error('région sans horaires'), { known: known.map((r) => r.nom + (r.sans ? ` (sauf ${r.sans})` : '')) });
   const net = await timetable(region.id),
     { commutes } = await import('./horaires.js'),
     [w, s, e, n] = region.cadre,

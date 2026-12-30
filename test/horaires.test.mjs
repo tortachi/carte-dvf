@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARRIVE, BOARD, commutes, open } from '../js/horaires.js';
-import { active, clock, compact, gaps, lineName, ordinary } from '../scripts/build-transports.mjs';
+import { active, clock, compact, gaps, lineName, ordinary, REGIONS, skipped } from '../scripts/build-transports.mjs';
 
 const KM = 1 / 111.32; // degrés de latitude par kilomètre
 /** Arrêts sur un axe nord-sud, en kilomètres. */
@@ -92,6 +92,11 @@ test('horaires : jour ordinaire et noms de lignes', () => {
   assert.equal(ordinary(new Date('2028-01-01T06:00:00Z'), cal, dates, n), null);
   const name = (route_short_name, route_type, route_long_name) => lineName({ route_short_name, route_type, route_long_name });
   assert.deepEqual([name('A', '2'), name('4', '1'), name('T3a', '0'), name('118', '3'), name('', '3', 'Navette du port'), name('H', '2')], ['RER A', 'Métro 4', 'Tram T3a', 'Bus 118', 'Navette du port', 'Train H']); // prettier-ignore
+  // Les trains prennent le nom de leurs gares : « C30 » ne dit rien à personne.
+  const train = (long, short = 'TER') => name(short, '2', long);
+  assert.deepEqual([train('PARIS <> ARGENTAN <> GRANVILLE'), train('Saint-Étienne - Roanne', 'C30'), train('Orléans - Beaugency - Mer - Blois - Amboise - Tours'), train('22. Limoges - Brive (Via Uzerche)'), train('TER Hauts-de-France'), name('57', '204')], ['Train Paris - Argentan - Granville', 'Train Saint-Étienne - Roanne', 'Train Orléans - Tours', 'Train Limoges - Brive', 'TER Hauts-de-France', 'Car 57']); // prettier-ignore
+  const out = (route_type, route_short_name, route_long_name) => skipped({ route_type, route_short_name, route_long_name });
+  assert.deepEqual([out('712', 'S1'), out('3', 'RPI 37'), out('2', '401A', 'Paris - Brest TGV'), out('1100', '1'), out('2', 'C30', 'Lyon - Vienne'), out('3', '118')], [true, true, true, true, false, false]); // prettier-ignore
   assert.deepEqual([clock('08:05:59'), clock(' 7:30:00'), clock('25:00:00'), clock('')], [485, 450, 1500, null]);
   assert.deepEqual(gaps([5, 7, 7]), [5, 2, 0]);
 });
@@ -99,4 +104,10 @@ test('horaires : les trajets au même rythme ne sont écrits qu’une fois', () 
   const t = (s) => ({ line: 'Bus 1', stops: ['b', 'a'], times: [s, s + 9] }),
     f = compact([t(500), t(480), t(480)], new Map([['a', [48, 2]], ['b', [48.01, 2.5]], ['seul', [0, 0]]])); // prettier-ignore
   assert.deepEqual(f, { lines: ['Bus 1'], stops: [480000, 20000, 100, 5000], trips: [[0, [1, -1], [0, 9], [480, 20]]] });
+});
+test('horaires : un département n’appartient qu’à une région', () => {
+  const deps = Object.values(REGIONS).flatMap((r) => r.deps.split(' '));
+  assert.equal(new Set(deps).size, deps.length);
+  for (const r of Object.values(REGIONS))
+    assert.ok(r.files.length && r.min > 1000 && /^https:/.test(r.source) && /^https:/.test(r.licence), r.name);
 });
