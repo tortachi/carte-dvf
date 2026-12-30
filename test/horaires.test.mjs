@@ -91,6 +91,12 @@ test('horaires : jour ordinaire et noms de lignes', () => {
   const n = new Map([['école', 10], ['plus', 2]]); // prettier-ignore
   assert.deepEqual(ordinary(new Date('2026-12-30T06:00:00Z'), cal, dates, n), { day: '20270114', n: 12 });
   assert.equal(ordinary(new Date('2028-01-01T06:00:00Z'), cal, dates, n), null);
+  // Fichier qui s'arrête demain, ou vacances : le dernier jour bien rempli sert, sauf s'il date de plus de huit semaines.
+  const old = [{ service_id: 'e', start_date: '20260901', end_date: '20261217', tuesday: '1', thursday: '1' }, { service_id: 'v', start_date: '20261218', end_date: '20270131', tuesday: '1', thursday: '1' }], // prettier-ignore
+    size = (e, v) => new Map([['e', e], ['v', v]]); // prettier-ignore
+  assert.deepEqual(ordinary(new Date('2026-12-30T06:00:00Z'), old, [], size(100, 40)), { day: '20261217', n: 100 });
+  assert.deepEqual(ordinary(new Date('2026-12-30T06:00:00Z'), old, [], size(100, 90)), { day: '20261231', n: 90 });
+  assert.equal(ordinary(new Date('2027-04-30T06:00:00Z'), old, [], size(100, 40)), null);
   const name = (route_short_name, route_type, route_long_name) => lineName({ route_short_name, route_type, route_long_name });
   assert.deepEqual([name('A', '2'), name('4', '1'), name('T3a', '0'), name('118', '3'), name('', '3', 'Navette du port'), name('H', '2')], ['RER A', 'Métro 4', 'Tram T3a', 'Bus 118', 'Navette du port', 'Train H']); // prettier-ignore
   // Les trains prennent le nom de leurs gares : « C30 » ne dit rien à personne.

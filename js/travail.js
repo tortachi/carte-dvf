@@ -120,6 +120,7 @@ const timetable = (id) => {
     );
   return nets.get(id)();
 };
+const shorter = (a, b) => (a && b ? (b.min < a.min ? b : a) : (a ?? b));
 /** Trajets vers un lieu de travail : { way(commune), zone, day }. */
 async function ways(work, communes) {
   if (work.mode !== 'transports') {
@@ -133,8 +134,9 @@ async function ways(work, communes) {
     { commutes } = await import('./horaires.js'),
     [w, s, e, n] = region.cadre,
     near = communes.filter((c) => c[3] !== null && c[3] >= w && c[3] <= e && c[4] >= s && c[4] <= n),
-    found = commutes(net, work.at, near.map((c) => [c[3], c[4]]), work.min), // prettier-ignore
-    by = new Map(near.map((c, i) => [c[1], found[i]]));
+    // Deux départs possibles par commune, la mairie et le milieu des ventes : le trajet le plus court est gardé.
+    found = commutes(net, work.at, near.flatMap((c) => [[c[3], c[4]], net.halls[c[1]] ?? [c[3], c[4]]]), work.min), // prettier-ignore
+    by = new Map(near.map((c, i) => [c[1], shorter(found[2 * i], found[2 * i + 1])]));
   return { way: (c) => by.get(c[1]) ?? null, zone: null, day: net.day };
 }
 async function look() {
@@ -229,9 +231,9 @@ function results() {
       { class: 'note' },
       plan.budget ? `Surface : ce que ${eur(plan.budget)} permettent au prix médian. ` : '',
       date
-        ? `Transports : meilleur trajet du matin pour arriver entre 8 h 30 et 9 h, d’après les horaires du ${day(date)}, marche comprise. `
+        ? `Transports : meilleur trajet du matin depuis la mairie ou le cœur des ventes, pour arriver entre 8 h 30 et 9 h, d’après les horaires du ${day(date)}, marche comprise. `
         : '',
-      `Une commune compte si son centre est à portée et si elle a eu assez de ventes.${starred ? ` * Prix ${d.span}, faute d’assez de ventes sur un an.` : ''}`,
+      `Une commune compte si elle est à portée et si elle a eu assez de ventes.${starred ? ` * Prix ${d.span}, faute d’assez de ventes sur un an.` : ''}`,
     ),
   );
 }

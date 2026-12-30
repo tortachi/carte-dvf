@@ -127,7 +127,7 @@ Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-po
 | Relief jusqu'à 29 km | IGN, RGE ALTI, 865 altitudes par endroit |
 | Zones de trajet en voiture ou à pied | IGN, service d'itinéraires de la Géoplateforme, sur la BD TOPO ; sans les bouchons |
 | Horaires des transports d'Île-de-France | [Île-de-France Mobilités](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites), [licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf), chaque mois. Le fichier `data/transports/idf.json` suit la même licence |
-| Horaires des transports de onze autres régions | Voir la liste ci-dessous ; TER : [SNCF](https://transport.data.gouv.fr/datasets/horaires-sncf). Licence ODbL ou Licence Ouverte, écrite dans chaque fichier `data/transports/` ; chaque mois |
+| Horaires des transports de quinze autres régions | Voir la liste ci-dessous ; TER : [SNCF](https://transport.data.gouv.fr/datasets/horaires-sncf). Licence ODbL ou Licence Ouverte, écrite dans chaque fichier `data/transports/` ; chaque mois |
 
 `scripts/build-transports.mjs` ne garde que les passages de 6 h 55 à 9 h d'un mardi ou d'un jeudi ordinaire, celui des quatre semaines à venir où circulent le plus de trajets, et regroupe les trajets identiques : 2,4 Mo pour l'Île-de-France, moins de 1 Mo pour chaque autre région. Les cars réservés aux élèves, le covoiturage, les TGV et les passages à réserver sont laissés de côté. Les régions et leurs réseaux sont dans `scripts/regions-transports.mjs`. Si une source indispensable tombe en panne, la région garde ses horaires précédents ; un petit réseau qui ne répond pas est laissé de côté, et le journal de la publication le dit.
 
@@ -142,10 +142,14 @@ Les images sont lues en direct chez l'IGN : rien n'est copié. `scripts/build-po
 - [Occitanie](https://transport.data.gouv.fr/datasets/reseau-lio-occitanie) : liO, Toulouse, Montpellier, Nîmes, Perpignan, Béziers, Narbonne, Carcassonne, Albi, Montauban, Castres, Tarbes et Lourdes, Alès, Rodez, Cahors, Foix, Gaillac, Agde, Millau, Pays de l’Or ; TER
 - [Pays de la Loire](https://transport.data.gouv.fr/datasets/arrets-horaires-et-circuits-des-lignes-de-transports-en-commun-en-pays-de-la-loire-gtfs-destineo-reseaux-aom-aleop-1) : Destineo
 - [Provence-Alpes-Côte d’Azur](https://transport.data.gouv.fr/datasets/reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone) : Aix-Marseille, Nice, Toulon, Cars Zou express, Cars Zou, Trains Marseille - Nice, Trains Zou, Avignon, Cannes, Antibes, Menton, Fréjus et Saint-Raphaël, Draguignan, Brignoles, Bandol, Arles, Manosque, Digne, Gap, Briançon, Cavaillon, Carpentras, Orange ; TER
+- [Guadeloupe](https://transport.data.gouv.fr/datasets/syndicat-mixte-des-transports-du-petit-cul-de-sac-marin) : Karu'lis, Kar'Îles, Nord Grande-Terre, Kar'Îles, Côte sous le Vent, Trans Sud
+- [Martinique](https://transport.data.gouv.fr/datasets/gtfs-urbain-de-la-zone-centre) : Centre, Sud, Nord, Navettes maritimes
+- [Guyane](https://transport.data.gouv.fr/datasets/agence-agglobus) : Agglobus, Agglobus, lignes 7 et 8
+- [La Réunion](https://transport.data.gouv.fr/datasets/reseau-karouest) : Car Jaune, Citalis, Kar'Ouest, Alternéo, CarSud, Estival, Téléphérique Papang
 
 Au 30 décembre 2026, les serveurs des cars Mobigo et des bus d'Antibes refusent la connexion, et les horaires publiés pour Abbeville et Manosque sont périmés : ces réseaux manquent. Ils reviendront d'eux-mêmes dès que leurs fichiers seront lisibles.
 
-Le Rhône manque : le Grand Lyon ne donne les horaires de ses métros, trams et bus qu'aux titulaires d'un compte. En Corse, les horaires publiés sont périmés ou retirés. Dans les Hauts-de-France, les cars des départements sont publiés sans licence et ne sont pas repris. L'outre-mer reste à assembler.
+Le Rhône manque : le Grand Lyon ne donne les horaires de ses métros, trams et bus qu'aux titulaires d'un compte. En Corse, les horaires publiés sont périmés ou retirés. Dans les Hauts-de-France, les cars des départements sont publiés sans licence et ne sont pas repris. À Mayotte, des horaires existent, mais pas les prix : l'administration fiscale n'y publie pas les ventes.
 
 ## Ce qui manque, et pourquoi
 

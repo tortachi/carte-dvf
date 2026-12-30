@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const IGN = 'https://data.geopf.fr/annexes/ressources/vectorTiles/',
   // Lettres latines, accents, tirets et apostrophes, symboles : tout ce que portent les noms de lieux français.
-  RANGES = ['0-255', '256-511', '8192-8447', '8448-8703'];
+  RANGES = ['0-255', '256-511', '512-767', '8192-8447', '8448-8703'];
 
 /** Style allégé : adresses retirées (la page met les siennes), nom de police sans fichier remplacé, contrôle de la forme. */
 export function lighten(style) {
