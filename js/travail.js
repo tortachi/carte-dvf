@@ -27,11 +27,11 @@ const say = (...text) => $('etat').replaceChildren(...text);
 const option = (v, text, on) => h('option', { value: v, selected: on }, text);
 function form() {
   $('travaux').replaceChildren(
-    ...plan.works.map((w, i) =>
-      h(
+    ...plan.works.map((w, i) => {
+      const place = h(
         'fieldset',
-        {},
-        h('legend', {}, i ? 'Un deuxième lieu de travail (facultatif)' : 'Où travaillez-vous ?'),
+        i ? { 'aria-label': 'Deuxième lieu de travail' } : {},
+        !i && h('legend', {}, 'Où travaillez-vous ?'),
         h(
           'label',
           {},
@@ -40,8 +40,9 @@ function form() {
         ),
         h('label', {}, 'Trajet le plus long', h('select', { id: `min${i}` }, TIMES.map((t) => option(t, t < 60 ? `${t} minutes` : t === 60 ? '1 heure' : '1 h 30', t === (w?.min ?? 30))))), // prettier-ignore
         h('label', {}, 'Comment', h('select', { id: `mode${i}` }, Object.entries(MODES).map(([k, [t]]) => option(k, t, k === (w?.mode ?? 'voiture'))))), // prettier-ignore
-      ),
-    ),
+      );
+      return i ? h('details', { open: !!w }, h('summary', {}, 'Ajouter un deuxième lieu de travail'), place) : place;
+    }),
     h(
       'fieldset',
       {},

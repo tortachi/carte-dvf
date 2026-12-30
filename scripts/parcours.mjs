@@ -96,7 +96,7 @@ const TRIPS = {
       const got = new Promise((ok) => {
         URL.createObjectURL = (b) => (ok(b.text()), createObjectURL.call(URL, b));
       });
-      [...document.querySelectorAll('button')].find((b) => b.textContent.includes('CSV')).click();
+      [...document.querySelectorAll('button')].find((b) => b.textContent === 'Télécharger la liste').click();
       return (await got).slice(0, 200);
     });
     assert.match(file, /date/i);
@@ -312,7 +312,7 @@ const TRIPS = {
     await p.click('#t-layers');
     await p.see(/Les plus utiles.*Toutes les autres/, '#layers');
     await p.fill('#ly-find', 'zzz');
-    await p.see(/Aucune couche de ce nom/, '#layers');
+    await p.see(/Rien à ce nom/, '#layers');
     await p.fill('#ly-find', 'diagnostic');
     await p.click('texte=Diagnostics énergétiques');
     await p.until('points sur la carte', () => window.__map.isStyleLoaded() && location.hash.includes('l=dpe'));
@@ -692,6 +692,7 @@ const TRIPS = {
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');
     await p.see(/Choisissez un autre lieu|sur \d+ départements/, '#nuage'); // un seul département préparé : le site le dit
+    assert.ok((await p.eval(() => document.querySelector('#f-c').offsetWidth)) > 150, 'champ de la commune écrasé');
     await p.choose('#f-ou', '2A');
     await p.see(/communes\./, '#nuage .verdict');
     await p.eval(() => document.querySelector('#f-x').focus());

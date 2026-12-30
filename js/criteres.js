@@ -32,7 +32,7 @@ export const PEOPLE = {
 export const SORTS = {
   proche: ['Distance', (a, b) => a.d - b.d],
   surface: ['Surface possible', (a, b) => b.surface - a.surface],
-  gens: ['Nombre d’habitants', (a, b) => b.people - a.people],
+  gens: ['Habitants', (a, b) => b.people - a.people],
 };
 /** Les critères demandés, chacun sous la forme [clé, intitulé, règle(commune, colonnes, rang)]. Une valeur non publiée ne remplit jamais un critère. */
 export function wanted(q, { cols, france }, from) {

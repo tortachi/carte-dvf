@@ -182,17 +182,17 @@ i.s0 { background: var(--s0); } i.s1 { background: var(--s1); } i.s2 { backgroun
 body:has(.reseaux) :is(header, main, footer) { max-width: 1280px; }
 .reseaux { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 28px; }
 #carte { height: min(76vh, 780px); min-height: 380px; border: 1px solid var(--line); background: var(--wash); }
-#choix { border: 0; margin: 0; padding: 0; min-width: 0; }
-#choix legend { font-weight: 650; }
-#choix label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-#choix input { flex: none; width: 20px; height: 20px; margin: 0; }
-#choix small { margin-left: auto; font-variant-numeric: tabular-nums; }
-#choix ul { list-style: none; margin: 0 0 8px; padding: 0 0 0 30px; font-size: 14px; color: var(--ink-2); }
-#choix li { display: flex; align-items: center; gap: 10px; min-height: 26px; }
-#choix i { flex: none; font: 700 10px/16px Bricolage, sans-serif; text-align: center; color: var(--paper); background: var(--c); }
-#choix .rond { width: 16px; height: 16px; border-radius: 50%; }
-#choix .trait { width: 20px; }
-#choix .bande { width: 20px; height: 10px; }
+fieldset#choix { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset#choix legend { font-weight: 650; }
+fieldset#choix label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+fieldset#choix input { flex: none; width: 20px; height: 20px; margin: 0; }
+fieldset#choix small { margin-left: auto; font-variant-numeric: tabular-nums; }
+fieldset#choix ul { list-style: none; margin: 0 0 8px; padding: 0 0 0 30px; font-size: 14px; color: var(--ink-2); }
+fieldset#choix li { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+fieldset#choix i { flex: none; font: 700 10px/16px Bricolage, sans-serif; text-align: center; color: var(--paper); background: var(--c); }
+fieldset#choix .rond { width: 16px; height: 16px; border-radius: 50%; }
+fieldset#choix .trait { width: 20px; }
+fieldset#choix .bande { width: 20px; height: 10px; }
 #etat:empty { display: none; }
 #aller { align-items: end; }
 #aller label { flex: 1 1 200px; max-width: 420px; }
@@ -279,6 +279,9 @@ body:has(.temps) :is(header, main, footer) { max-width: 1280px; }
 .cotes { width: 100%; font-size: 14px; }
 .cotes :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
 .etage { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }
+/* Sources et limites : repliées, pour qu'elles ne couvrent pas la réponse. */
+details.note { margin-top: 24px; }
+details.note p { margin: 0 0 12px; max-width: 75ch; }
 /* Vivre près du travail. */
 #travaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 28px; }
 #travaux fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

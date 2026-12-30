@@ -139,7 +139,7 @@ export function questions({ kind, energy, works }) {
           [
             'Est-elle reliée au tout-à-l’égout ? Sinon, demandez le contrôle de l’assainissement, de moins de trois ans.',
             'Quel âge ont la toiture, la charpente et le chauffage ?',
-            'Y a-t-il des fissures ? La couche « Sols argileux » de la carte montre les terrains à risque.',
+            'Y a-t-il des fissures ? Sur la carte, « Affichage » puis « Sols argileux » montre les terrains à risque.',
             'Extensions, véranda, piscine : ont-elles été déclarées en mairie ?',
             'Le terrain est-il borné, et un voisin a-t-il un droit de passage ?',
           ],
