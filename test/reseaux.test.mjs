@@ -76,6 +76,10 @@ test('réseaux : une canalisation en plusieurs morceaux n’est citée qu’une 
   assert.deepEqual(await pipesAt([-0.57, 44.84]), [], 'Géorisques rend une page vide quand rien ne passe là');
   globalThis.fetch = async () => new Response('', { status: 503 });
   await assert.rejects(pipesAt([-0.57, 44.84]), /503/);
+  let calls = 0;
+  globalThis.fetch = async () => (calls++ ? Response.json({ features: [pipe] }) : new Response('', { status: 400 }));
+  assert.equal((await pipesAt([-0.57, 44.84])).length, 1, 'une erreur passagère est redemandée une fois');
+  assert.equal(calls, 2);
 });
 test('trains et réseaux : distance à une voie, à un terrain, et dedans', () => {
   assert.ok(Math.abs(reachOf([0, 45], { type: 'LineString', coordinates: [[-1, 45.001, 9], [1, 45.001, 9]] }) - 110.5) < 1); // prettier-ignore

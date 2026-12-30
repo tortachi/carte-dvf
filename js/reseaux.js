@@ -14,25 +14,28 @@ export const PIPES = {
     ['#ebd596', 'Produits chimiques'],
   ],
 };
+/** Géorisques rend une page vide quand rien ne passe là ; comme les autres services, il se trompe parfois : on redemande une fois. */
+async function pipes(url, again = true) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new TypeError(`HTTP ${r.status}`);
+    const text = await r.text();
+    return text.trim() ? JSON.parse(text).features : [];
+  } catch (e) {
+    if (!again || !(e instanceof TypeError)) throw e; // pas après une longue attente
+    await new Promise((ok) => setTimeout(ok, 700));
+    return pipes(url, false);
+  }
+}
 /** Canalisations dont la bande de passage couvre un point : [[produit, exploitant], …], sans doublon. */
 export async function pipesAt([lon, lat]) {
   const x = (lon * 20037508.34) / 180,
     y = (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) * 20037508.34) / Math.PI,
     box = [x - 50, y - 50, x + 50, y + 50].map((v) => v.toFixed(1)),
-    r = await fetch(
+    found = await pipes(
       `${RISKS}&REQUEST=GetFeatureInfo&QUERY_LAYERS=CANALISATIONS&BBOX=${box}&WIDTH=101&HEIGHT=101&I=50&J=50&FEATURE_COUNT=10&INFO_FORMAT=application/json`,
-      { signal: AbortSignal.timeout(10000) },
     );
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const text = await r.text(); // vide quand rien ne passe là
-  return [
-    ...new Map(
-      (text.trim() ? JSON.parse(text).features : []).map(({ properties: p }) => [
-        p.cat_fluide + p.transporteur,
-        [p.cat_fluide, p.transporteur],
-      ]),
-    ).values(),
-  ];
+  return [...new Map(found.map(({ properties: p }) => [p.cat_fluide + p.transporteur, [p.cat_fluide, p.transporteur]])).values()];
 }
 const FLUIDS = {
   'Gaz naturel': 'de gaz naturel',
