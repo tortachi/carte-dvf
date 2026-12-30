@@ -1,4 +1,6 @@
-// Pages « Explorer la France » et « Devinez le prix » : leur texte, la carte simplifiée des départements et la liste compacte des communes.
+// Pages « Explorer la France », « Trouver ma commune » et « Devinez le prix » : leur texte, la carte simplifiée des départements et la liste compacte des communes.
+import { COLUMNS } from '../js/criteres.js';
+
 /** Contours en tracés SVG, au pixel près d'une carte de 600 de large. Projection simple, suffisante à l'échelle du pays. */
 export function outline(geo, w = 600) {
   const flat = Math.cos((46.5 * Math.PI) / 180),
@@ -54,10 +56,32 @@ export const explorePage = (deps) => ({
   data: ['explorer/carte.json', 'data/stats.json', 'explorer/communes.json'],
   body: `<h1>Explorer la France</h1><p>Pour se promener dans les prix de l’immobilier, sans rien chercher de précis.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <script type="application/json" id="deps">${JSON.stringify(deps).replace(/</g, '\\u003c')}</script>
-<p><a class="btn" href="../deviner/">Jouer à « Devinez le prix »</a></p>
+<p class="actions"><a class="btn" href="../trouver/">Trouver ma commune</a><a class="btn" href="../deviner/">Jouer à « Devinez le prix »</a></p>
 <h2>Une ville au hasard</h2><p>Une commune, son prix, et ce qui la distingue de ses voisines.</p><div id="hasard" class="actions"></div><div id="ville" role="status"></div>
 <h2>Que peut-on acheter avec ce budget ?</h2><div id="budget-form" class="form"></div><div id="france"></div>
 <h2>Classements</h2><div id="rang-form" class="form"></div><div id="classement"></div>`,
+});
+/** Critères des communes, colonne par colonne, dans l'ordre de « codes ». Aucun sans indicateurs. */
+export function criteria(codes, indic) {
+  const has = COLUMNS.filter((k) => indic?.has(k)),
+    of = (v) => (typeof v === 'number' ? +v.toFixed(1) : v);
+  return {
+    // « montagne » n'est écrit que pour les communes classées : les autres ne le sont pas.
+    cols: Object.fromEntries(has.map((k) => [k, codes.map((c) => of(indic.value(k, c)) ?? (k === 'mont' ? 0 : null))])),
+    france: { pm25: has.includes('pm25') ? indic.france('pm25') : null },
+  };
+}
+export const findPage = () => ({
+  title: 'Trouver ma commune : budget, mer, école, médecins | Au m²',
+  description: 'Donnez votre budget, cochez ce qui compte pour vous : la liste et la carte des communes de France qui conviennent.',
+  path: 'trouver/index.html',
+  depth: 1,
+  crumbs: [['Trouver ma commune', null]],
+  script: 'trouver.js',
+  data: ['acheter/communes.json', 'trouver/criteres.json', 'explorer/carte.json'],
+  body: `<h1>Trouver ma commune</h1><p>Donnez votre budget, cochez ce qui compte pour vous.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+<div id="criteres" class="form"></div><fieldset id="cases" class="checks"></fieldset><p id="combien" class="verdict" role="status"></p><div id="trouvees"></div>
+<p class="note">Prix : ventes réelles. Mer : distance entre le centre de la commune et celui de la plus proche commune du littoral, hors outre-mer. Inondations et sols : valeur de l’intercommunalité. Sources : DGFiP, INSEE, Arcep, DREES, Ineris, ministères de la Transition écologique et de l’Éducation nationale. La sécurité et la situation des habitants ne servent pas de critères : vous les trouverez sur la page de chaque commune.</p>`,
 });
 export const guessPage = (deps) => ({
   title: 'Devinez le prix au m² : le jeu des villes de France | Au m²',

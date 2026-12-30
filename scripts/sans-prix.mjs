@@ -76,7 +76,7 @@ export function unsoldBody(c, { title, profile, risks, near }) {
   return `<h1>${esc(c.name)}${c.zip ? ` <span>${c.zip}</span>` : ''}</h1>
 <p>${[people(c.people), uncovered('ventes', c.code)].filter(Boolean).join('. ')} Voici ce que les autres données publiques disent de la commune.</p>
 <p class="actions"><a class="btn main" href="${map}&amp;o=commune">Voir sur la carte</a></p>
-${livingSection(profile, title)}
+${livingSection(profile, title, c.code)}
 ${risksSection(risks, c.code, title, map)}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${o.href}">${esc(o.name)}</a><span>${people(o.people)}</span></li>`).join('')}</ul>` : ''}`;
 }

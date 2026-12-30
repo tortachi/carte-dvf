@@ -20,7 +20,10 @@ const SCREENS = [
   ['explorer', 'explorer/', "document.querySelectorAll('.france path').length > 90 && !!document.querySelector('#classement .note')"],
   // Cette page a besoin des indicateurs, absents quand un seul département est préparé : scripts/parcours.mjs l'essaie alors.
   ...(existsSync(join(dir, 'data/indicateurs/resume.json'))
-    ? [['comparer des données', 'comparer/', "document.querySelectorAll('#nuage circle').length > 0"]]
+    ? [
+        ['comparer des données', 'comparer/', "document.querySelectorAll('#nuage circle').length > 0"],
+        ['trouver ma commune', 'trouver/', "document.querySelectorAll('#trouvees tbody tr').length > 0"],
+      ]
     : []),
   ['liste des communes', `prix/${dep}/`, "!!document.querySelector('.tools input') && document.querySelectorAll('tbody tr').length > 0"],
   ['page de commune', `prix/${dep}/${town}`, text('.hero', '/€/')],

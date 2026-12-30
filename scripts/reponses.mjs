@@ -1,12 +1,22 @@
 // Réponses fixes des services publics et des fichiers récoltés, pour les parcours (scripts/parcours.mjs).
 import { readFile } from 'node:fs/promises';
+import { Indicators } from '../js/indicators.js';
+import { criteria } from './explorer.mjs';
 
 const example = (name) => readFile(new URL(`../test/exemples/${name}.json`, import.meta.url));
+/** Critères de « Trouver ma commune », tirés des mêmes exemples. */
+async function sampleCriteria() {
+  const [resume, dep, buy] = (await Promise.all(['resume', 'd-2A', 'achat'].map(example))).map((b) => JSON.parse(b)),
+    ind = new Indicators(resume, {});
+  ind.add('d-2A', dep);
+  return JSON.stringify(criteria(buy.communes.map((c) => c[1]), ind)); // prettier-ignore
+}
 /** Fichiers que la récolte d'un seul département ne fabrique pas. */
 export const SAMPLES = {
   '/data/indicateurs/resume.json': await example('resume'),
   '/data/indicateurs/d-2A.json': await example('d-2A'),
   '/acheter/communes.json': await example('achat'),
+  '/trouver/criteres.json': await sampleCriteria(),
   '/data/loyers.json': JSON.stringify({ com: { '2A004': 'X' }, zones: { X: { an: 2025, A: [8, 10, 12, 300] } } }),
   '/data/risques/2A.json': JSON.stringify({ lu: '2026-12-01', noms: ['Séisme', 'Sécheresse'], com: { '2A004': [[0], [[1, 3, 2017]]] } }),
   '/data/irve.json': JSON.stringify({ layer: 'irve:essai' }),
@@ -89,6 +99,8 @@ export function services(url) {
   if (url.includes('resultat-des-lycees')) return { results: [] };
   if (url.includes('isochrone'))
     return { geometry: { type: 'Polygon', coordinates: [[[8.73, 41.91], [8.75, 41.91], [8.75, 41.93], [8.73, 41.93], [8.73, 41.91]]] } }; // prettier-ignore
+  if (url.includes('dpe03existant/values_agg') && url.includes('cout_total'))
+    return { aggs: [['C', 1200], ['F', 3600]].map(([value, metric]) => ({ value, total: 40, metric, surface_habitable_logement_avg: 100 })) }; // prettier-ignore
   if (url.includes('dpe03existant')) {
     const dpe = (letter, at) => ({
       etiquette_dpe: letter,

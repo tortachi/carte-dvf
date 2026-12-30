@@ -28,7 +28,8 @@ test('mentions : tout service interrogé par le navigateur est annoncé', () => 
     'www.data.gouv.fr',
   ]; // simples liens
   const dir = new URL('../js/', import.meta.url);
-  for (const f of readdirSync(dir))
+  for (const f of readdirSync(dir).filter((x) => x !== 'plafond.js'))
+    // pages officielles des loyers plafonnés : simples liens
     for (const [, host] of readFileSync(new URL(f, dir), 'utf8').matchAll(/https:\/\/([\w.-]+)/g)) {
       assert.ok(known[host] || links.includes(host), `${host} (${f}) : à annoncer dans les mentions`);
       if (known[host]) assert.ok(html.includes(known[host]));

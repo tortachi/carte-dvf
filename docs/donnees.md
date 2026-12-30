@@ -22,7 +22,14 @@ Préparés par `scripts/build-communes.mjs`.
 | Zonage ABC | Ministère du Logement | dernière du fichier | automatique |
 | Taxe foncière, ordures ménagères, majoration des résidences secondaires | DGFiP | dernière | automatique |
 | Dette communale | OFGL | dernière | automatique |
-| Cambriolages | Ministère de l'Intérieur | dernière du fichier | automatique |
+| Cambriolages, vols sans violence, violences hors de la famille, dégradations, vols dans les véhicules | Ministère de l'Intérieur (SSMSI) | dernière du fichier | automatique |
+| Particules fines (PM2,5) | Ineris, Ecolab | dernière du fichier | automatique ; France métropolitaine |
+| Communes qui doivent s'adapter au recul de la côte | Ministère de la Transition écologique | dernier décret du fichier | automatique |
+| Littoral, pour la distance à la mer | communes de la loi Littoral, copie publiée sur data.gouv.fr | 2018 | figée ; codes des communes fusionnées remis à jour |
+| Communes de montagne | OFGL | dernier exercice | automatique |
+| Écoles maternelles et élémentaires | Annuaire de l'Éducation nationale | en continu | automatique |
+| Communes où les loyers sont plafonnés | arrêtés préfectoraux, liste réunie par Naistor sur data.gouv.fr | octobre 2026 | à la main, dans `js/plafond.js` : à revoir à chaque nouveau décret |
+| Prêt à taux zéro | Code de la construction, art. D31-10-1 et suivants | règles de 2026 | à la main, dans `js/cout.js` : à revoir à chaque nouveau décret |
 | Accès aux médecins généralistes (APL) | DREES | dernière | automatique |
 | Locaux raccordables à la fibre | Arcep | dernière | automatique |
 | Potentiel radon | Ministère de l'Écologie | dernière du fichier | automatique |
@@ -101,7 +108,9 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 - **Géorisques** : le service revient de maintenance. Le rapport à l'adresse échoue encore par moments ; le site réessaie, puis donne les risques recensés dans la commune.
 - **Inondations** : les zones de Vigicrues ne couvrent que certains cours d'eau surveillés. Hors zone ne veut pas dire sans risque.
 - **Permis de construire** : le registre ne reprend que les projets créant un logement ou un local, les lotissements et les démolitions. Le nom des demandeurs n'est jamais demandé.
-- **Recul du trait de côte, qualité de l'air** : publiés sur des sites que la fabrication du projet ne lit pas encore (Géolittoral, Atmo France).
+- **Recul du trait de côte** : la liste des communes concernées est officielle, mais les zones menacées sont cartographiées commune par commune, sans fichier national.
+- **Qualité de l'air** : une moyenne par commune, loin des routes. L'air au bord d'un axe passant est plus chargé.
+- **Plafonnement des loyers** : aucun fichier national officiel. Le site dit seulement où il s'applique et renvoie à la page officielle pour les montants.
 - **Alsace, Moselle et Mayotte** : DVF ne couvre pas ces territoires. Leurs 1 622 communes ont une page sans prix (`scripts/sans-prix.mjs`) ; leurs noms et leur position viennent de l'[API Découpage administratif](https://geo.api.gouv.fr).
 - **Outre-mer** : pas de diagnostics énergétiques. Pas de niveau de vie par carreau en Guadeloupe, en Guyane et à Mayotte, ni de commerces et services à Mayotte. `js/couverture.js` fait dire « non publié ici » à la fiche, plutôt que « aucun ».
 - **Demandeurs d'emploi, bruit des routes, taux légal de logements sociaux (SRU), taux des frais de notaire** : aucun fichier national officiel directement exploitable n'a été trouvé.

@@ -13,11 +13,12 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - **Les ventes réelles** : prix médian, tendance et historique de chaque parcelle, pour la zone affichée ou dessinée.
 - **Une estimation** à partir des ventes voisines, avec sa fourchette, les ventes utilisées et un rapport à imprimer.
 - **Un avis sur un prix demandé** : où il se place parmi ces ventes, travaux compris, et les questions à poser à la visite.
-- **Une aide à l'achat** : mensualité du prêt, communes à portée d'un budget, comparaison de trois communes.
+- **Une aide à l'achat** : mensualité du prêt, vrai coût par mois avec l'énergie, louer ou acheter, droit au prêt à taux zéro, communes à portée d'un budget, comparaison de trois communes.
 - **Une page par commune** : [prix, évolution, loyers et voisinage](https://tortachi.github.io/carte-dvf/prix/) pour plus de 20 000 communes.
-- **27 cartes par commune** : prix, évolution des prix, loyers, rendement, taxe foncière, niveau de vie, logements sociaux, permis de construire, médecins, fibre, dette…
+- **28 cartes par commune** : prix, évolution des prix, loyers, rendement, taxe foncière, niveau de vie, logements sociaux, permis de construire, médecins, fibre, dette…
 - **44 couches** : diagnostics énergétiques, copropriétés, plan d'urbanisme, pistes cyclables, accidents, champs, cartes anciennes, commerces, écoles, transports, bruit, sismicité, espaces naturels…
 - **Une fiche par parcelle** : année du bâtiment, copropriété, collège de secteur et résultats des écoles, règlement d'urbanisme, trajets en 15 minutes, accidents, friches, réseau mobile, commerces.
+- **Trouver ma commune** : un budget et des critères à cocher (mer, école, médecins, fibre, risques, air, montagne), puis la liste et la carte des communes qui conviennent.
 - **Explorer** : une ville au hasard et ce qui la distingue, la surface qu'un budget permet dans chaque département, les communes où les prix montent ou baissent le plus.
 - **Devinez le prix** : un jeu en cinq communes, avec un lien de défi. Le record reste sur l'appareil.
 - **Images à partager** : une ville, un classement ou un score, dessinés sur l'appareil. Un lien envoyé par message montre la ville et son prix.

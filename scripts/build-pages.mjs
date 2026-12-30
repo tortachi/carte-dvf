@@ -13,7 +13,7 @@ import { unpackSales, usable, median, evolution, lastMonth, distance, tileOf } f
 import { Indicators } from '../js/indicators.js';
 import { sources } from './empreintes.mjs';
 import { slices } from './tranches.mjs';
-import { explorePage, guessPage, outline, townRows } from './explorer.mjs';
+import { criteria, explorePage, findPage, guessPage, outline, townRows } from './explorer.mjs';
 import { cell, esc, table } from './html.mjs';
 import { departmentBody } from './departement.mjs';
 import { risksSection } from './risques.mjs';
@@ -156,7 +156,7 @@ ${index ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content=
     )
     .join('')}</nav></header>
 <main>${body}</main>
-<footer><p><a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
+<footer><p><a href="${up}trouver/">Trouver ma commune</a>, <a href="${up}acheter/">Préparer un achat</a>, <a href="${up}comparer/">Comparer des données</a>, <a href="${up}explorer/">Explorer la France</a>, <a href="${up}nouveautes/">Nouveautés</a>, <a href="${REPORT}">Signaler une erreur</a>, <a href="${up}mentions/">Mentions légales et vie privée</a></p><p>Calculs d’après les Demandes de valeurs foncières (DGFiP, Etalab) et les données de l’INSEE, des ministères et des autres producteurs publics cités dans <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/donnees.md">la liste des sources</a>. Les prix médians écartent les ventes groupées et les prix atypiques, et reposent sur au moins ${MIN} ventes. <a href="https://github.com/tortachi/carte-dvf/blob/main/docs/methode.md">Méthode</a>. Site indépendant, sans traceur.</p></footer>${tail}
 </body></html>
 `;
 }
@@ -224,7 +224,7 @@ ${
       )}<p class="note">Logements vendus ${span}.</p>`
     : ''
 }
-${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)))}
+${livingSection(indic ? indic.profile(c.code) : { rows: [] }, esc(at(name)), c.code)}
 ${risksSection(risks, c.code, esc(at(name)), map)}
 ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map((o) => `<li><a href="${depOf(o.code) === depOf(c.code) ? '' : '../../' + `prix/${slug(o.depName)}/`}${pagePath(o.code, o.name, o.depName).split('/').pop()}">${esc(nice(o.name))}</a><span>${eurm2(o.all)}</span></li>`).join('')}</ul><p class="note">Prix médian des logements vendus ${span}.</p>` : ''}`;
   return [
@@ -249,13 +249,16 @@ ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map(
 const buyPage = () =>
   shell({
     title: 'Préparer un achat immobilier : prêt, budget, communes | Au m²',
-    description: 'Calculez votre mensualité, trouvez les communes à votre portée et comparez-les, d’après les ventes réelles.',
+    description: 'Calculez votre mensualité et le vrai coût par mois, comparez louer et acheter, trouvez les communes à votre portée.',
     path: 'acheter/index.html',
     depth: 1,
     crumbs: [['Préparer un achat', null]],
     script: 'achat.js',
-    body: `<h1>Préparer un achat</h1><p>Votre prêt, les communes à votre portée et leur comparaison, d’après les ventes réelles.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+    body: `<h1>Préparer un achat</h1><p>Votre prêt, ce que coûte vraiment un logement, les communes à votre portée et leur comparaison.</p><noscript><p>Cette page a besoin de JavaScript.</p></noscript>
 <h2>Votre prêt</h2><div id="pret-form" class="form"></div><details id="revenus"></details><div id="pret" role="status"></div><p class="note">Le taux et l’assurance sont des exemples : remplacez-les par ceux de votre banque. Les frais d’acquisition varient selon le département et le prix. Ce calcul est une indication, pas une offre de prêt.</p>
+<h2>Le vrai coût par mois</h2><p>Un logement coûte plus que son prêt. Décrivez celui que vous visez.</p><div id="logis-form" class="form"></div><div id="mois" role="status"></div>
+<h2>Louer ou acheter ?</h2><div id="louer-form" class="form"></div><div id="louer" role="status"></div><details id="reglages"></details>
+<h2>Avez-vous droit au prêt à taux zéro ?</h2><p>L’État prête sans intérêts une partie de la somme à ceux qui achètent leur premier logement pour y vivre.</p><div id="aide-form" class="form"></div><div id="aide" role="status"></div><p class="note">Règles de 2026, à titre d’indication : une banque ou un <a href="https://www.anil.org/">conseiller de l’Adil</a> confirmera, gratuitement pour ce dernier. Ces réponses ne quittent pas votre appareil et ne sont pas gardées. <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10871">Lire la règle officielle</a></p>
 <h2>Où acheter à ce prix</h2><div id="ou-form" class="form"></div><div id="ou"></div>
 <h2>Comparer des communes</h2><div id="ajout" class="form"></div><div id="comparer"></div>`,
   });
@@ -453,6 +456,17 @@ async function main() {
     );
   await mkdir(`${root}explorer`, { recursive: true });
   await put('explorer/index.html', shell(explorePage(priced.map((d) => [d, names[d]]))));
+  await mkdir(`${root}trouver`, { recursive: true });
+  await put('trouver/index.html', shell(findPage()));
+  await writeFile(
+    `${root}trouver/criteres.json`,
+    JSON.stringify(
+      criteria(
+        buy.communes.map((c) => c[1]),
+        indic,
+      ),
+    ),
+  );
   await mkdir(`${root}deviner`, { recursive: true });
   await put('deviner/index.html', shell(guessPage(priced.map((d) => [d, names[d]]))));
   await writeFile(`${root}explorer/carte.json`, JSON.stringify(outline(geo)));

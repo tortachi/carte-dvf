@@ -77,6 +77,12 @@ test('loyers : la bonne taille, sinon le type entier ; rien sans observatoire', 
   const text = (r) => rentText(r, flat, 144000).map((e) => e.textContent).join(' '); // prettier-ignore
   assert.match(text(rentFor(d, '33063', flat)), /Autour de 600.*500.*700.*5,0\u00a0% par an/);
   assert.match(text(null), /Aucun observatoire/);
+  assert.match(
+    rentText(null, flat, 144000, '33063')
+      .map((e) => e.textContent)
+      .join(' '),
+    /loyer maximal/,
+  );
 });
 test('argiles : numéros de tuiles et lecture partielle du fichier', async () => {
   assert.deepEqual([tileId(0, 0, 0), tileId(1, 0, 1), tileId(1, 1, 1), tileId(1, 1, 0), tileId(2, 0, 0)], [0, 2, 3, 4, 5]);

@@ -283,6 +283,11 @@ const TRIPS = {
     await p.choose('.est select', 'maison');
     await p.see(/Terrain \(m²\)/);
     await p.choose('.est label:nth-of-type(2) ~ label select', 'F');
+    await p.click('texte=Estimer le prix');
+    await p.see(/Classée F, cette maison vaut environ 8\s% de moins/, '#est-out');
+    await p.click('texte=Ce que change la classe énergie');
+    await p.see(/F, cette maison/, '#est-out table');
+    assert.match(await p.eval(() => document.querySelector('#est-loan').href), /logis=maison&taille=80&dpe=F/);
   },
   async 'saisie gardée pendant le chargement'({ p, hold }) {
     const release = hold(/^\/data\/ventes\//);
@@ -521,6 +526,56 @@ const TRIPS = {
     assert.ok(!(await p.eval(() => location.href)).includes('4000'), 'les revenus ne sont jamais dans l’adresse');
     await p.click('texte=Utiliser ce prix');
     await p.click('texte=Retirer');
+  },
+  async 'louer ou acheter, coût par mois, taux zéro'({ p }) {
+    await p.goto('acheter/#dpe=F&taille=100');
+    await p.see(/Énergie : indiquez la commune/, '#mois');
+    await p.see(/Indiquez la commune du logement/, '#louer');
+    await p.fill('#f-lieu', 'ajaccio');
+    await p.key('Enter');
+    await p.see(/environ 300\s€.*moyenne de 40 diagnostics/s, '#mois');
+    assert.ok(await p.eval(() => location.hash.includes('lieu=2A004')));
+    await p.see(/loyer moyen des annonces à Ajaccio/, '#louer');
+    const before = number(await p.text('#mois .hero'));
+    await p.fill('#f-fonciere', '1200');
+    await p.until(
+      'taxe foncière comptée',
+      (n) => +document.querySelector('#mois .hero').textContent.replace(/\D/g, '') === n,
+      before + 100,
+    );
+    await p.fill('#f-loyer', '100');
+    await p.see(/Louer reste plus avantageux/, '#louer');
+    await p.click('texte=Changer les hypothèses');
+    await p.fill('#f-entretien', '1');
+    await p.see(/revenu fiscal de référence/, '#aide');
+    await p.fill('#f-rfr', '21234');
+    await p.see(/Dans l’ancien, ce prêt n’existe que/, '#aide');
+    await p.choose('#f-bien', 'neuf');
+    await p.see(/Oui, à première vue/, '#aide');
+    await p.choose('#aide-form select', '2');
+    assert.ok(!(await p.eval(() => location.href)).includes('21234'), 'les revenus ne sont jamais dans l’adresse');
+  },
+  async 'trouver ma commune'({ p }) {
+    await p.goto('trouver/');
+    const all = number(await p.see(/communes? vous convien/, '#combien'));
+    await p.choose('#t-mer', '0');
+    await p.until(
+      'moins de communes au bord de la mer',
+      (n) => +document.querySelector('#combien').textContent.replace(/\D/g, '') < n,
+      all,
+    );
+    await p.click('texte=Une école dans la commune');
+    await p.until('case dans l’adresse', () => location.hash.includes('avec=ecole'));
+    await p.fill('#t-budget', '10000');
+    await p.see(/Aucune commune/, '#combien');
+    await p.see(/critère qui écarte le plus/, '#trouvees');
+    await p.fill('#t-budget', '400000');
+    await p.fill('#t-autour', 'ajaccio');
+    await p.key('Enter');
+    await p.until('tri par distance', () => document.querySelector('#trouvees tbody th')?.textContent.startsWith('Ajaccio'));
+    assert.ok(await p.eval(() => document.querySelector('.found-map .dots').getAttribute('d').startsWith('M')));
+    await p.fill('#t-autour', '');
+    await p.until('toute la France', () => !location.hash.includes('autour'));
   },
   async 'comparer des données'({ p }) {
     await p.goto('comparer/');

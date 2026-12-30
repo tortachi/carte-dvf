@@ -63,6 +63,19 @@ L'état du bien, l'étage et les travaux ne figurent pas dans DVF : c'est une in
 - **Passoires énergétiques** : part des F et G parmi les diagnostics réalisés depuis juillet 2021, et non dans tout le parc.
 - **Paris, Lyon, Marseille** : un arrondissement reprend la valeur de la ville quand la sienne n'est pas publiée.
 
+## Coût par mois, louer ou acheter, prêt à taux zéro
+
+Calculs : `js/cout.js`, testés.
+
+- **Énergie** : dépense moyenne par m² des diagnostics de l'ADEME de la commune, pour le type et la classe choisis, multipliée par la surface. Rien sous 10 diagnostics.
+- **Louer ou acheter** : le locataire place l'apport et, chaque mois, ce qu'il dépense en moins que l'acheteur ; on compare cette épargne à la valeur du logement moins le prêt restant. Le site donne l'année à partir de laquelle acheter l'emporte, et le reste, pour trois évolutions des prix (− 1 %, 0 et + 2 % par an) : il ne prédit pas. Par défaut : loyers et dépenses + 1 % par an, épargne à 2 %, entretien de 0,5 % du prix par an. Tout se change. Les frais de revente ne sont pas comptés.
+- **Loyer** : loyer d'annonce moyen de la commune, charges comprises, au m². Un petit logement se loue plus cher au m², un grand moins cher.
+- **Prêt à taux zéro** : zones, plafonds de revenus et parts de 2026. Le revenu retenu ne peut pas être inférieur au neuvième du prix, et ce prêt ne dépasse pas la moitié de la somme empruntée. C'est une indication, pas une décision.
+
+## Trouver ma commune
+
+Une commune convient si elle remplit tous les critères ; une valeur non publiée ne remplit jamais un critère. Le budget est comparé au prix médian : une surface possible n'est pas une annonce. La distance à la mer va du centre de la commune à celui de la plus proche commune du littoral : les estuaires en amont (Bordeaux, Rouen) ne comptent pas. Les seuils sont dans `js/criteres.js`. La sécurité, les revenus, le chômage ou les logements sociaux ne servent jamais à trier les communes.
+
 ## Pages par commune
 
 Une commune a sa page à partir de 20 ventes de logements. Le prix en tête porte sur les douze derniers mois publiés, ou sur toute la période s'il y a moins de dix ventes sur un an.

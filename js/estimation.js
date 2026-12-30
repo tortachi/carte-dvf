@@ -11,7 +11,7 @@ import { openSheet, render } from './panneau.js';
 import { saleRow } from './ventes.js';
 import { geocode, suggest } from './recherche.js';
 import { basis, LIMITS, printReport, rangeBar, roundPrice } from './rapport.js';
-import { budget, checklist, verdict } from './visite.js';
+import { budget, checklist, classTable, leaky, verdict } from './visite.js';
 import { loadFiche } from './parcelle.js';
 
 /* ---------- Estimation ---------- */
@@ -240,13 +240,22 @@ export async function runEstimate() {
       zoom: { 250: 16, 500: 15.3, 1000: 14.3, 2000: 13.4, 4000: 12.5 }[out.radius],
     });
 }
+/** Page « Préparer un achat », déjà remplie avec ce bien. */
+const loanPage = (o) =>
+  `acheter/#${new URLSearchParams({
+    prix: budget(o),
+    logis: o.subject.kind,
+    taille: Math.round(+o.subject.area),
+    ...(o.subject.energy && { dpe: o.subject.energy }),
+    ...(state.place && { lieu: state.place.code }),
+  })}`;
 /** Le prix demandé ou les travaux changent : seul l'avis est refait, l'estimation reste. */
 function judgeAgain(key) {
   const o = state.estOut;
   if (!o?.ok) return;
   o.subject[key] = state.est[key];
   $('verdict').replaceChildren(verdict(o) ?? '');
-  $('est-loan').href = `acheter/#prix=${budget(o)}`;
+  $('est-loan').href = loanPage(o);
 }
 /** Rubrique remplie à sa première ouverture. */
 function later(title, fill) {
@@ -273,12 +282,13 @@ function estimateResult(o) {
     h('p', { class: 'hero' }, n0(roundPrice(o.mid)), h('small', {}, ' €')),
     ...rangeBar(o),
     basis(o),
+    leaky(o),
     h('div', { id: 'verdict', 'aria-live': 'polite' }, verdict(o)),
     h(
       'p',
       { class: 'actions' },
       h('button', { class: 'btn', onclick: () => printReport(o) }, 'Imprimer ou enregistrer en PDF'),
-      h('a', { class: 'btn', id: 'est-loan', href: `acheter/#prix=${budget(o)}` }, 'Simuler le prêt'),
+      h('a', { class: 'btn', id: 'est-loan', href: loanPage(o) }, 'Prêt et coût par mois'),
     ),
     h('p', { class: 'note' }, LIMITS),
     h(
@@ -286,6 +296,7 @@ function estimateResult(o) {
       { class: 'folds' },
       h('details', {}, h('summary', {}, h('span', {}, 'Questions à poser à la visite')), ...checklist(o.subject)),
       later('Risques et règles à cet endroit', async () => [(await loadFiche()).placeContext(o.subject.point)]),
+      later('Ce que change la classe énergie', async () => classTable(o)),
       later('Combien le louer ?', async () => (await import('./loyers.js')).rentBlock(o.subject, budget(o))),
     ),
     h('h3', {}, 'Les ventes les plus comparables'),

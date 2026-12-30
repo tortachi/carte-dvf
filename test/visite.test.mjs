@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './page.mjs';
 import { below, ENERGY, estimate } from '../js/estimer.js';
-const { budget, judge, questions, verdict } = await import('../js/visite.js');
+const { budget, byClass, classTable, judge, leaky, questions, verdict } = await import('../js/visite.js');
 
 const o = {
   low: 160000,
@@ -30,6 +30,17 @@ test('prix demandé : la phrase dit l’écart et la place parmi les ventes', ()
   assert.match(text({ asked: '100000' }), /Presque toutes/);
   assert.equal(verdict({ ...o, subject: { asked: '' } }), null);
   assert.deepEqual([budget({ ...o, subject: { asked: '100000', works: '30000' } }), budget({ ...o, subject: {} })], [130000, 200000]);
+});
+test('classe énergie : ce que vaut la même maison dans une autre classe', () => {
+  const f = { ...o, subject: { kind: 'maison', energy: 'F' } }, text = (l) => l.map((e) => e.textContent).join(' ').replace(/\s/g, ' '); // prettier-ignore
+  assert.equal(Math.round(byClass(f, 'F').price), 200000); // l'estimation tient déjà compte de la classe
+  assert.equal(Math.round(byClass(f, 'D').price), Math.round(200000 * Math.exp(0.08)));
+  assert.match(text([leaky(f)]), /Classée F, cette maison vaut environ 8 % de moins.*environ 1[5-7] 000 €/);
+  assert.match(text(classTable(f)), /F, cette maison.*−8 %/);
+  assert.match(text(classTable({ ...o, subject: { kind: 'maison', energy: '' } })), /Classe inconnue/);
+  assert.equal(leaky({ ...o, subject: { kind: 'maison', energy: 'E' } }), null);
+  assert.equal(leaky({ ...o, subject: { kind: 'appartement', energy: 'G' } }), null);
+  assert.match(text(classTable({ ...o, subject: { kind: 'appartement' } })), /ne montrent pas/);
 });
 test('questions : propres au bien', () => {
   const all = (b) => JSON.stringify(questions(b));

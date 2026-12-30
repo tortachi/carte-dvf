@@ -69,6 +69,10 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/basemap.js`, `js/ui.js`, `js/worker.js` | Fond de carte, affichage, chargement |
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `js/pret.js`, `js/achat.js` | Page « Préparer un achat » : calculs testés, puis affichage |
+| `js/cout.js`, `js/projet.js` | Même page : coût par mois, louer ou acheter, prêt à taux zéro ; calculs testés, puis affichage |
+| `js/criteres.js`, `js/trouver.js` | Page « Trouver ma commune » : règles testées, puis affichage |
+| `js/plafond.js` | Communes où les loyers sont plafonnés, et phrase sur le recul de la côte |
+| `scripts/milieu.mjs` | Récolte par commune : sécurité, air, côte, mer, montagne, écoles |
 | `scripts/` | Préparation des données ; `editions.mjs` retrouve la dernière édition des fichiers annuels ; `build-pages.mjs` écrit les pages par commune (`npm run pages`) ; `version.mjs` marque les fichiers publiés pour qu'un navigateur ne mélange pas deux versions du site ; `essai.mjs` ouvre le site dans Chrome ; `parcours.mjs` y refait les gestes d'un visiteur et dit quelle part de chaque fichier ils exécutent ; `veille.mjs` contrôle les services lus en direct |
 
 ## Vitesse d'affichage
