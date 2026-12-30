@@ -1,6 +1,6 @@
 // Dessin de la carte et réponses aux gestes.
 import { boxOf, breaks, classOf, KIND_LABEL, LOCAL_ZOOM, median, readPosition, usable } from './core.js';
-import { $, day, eur, eurm2, m2, plural, tip, untip } from './ui.js';
+import { $, day, eur, eurm2, h, m2, plural, tip, untip } from './ui.js';
 import { basemap, TILES, WMTS_ORTHO } from './basemap.js';
 import { THEMES, trendClass } from './indicators.js';
 import { LAYERS } from './context.js';
@@ -521,7 +521,7 @@ export function highlight(parcel) {
 
 export function syncTools() {
   $('t-draw').setAttribute('aria-pressed', !!state.drawing);
-  $('t-draw').textContent = state.zone ? 'Effacer la zone' : 'Dessiner une zone';
+  $('t-draw').replaceChildren(...(state.zone ? ['Effacer', h('span', {}, ' la zone')] : ['Dessiner', h('span', {}, ' une zone')]));
   const n = state.layers.size + (state.sat ? 1 : 0);
-  $('t-layers').textContent = n ? `Couches (${n})` : 'Couches';
+  $('t-layers').textContent = n ? `Affichage (${n})` : 'Affichage';
 }

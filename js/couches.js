@@ -95,7 +95,7 @@ export async function loadLive() {
       } catch (e) {
         if (!run.signal.aborted) {
           console.warn(l.id, e);
-          status(`La couche « ${l.label} » ne répond pas.`, 'Réessayer', () => {
+          status(`« ${l.label} » ne répond pas.`, 'Réessayer', () => {
             status(null);
             loadLive();
           });
@@ -146,8 +146,8 @@ export function layersPanel() {
     find = h('input', {
       type: 'search',
       id: 'ly-find',
-      placeholder: 'Chercher une couche',
-      'aria-label': 'Chercher une couche',
+      placeholder: 'Chercher : bruit, écoles, risques…',
+      'aria-label': 'Chercher ce que la carte peut afficher',
       autocomplete: 'off',
       oninput: layersPanel,
     });
@@ -167,7 +167,7 @@ export function layersPanel() {
       h(
         'div',
         { class: 'head' },
-        h('h2', {}, 'Couches'),
+        h('h2', {}, 'Afficher sur la carte'),
         h('span', {}, clear, h('button', { class: 'link', onclick: closeLayers }, 'Fermer')),
       ),
       find,
@@ -202,8 +202,8 @@ function layerOption(l) {
 }
 const searchList = (list) => [
   list.length
-    ? h('fieldset', { 'aria-label': 'Couches trouvées' }, list.map(layerOption))
-    : h('p', { class: 'note', role: 'status' }, 'Aucune couche de ce nom.'),
+    ? h('fieldset', { 'aria-label': 'Résultats' }, list.map(layerOption))
+    : h('p', { class: 'note', role: 'status' }, 'Rien à ce nom.'),
 ];
 function fullList() {
   const rest = LAYERS.filter((l) => !COMMON.includes(l.id)),

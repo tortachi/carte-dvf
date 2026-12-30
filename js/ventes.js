@@ -198,7 +198,7 @@ export function salesView() {
         },
         Object.entries(SORTS).map(([k, [l]]) => h('option', { value: k, selected: k === state.sort }, l)),
       ),
-      list.length > 0 && h('button', { class: 'btn', onclick: () => download(list) }, 'Télécharger en CSV'),
+      list.length > 0 && h('button', { class: 'btn', onclick: () => download(list) }, 'Télécharger la liste'),
     ),
     h(
       'ul',
