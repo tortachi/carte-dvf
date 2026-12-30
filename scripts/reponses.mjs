@@ -80,6 +80,14 @@ export function services(url) {
   if (url.includes('poste_de_transformation') || /epuration|d%2525puration/.test(url)) return { features: [] };
   if (url.includes('LAYERS=CANALISATIONS') && url.includes('GetFeatureInfo'))
     return { features: [{ properties: { cat_fluide: 'Gaz naturel', transporteur: 'Exploitant d’essai' } }] };
+  // Une maison de 10 m au point visé, une tour de 40 m à une vingtaine de mètres au sud.
+  if (url.includes('altitude_minimale')) {
+    const block = (x, y, hauteur) => ({
+      geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 0.0002, y], [x + 0.0002, y + 0.00015], [x, y + 0.00015], [x, y]]] }, // prettier-ignore
+      properties: { hauteur, altitude_minimale_sol: 12 },
+    });
+    return { features: [block(8.7349, 41.92, 10), block(8.7349, 41.9197, 40)] };
+  }
   if (/bdtopo|irve/i.test(url) && url.includes('/wfs')) {
     const properties = {
         toponyme: 'Lieu d’essai',

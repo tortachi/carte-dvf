@@ -7,6 +7,7 @@ import { land, risks, urbanism } from './terrain.js';
 import { moving, nearby, schools } from './quotidien.js';
 import { officialRisks } from './risques.js';
 import { permitsAround } from './permis.js';
+import { sunlight } from './lumiere.js';
 import { networks } from './voisinage.js';
 
 /**
@@ -24,6 +25,7 @@ const SECTIONS = [
   { title: 'Écoles', src: 'Éducation nationale', fn: schools, copy: 'ecoles' },
   { title: 'Services', src: 'INSEE, ANCT, ADEME', fn: nearby },
   { title: 'Déplacements', src: 'IGN, ministère de l’Intérieur, Geovelo et OpenStreetMap, transport.data.gouv.fr', fn: moving },
+  { title: 'Soleil', src: 'calcul d’après IGN, BD TOPO et RGE ALTI', fn: sunlight, later: true, mute: true, wait: 'Calcul des ombres…' },
   { title: 'Trains et réseaux', src: 'IGN, Géorisques', fn: networks },
   { title: 'Niveau de vie', src: 'INSEE', fn: area, mute: true },
   { title: 'Réseau mobile', src: 'Arcep', fn: phones, mute: true },
@@ -123,7 +125,7 @@ function context(id, at, heading, sections) {
     runs = [],
     poor = new Set(); // rubriques à redemander
   if (sum) el.append(sum.el);
-  for (const { title, src, fn, copy, mute, later: slow } of sections) {
+  for (const { title, src, fn, copy, mute, later: slow, wait } of sections) {
     const later = slow && !copyOf(copy);
     const body = h('div', { class: 'body' }),
       fact = h('small', {}, later ? 'à ouvrir' : '…');
@@ -137,7 +139,11 @@ function context(id, at, heading, sections) {
       clearTimeout(timer);
       if (!quiet)
         body.replaceChildren(
-          h('p', { class: 'sub', role: 'status' }, later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
+          h(
+            'p',
+            { class: 'sub', role: 'status' },
+            wait ?? (later ? 'Chargement… Ce registre met quelques secondes à répondre.' : 'Chargement…'),
+          ),
         );
       let redo = false;
       const draw = ([main, ...rest]) => {
