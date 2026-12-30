@@ -30,7 +30,7 @@ addEventListener('message', (e) => {
     })(),
   );
 });
-const isProgram = (u) => u.searchParams.get('v') === VERSION || /\/(fonts|icons)\//.test(u.pathname);
+const isProgram = (u) => u.searchParams.get('v') === VERSION || /\/(fonts|icons|fond)\//.test(u.pathname);
 
 async function fromDevice(request) {
   const c = await caches.open(SHELL),

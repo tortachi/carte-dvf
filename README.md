@@ -64,7 +64,7 @@ Chaque envoi sur `main` publie le site, et une mise à jour automatique passe ch
 
 ## Crédits
 
-Données publiques : DGFiP, Etalab, IGN, INSEE, ADEME, Arcep, DREES, OFGL et [autres producteurs](docs/donnees.md). Carte : [MapLibre GL JS](https://maplibre.org) (BSD-3). Police : [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
+Données publiques : DGFiP, Etalab, IGN, INSEE, ADEME, Arcep, DREES, OFGL et [autres producteurs](docs/donnees.md). Carte : [MapLibre GL JS](https://maplibre.org) (BSD-3). Polices : [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL) et Source Sans Pro sur la carte (OFL).
 
 ## Licence
 

@@ -135,6 +135,7 @@ Le site se met à jour seul le 14 et le 24 de chaque mois. Si quelque chose cloc
 - **Revenir en arrière** : bouton « Revert » de la PR fautive, puis fusionner la PR créée.
 - **Après 60 jours sans activité**, GitHub suspend la mise à jour automatique : onglet Actions, « Publier le site », « Enable workflow ».
 - **MapLibre** : les fichiers de `vendor/` viennent de `dist/` du paquet npm `maplibre-gl`. Les remplacer ensemble, puis `npm run essai`.
+- **Fond de carte** : `fond/` est écrit par `node scripts/build-fond.mjs`, jamais à la main.
 - **Prévoir un secours** : une deuxième personne de confiance peut relancer, corriger et publier si elle est ajoutée dans Settings, Collaborators. Rien d'autre n'est nécessaire : il n'y a ni mot de passe, ni serveur, ni abonnement.
 - **Place** : chaque publication affiche le poids du site et de ses plus gros dossiers. GitHub Pages s'arrête à 1 000 Mo ; une alerte s'affiche à 900.
 - **Actions GitHub** : Dependabot propose les mises à jour chaque mois.

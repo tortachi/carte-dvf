@@ -85,7 +85,7 @@ Quand une source ne répond pas, ou perd un tiers de ses communes, la dernière 
 
 | Donnée | Producteur |
 |---|---|
-| Fonds de carte, cadastre, vues aériennes, altitude, adresses | IGN |
+| Fonds de carte, cadastre, vues aériennes, altitude, adresses | IGN. Le style du plan, ses pictogrammes et ses polices sont copiés dans `fond/` par `scripts/build-fond.mjs` et rafraîchis à chaque publication ; les tuiles sont lues en direct |
 | Plan d'urbanisme, règlements, servitudes | Géoportail de l'urbanisme |
 | Permis de construire, d'aménager et de démolir, par section du cadastre | Ministère de la Transition écologique, Sitadel (service DiDo) |
 | Diagnostics énergétiques à l'adresse | ADEME |
