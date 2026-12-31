@@ -13,11 +13,11 @@ Les prix de vente immobiliers en France, de la carte nationale à la parcelle, a
 - **Les ventes réelles** : prix médian, tendance et historique de chaque parcelle, pour la zone affichée ou dessinée.
 - **Une estimation** à partir des ventes voisines, avec sa fourchette, les ventes utilisées et un rapport à imprimer.
 - **Un avis sur un prix demandé** : où il se place parmi ces ventes, travaux compris, et les questions à poser à la visite.
-- **Une aide à l'achat** : mensualité du prêt, vrai coût par mois avec l'énergie, louer ou acheter, droit au prêt à taux zéro, communes à portée d'un budget, comparaison de trois communes.
-- **Une page par commune** : [prix, évolution, loyers et voisinage](https://tortachi.github.io/carte-dvf/prix/) pour plus de 20 000 communes.
-- **28 cartes par commune** : prix, évolution des prix, loyers, rendement, taxe foncière, niveau de vie, logements sociaux, permis de construire, médecins, fibre, dette…
+- **Une aide à l'achat** : mensualité du prêt, vrai coût par mois avec l'énergie, louer ou acheter, ce qui resterait en revendant après 5, 10 ou 15 ans, droit au prêt à taux zéro, communes à portée d'un budget, comparaison de trois communes.
+- **Une page par commune** : [prix, évolution, loyers et voisinage](https://tortachi.github.io/carte-dvf/prix/) pour plus de 20 000 communes, avec la qualité de l'eau du robinet.
+- **31 cartes par commune** : prix, évolution des prix, loyers, rendement, taxe foncière, niveau de vie, logements sociaux, permis de construire, médecins, fibre, dette…
 - **50 couches** : diagnostics énergétiques, copropriétés, plan d'urbanisme, pistes cyclables, accidents, champs, cartes anciennes, commerces, écoles, transports, bruit, sismicité, espaces naturels…
-- **Une fiche par parcelle** : année du bâtiment, copropriété, collège de secteur et résultats des écoles, règlement d'urbanisme, trajets en 15 minutes, accidents, friches, réseau mobile, commerces, voies ferrées et réseaux proches.
+- **Une fiche par parcelle** : année du bâtiment, copropriété, type de propriétaire (jamais le nom d'un particulier), collège de secteur et résultats des écoles, règlement d'urbanisme, trajets en 15 minutes, accidents, friches, réseau mobile, commerces, voies ferrées et réseaux proches.
 - **Trouver ma commune** : un budget et des critères à cocher (mer, école, médecins, fibre, risques, air, montagne), puis la liste et la carte des communes qui conviennent.
 - **Carte des réseaux** : voies ferrées, lignes et postes électriques, centrales, éoliennes, voies navigables, barrages, téléphériques, aéroports, stations d'épuration, canalisations de gaz et de pétrole de toute la France.
 - **Remonter le temps** : le même endroit en 1950 et aujourd'hui, ou sur les cartes de Cassini et d'état-major ; la population de chaque commune depuis 1876.
