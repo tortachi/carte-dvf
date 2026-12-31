@@ -1,7 +1,7 @@
 // Page « Préparer un achat », outils de financement : leurs champs et leurs résultats. Les calculs sont dans js/outils.js.
-import { banned, bridge, byYear, letting, notary, offer, rates, refinance, schedule, scheduleCsv, shares } from './outils.js';
+import { banned, bridge, byYear, letting, notary, offer, rates, schedule, scheduleCsv } from './outils.js';
 import { FEES, loan } from './pret.js';
-import { eur, h, n0, plural } from './ui.js';
+import { eur, h } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const row = (a, b) => h('tr', {}, h('th', { scope: 'row' }, a), h('td', {}, b));
@@ -35,23 +35,12 @@ export function workshop({ state, number, choice }) {
       number('assurance2', 'Assurance du second (% par an)', { step: 0.01 }),
       number('dossier2', 'Frais du second (€)', { step: 100 }),
     );
-    $('renego-form').replaceChildren(
-      number('du', 'Capital restant dû (€)', { step: 1000 }),
-      number('restant', 'Années restantes'),
-      number('actuel', 'Taux actuel (%)', { step: 0.05 }),
-      number('nouveau', 'Nouveau taux (%)', { step: 0.05 }),
-      number('fraisr', 'Frais de dossier et de garantie (€)', { step: 100 }),
-    );
     $('relais-form').replaceChildren(
       number('valeur', 'Valeur du logement à vendre (€)', { step: 1000 }),
       number('encore', 'Prêt restant dessus (€)', { step: 1000 }),
       number('avance', 'Part avancée par la banque (%)', { step: 5 }),
       number('tauxr', 'Taux du relais (%)', { step: 0.05 }),
       number('mois', 'Mois avant la vente'),
-    );
-    $('deux-form').replaceChildren(
-      number('apport1', 'Votre part de l’apport (€)', { step: 1000 }),
-      number('part1', 'Votre part des mensualités (%)', { step: 5 }),
     );
     $('notaire-form').replaceChildren(choice('droits', 'Taux du département', percent));
     $('bailleur-form').replaceChildren(
@@ -117,24 +106,6 @@ export function workshop({ state, number, choice }) {
       ),
     );
   }
-  function showNew() {
-    if (!state.du) return $('renego').replaceChildren(h('p', {}, 'Indiquez ce qu’il vous reste à rembourser : c’est sur votre tableau d’amortissement.')); // prettier-ignore
-    const r = refinance({ owed: state.du, left: state.restant, rate: state.actuel, next: state.nouveau, costs: state.fraisr });
-    $('renego').replaceChildren(
-      r.gain > 0
-        ? verdict('Vous gagneriez ', h('b', {}, eur(r.gain)), `, et les frais seraient remboursés après ${plural(r.back, 'mois', 'mois')}.`)
-        : verdict(h('b', {}, 'Vous n’y gagneriez rien'), ' : les frais dépassent l’économie.'),
-      facts(
-        row('Mensualité actuelle', eur(r.before)),
-        row('Nouvelle mensualité', eur(r.after)),
-        row('Indemnité de remboursement anticipé, au plus', eur(r.penalty)),
-        row('Autres frais', eur(state.fraisr)),
-      ),
-      note(
-        'Mensualités hors assurance, à durée égale. Votre banque peut aussi baisser le taux sans rachat : il n’y a alors ni indemnité ni nouvelle garantie.',
-      ),
-    );
-  }
   function showBridge() {
     if (!state.valeur) return $('relais').replaceChildren(h('p', {}, 'Indiquez la valeur du logement que vous vendez.'));
     const r = bridge({ need: borrowed().amount, value: state.valeur, debt: state.encore, share: state.avance, rate: state.tauxr, months: state.mois }), // prettier-ignore
@@ -149,22 +120,6 @@ export function workshop({ state, number, choice }) {
       ),
       note(
         'Le risque : vendre plus tard, ou moins cher que prévu. Refaites le calcul avec un prix plus bas et vingt-quatre mois d’attente.',
-      ),
-    );
-  }
-  function showShares() {
-    const l = borrowed(),
-      r = shares({ total: state.prix + l.costs, down: state.apport, first: state.apport1, part: state.part1 });
-    $('deux').replaceChildren(
-      r
-        ? verdict(
-            'Vous financez ',
-            h('b', {}, `${n0(r.first * 100)}\u00a0%`),
-            ` de l’achat, l’autre ${n0(100 - Math.round(r.first * 100))}\u00a0%.`,
-          )
-        : '',
-      note(
-        'Sans précision dans l’acte, le bien appartient à chacun pour moitié, même si l’un paie plus. Faites écrire ces parts par le notaire. Mariés sans contrat, d’autres règles s’appliquent : demandez-lui.',
       ),
     );
   }
@@ -219,14 +174,12 @@ export function workshop({ state, number, choice }) {
       ),
     );
   }
-  const show = () => [showYears, showOffers, showNew, showBridge, showShares, showFees, showLetting].forEach((f) => f());
+  const show = () => [showYears, showOffers, showBridge, showFees, showLetting].forEach((f) => f());
   return { form, show };
 }
 export const UNFOLD = {
   prets: ['dossier', 'duree2', 'taux2', 'assurance2', 'dossier2'],
-  renego: ['du', 'restant', 'actuel', 'nouveau', 'fraisr'],
   relais: ['valeur', 'encore', 'avance', 'tauxr', 'mois'],
-  deux: ['apport1', 'part1'],
   notaire: ['droits'],
   bailleur: ['loue', 'vide', 'gestion', 'autres', 'cible'],
 };
@@ -236,7 +189,5 @@ export const FOLDS = [
   ['prets', 'Comparer deux prêts', 'Taux, durée, assurance et frais', true],
   ['notaire', 'Les frais de notaire en détail', 'Taxes, rémunération et formalités', true],
   ['bailleur', 'Acheter pour louer', 'Rendement, reste à payer et prix à ne pas dépasser', true],
-  ['deux', 'Acheter à deux', 'Quelle part écrire dans l’acte', true],
   ['relais', 'Acheter avant d’avoir vendu', 'Le prêt relais', true],
-  ['renego', 'Renégocier un prêt en cours', 'Savoir si cela vaut les frais', true],
 ];

@@ -1,4 +1,4 @@
-// Suivi d'un bien enregistré : rendez-vous de visite, grille notée, étapes et documents. Affichage et règles ; l'écriture est dans la fiche.
+// Suivi d'un bien enregistré : rendez-vous de visite, grille notée et documents. Affichage et règles ; l'écriture est dans la fiche.
 import { h } from './ui.js';
 
 /** Clé gardée sur l'appareil, puis nom affiché : ne jamais renommer une clé. */
@@ -12,17 +12,6 @@ export const GRADES = {
   froid: 'Chauffage, isolation',
   rangement: 'Rangements, parking',
 };
-export const STEPS = {
-  visite2: 'Revoir le bien à une autre heure',
-  simulation: 'Accord de principe de la banque',
-  offre: 'Offre écrite envoyée',
-  acceptee: 'Offre acceptée',
-  compromis: 'Compromis ou promesse signé',
-  retractation: 'Dix jours pour se rétracter passés',
-  pret: 'Offre de prêt reçue, puis acceptée après dix jours',
-  assurance: 'Assurance du logement prise',
-  acte: 'Acte signé chez le notaire',
-};
 export const PAPERS = {
   diagnostics: 'Dossier de diagnostics',
   taxe: 'Dernière taxe foncière',
@@ -33,7 +22,7 @@ export const PAPERS = {
   reglement: 'Règlement de copropriété',
   permis: 'Permis et déclarations des extensions',
 };
-const IDS = new Set([...Object.keys(STEPS), ...Object.keys(PAPERS)]);
+const IDS = new Set(Object.keys(PAPERS));
 /** Ce qui est valable parmi les champs du suivi ; une clé inconnue ou une note hors de 1 à 5 est écartée. */
 export function cleanFollow(x) {
   const grades = Object.fromEntries(Object.entries(x.grades && typeof x.grades === 'object' ? x.grades : {}).filter(([k, v]) => Object.hasOwn(GRADES, k) && Number.isInteger(v) && v >= 1 && v <= 5)), // prettier-ignore
@@ -187,7 +176,6 @@ export function followUp(read, keep) {
       ),
       total,
     ),
-    h('details', {}, h('summary', {}, 'Étapes de l’achat'), ticks(STEPS)),
     h('details', {}, h('summary', {}, 'Documents à demander'), ticks(PAPERS)),
   );
 }
