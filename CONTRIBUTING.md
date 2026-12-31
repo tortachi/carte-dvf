@@ -37,6 +37,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/context.js`, `js/direct.js` | Catalogue des couches publiques ; lecture de celles qui sont en direct, une fonction par couche |
 | `js/fiche.js` | Environs d'une parcelle, lus à la première fiche ouverte : liste des rubriques, résumé et affichage |
 | `js/terrain.js`, `js/logement.js`, `js/quotidien.js`, `js/permis.js` | Les rubriques de la fiche, par thème |
+| `js/ecoles.js`, `js/sitadel.js` | Écoles proches et collèges de secteur ; registre des permis de construire. Lus sur place par une copie privée, en direct sinon |
 | `js/proprietaire.js`, `scripts/build-proprietaires.mjs` | Rubrique « Propriétaire » ; récolte des parcelles des personnes morales, sans nom de famille |
 | `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
 | `js/carnet.js` | Biens enregistrés : notes de visite, évolution du prix demandé, sauvegarde et reprise d'un fichier |
