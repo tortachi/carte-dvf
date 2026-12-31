@@ -2,6 +2,7 @@
 import { readPacked, salesUrl, unpackSales, usable } from './core.js';
 import { department, failed, indicators, json, link, names, nice, once, picker, resume } from './communes.js';
 import { store } from './memoire.js';
+import { sayScore } from './grille.js';
 import { drift } from './carnet.js';
 import { EXTRA, PROFILE, THEMES } from './indicators.js';
 import { depOf, pagePath } from './pages.js';
@@ -385,6 +386,7 @@ function sideBySide(towns, ind, items, sales) {
   const mine = [
     ['Étape', (x) => x.stage],
     ['Avis', (x) => x.view],
+    ['Note de visite', (x) => sayScore(x.grades)],
     ['Prix demandé', (x) => x.asked > 0 && eur(x.asked)],
     ['Évolution du prix demandé', (x) => drift(x)],
     ['Notes', (x) => x.note && h('span', { class: 'said' }, x.note)],

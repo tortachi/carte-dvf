@@ -5,6 +5,7 @@
 // Ces pages sont lues par les moteurs de recherche. L'article R112 A-3 du livre des procédures
 // fiscales interdit d'y rendre les ventes identifiables ou indexables : on n'y écrit jamais de vente,
 // d'adresse ni de parcelle, et aucun chiffre de prix fondé sur moins de MIN ventes.
+import { FOLDS } from '../js/atelier.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -254,7 +255,7 @@ ${near.length ? `<h2>Dans les communes voisines</h2><ul class="near">${near.map(
   ];
 }
 
-const buyPage = () =>
+export const buyPage = () =>
   shell({
     title: 'Préparer un achat immobilier : prêt, budget, communes | Au m²',
     description: 'Calculez votre mensualité et le vrai coût par mois, comparez louer et acheter, trouvez les communes à votre portée.',
@@ -268,6 +269,7 @@ const buyPage = () =>
 <details id="o-louer"><summary><span><h2>Louer ou acheter ?</h2><small>Quand acheter devient gagnant</small></span></summary><div id="louer-form" class="form"></div><div id="louer" role="status"></div><details id="reglages"></details></details>
 <details id="o-revendre"><summary><span><h2>Revendre plus tard</h2><small>Ce qu’il vous resterait après 5, 10 ou 15 ans</small></span></summary><div id="revendre-form" class="form"></div><div id="revendre" role="status"></div></details>
 <details id="o-aide"><summary><span><h2>Le prêt à taux zéro</h2><small>Savoir si vous y avez droit, et pour combien</small></span></summary><p>L’État prête sans intérêts une partie de la somme à ceux qui achètent leur premier logement pour y vivre.</p><div id="aide-form" class="form"></div><div id="aide" role="status"></div><p class="note">Règles de 2026, à titre d’indication : une banque ou un <a href="https://www.anil.org/">conseiller de l’Adil</a> confirmera, gratuitement pour ce dernier. Ces réponses ne quittent pas votre appareil et ne sont pas gardées. <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F10871">Lire la règle officielle</a></p></details>
+${FOLDS.map(([id, title, small, form]) => `<details id="o-${id}"><summary><span><h2>${title}</h2><small>${small}</small></span></summary>${form ? `<div id="${id}-form" class="form"></div>` : ''}<div id="${id}" role="status"></div></details>`).join('\n')}
 <details id="o-ou"><summary><span><h2>Où acheter à ce prix</h2><small>Les communes où votre budget suffit</small></span></summary><div id="ou-form" class="form"></div><div id="ou"></div></details>
 <details id="o-comparer"><summary><span><h2>Comparer des communes</h2><small>Jusqu’à trois, ligne par ligne</small></span></summary><div id="ajout" class="form"></div><div id="comparer"></div></details></div>`,
   });

@@ -41,6 +41,8 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/proprietaire.js`, `scripts/build-proprietaires.mjs` | Rubrique « Propriétaire » ; récolte des parcelles des personnes morales, sans nom de famille |
 | `js/points.js` | Règles testées du résumé : points à vérifier et points forts |
 | `js/carnet.js` | Biens enregistrés : notes de visite, évolution du prix demandé, sauvegarde et reprise d'un fichier |
+| `js/grille.js` | Suivi d'un bien enregistré : visite, grille notée, étapes, documents |
+| `js/marche.js`, `js/marche-vue.js` | Reventes, inflation, rues, saisons, garages, terrains à bâtir : calculs testés, puis affichage. `INFLATION` se complète chaque janvier |
 | `js/voisines.js` | Nouvelles ventes à moins de 300 m des biens enregistrés, comparées sur l'appareil |
 | `js/risques.js`, `js/catnat.js`, `js/dangers.js`, `scripts/risques.mjs`, `js/argile.js`, `js/loyers.js` | Géorisques, risques par commune préparés d'avance, leurs noms simples, leur place dans les pages ; carte des sols argileux ; loyers observés |
 | `js/comparer.js`, `js/relation.js`, `js/communes.js` | page « Comparer des données » ; ses calculs ; liste des communes partagée avec « Préparer un achat » |
@@ -76,6 +78,7 @@ npm run parcours            # refait les gestes d'un visiteur dans Chrome (il fa
 | `js/pages.js`, `js/listes.js` | Adresses des pages par commune ; recherche et tri dans leurs listes |
 | `js/pret.js`, `js/achat.js` | Page « Préparer un achat » : calculs testés, puis affichage |
 | `js/cout.js`, `js/projet.js` | Même page : coût par mois, louer ou acheter, prêt à taux zéro ; calculs testés, puis affichage |
+| `js/outils.js`, `js/atelier.js` | Même page : échéancier, deux prêts, notaire, location, achat à deux, relais, renégociation ; calculs testés, puis affichage |
 | `js/criteres.js`, `js/trouver.js` | Page « Trouver ma commune » : règles testées, puis affichage |
 | `js/reseaux.js`, `js/carte-reseaux.js`, `scripts/build-reseaux.mjs` | Page « Carte des réseaux » : catalogue et lecture testés, affichage, récolte |
 | `js/soleil.js` | Position du soleil, relief, ombres et façades : calculs testés, sans page ni réseau |

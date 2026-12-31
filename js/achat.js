@@ -2,6 +2,8 @@
 import { h, n0, eur, eurm2, m2, plural } from './ui.js';
 import { failed, indicators, link, list, nice, picker } from './communes.js';
 import { HOME, HOME_CHOICES, HOME_LIMITS, project } from './projet.js';
+import { UNFOLD, workshop } from './atelier.js';
+import { TOOL_CHOICES, TOOL_LIMITS, TOOLS } from './outils.js';
 import { FEES, loan, maxPrice, reachable, TYPES } from './pret.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,7 @@ const DEFAULTS = {
   rayon: 30,
   tri: 'proche',
   ...HOME,
+  ...TOOLS,
 };
 const CHOICES = {
   duree: [10, 15, 20, 25, 27],
@@ -26,8 +29,17 @@ const CHOICES = {
   rayon: [10, 30, 60, 100, 2000],
   tri: ['proche', 'surface', 'ventes'],
   ...HOME_CHOICES,
+  ...TOOL_CHOICES,
 };
-const LIMITS = { prix: [1000, 1e8], apport: [0, 1e8], taux: [0, 20], assurance: [0, 5], surface: [1, 1000], ...HOME_LIMITS };
+const LIMITS = {
+  prix: [1000, 1e8],
+  apport: [0, 1e8],
+  taux: [0, 20],
+  assurance: [0, 5],
+  surface: [1, 1000],
+  ...HOME_LIMITS,
+  ...TOOL_LIMITS,
+};
 const state = { ...DEFAULTS },
   LAST = 3;
 let compared = [],
@@ -98,7 +110,8 @@ const choice = (key, label, names) =>
       CHOICES[key].map((v) => h('option', { value: v, selected: v === state[key] }, names(v))),
     ),
   );
-const house = project({ state, number, choice, changed: () => changed() });
+const house = project({ state, number, choice, changed: () => changed() }),
+  tools = workshop({ state, number, choice });
 /* ---------- Prêt ---------- */
 const terms = () => ({ down: state.apport, years: state.duree, rate: state.taux, insurance: state.assurance, fees: FEES[state.bien] });
 const income = { income: '', debts: '' };
@@ -452,6 +465,7 @@ function changed() {
     writeHash();
     showWhere();
     house.show();
+    tools.show();
     if (compared.length) showCompare();
   }, 200);
 }
@@ -460,6 +474,7 @@ const FILLED = {
   mois: ['lieu', 'logis', 'taille', 'dpe', 'charges', 'fonciere'],
   louer: ['loyer', 'hausse', 'epargne', 'entretien'],
   revendre: ['usage', 'prixan', 'agence'],
+  ...UNFOLD,
   ou: ['autour', 'rayon', 'type', 'surface', 'tri'],
 };
 function unfold() {
@@ -471,9 +486,11 @@ function draw() {
   unfold();
   loanForm();
   house.form();
+  tools.form();
   whereForm();
   showLoan();
   house.show();
+  tools.show();
   showWhere();
   const compare = showCompare();
   if (!compared.length) return;

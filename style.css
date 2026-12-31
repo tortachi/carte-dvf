@@ -340,3 +340,5 @@ legend { padding: 0 0 2px; font-weight: 650; }
 .cotes { width: 100%; font-size: 14px; }
 .cotes :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
 .etage { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tick input { width: 20px; height: 20px; flex: none; }

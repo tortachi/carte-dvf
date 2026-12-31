@@ -705,6 +705,27 @@ const TRIPS = {
     await p.choose('#aide-form select', '2');
     assert.ok(!(await p.eval(() => location.href)).includes('21234'), 'les revenus ne sont jamais dans l’adresse');
   },
+  async 'outils de financement'({ p }) {
+    await p.goto('acheter/');
+    await p.click('texte=Le prêt année par année');
+    await p.see(/Et si le taux changeait/, '#annees');
+    assert.equal(await p.eval(() => document.querySelectorAll('#annees table')[0].tBodies[0].rows.length), 20);
+    await p.click('texte=Comparer deux prêts');
+    await p.fill('#f-taux2', '1');
+    await p.see(/Le second coûte/, '#prets');
+    await p.click('texte=Acheter pour louer');
+    await p.fill('#f-loue', '900');
+    await p.see(/Rendement net/, '#bailleur');
+    await p.until('loyer dans l’adresse', () => location.hash.includes('loue=900'));
+    await p.click('texte=Renégocier un prêt en cours');
+    await p.fill('#f-du', '150000');
+    await p.see(/Vous gagneriez/, '#renego');
+    await p.click('texte=Acheter avant d’avoir vendu');
+    await p.fill('#f-valeur', '250000');
+    await p.see(/pourrait avancer/, '#relais');
+    await p.click('texte=Les frais de notaire en détail');
+    await p.see(/Rémunération du notaire/, '#notaire');
+  },
   async 'trouver ma commune'({ p }) {
     await p.goto('trouver/');
     const all = number(await p.see(/communes? vous convien/, '#combien'));

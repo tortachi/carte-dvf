@@ -1,4 +1,5 @@
 // Carnet de l'acheteur : biens enregistrés, notes de visite, sauvegarde dans un fichier. Tout reste sur l'appareil.
+import { cleanFollow } from './grille.js';
 import { day, eur, pct } from './ui.js';
 
 export const STAGES = ['À contacter', 'Visite prévue', 'Visité', 'Offre faite', 'Écarté'];
@@ -43,10 +44,23 @@ export function clean(x) {
     ...(prices.length && { prices }),
     ...(isLink(x.link) && { link: x.link }),
     ...(typeof x.note === 'string' && x.note.trim() && { note: x.note.slice(0, NOTE) }),
+    ...cleanFollow(x),
     ...(Number.isFinite(x.t) && x.t > 0 && { t: x.t }), // dernière modification
   };
 }
-export const annotated = (x) => !!(x && (x.stage || x.view || x.asked || x.note || x.link || x.prices?.length));
+export const annotated = (x) =>
+  !!(
+    x &&
+    (x.stage ||
+      x.view ||
+      x.asked ||
+      x.note ||
+      x.link ||
+      x.prices?.length ||
+      x.visit ||
+      x.done?.length ||
+      Object.keys(x.grades ?? {}).length)
+  );
 /** Résumé d'une ligne : « Visité, intéressant, demandé 250 000 € ». */
 export const summary = (x) => {
   const s = [x.stage, x.view, x.asked && `demandé ${eur(x.asked)}`, drift(x)].filter(Boolean).join(', ').toLowerCase();
