@@ -2,6 +2,12 @@
 
 Lues par `scripts/build-nouveautes.mjs`. Les suivantes viennent de la section « Nouveauté » des PR fusionnées.
 
+## 2026-12-31 Financer, visiter, comparer
+
+« Préparer un achat » montre le prêt année par année, compare deux offres, détaille les frais de notaire et calcule le rendement d'une location. Il aide aussi à acheter à deux, à acheter avant d'avoir vendu ou à renégocier.
+
+L'onglet Marché ajoute les reventes des mêmes maisons, l'évolution sans l'inflation, les prix rue par rue et les mois où l'on vend le plus. Pour un bien enregistré, vous pouvez noter la visite, la mettre dans votre agenda et cocher les étapes et les documents.
+
 ## 2026-12-27 Zones inondables
 
 La fiche d'une parcelle dit si elle se trouve dans une zone d'inondation cartographiée par Vigicrues, et à partir de quelle hauteur d'eau.

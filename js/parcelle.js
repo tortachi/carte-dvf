@@ -10,6 +10,7 @@ import { phone, selectParcel } from './carte.js';
 import { estimateFrom } from './estimation.js';
 import { render } from './panneau.js';
 import { describe, SORTS } from './ventes.js';
+import { followUp } from './grille.js';
 import { annotated, dayOf, drift, isLink, MAX, STAGES, track, VIEWS } from './carnet.js';
 import { follow } from './voisines.js';
 
@@ -147,6 +148,7 @@ function notebook(id, at, sale) {
     ),
     check,
     past,
+    followUp(() => savedItem(id), keep),
     h('p', { class: 'note' }, 'Quand le prix de l’annonce change, corrigez-le ici : les anciens prix restent notés.'),
     said,
   );
