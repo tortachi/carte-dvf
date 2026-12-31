@@ -1,4 +1,4 @@
-// Outils de financement, sans affichage : échéancier, deux prêts, renégociation, prêt relais, achat à deux, notaire, location.
+// Outils de financement, sans affichage : échéancier, deux prêts, prêt relais, notaire, location.
 import { loan } from './pret.js';
 
 const credit = (amount, rate, years, insurance = 0) => loan({ price: amount, rate, years, insurance, fees: 0 });
@@ -49,31 +49,11 @@ export function offer({ amount, rate, years, insurance, costs }) {
   return { monthly: l.monthly, cost: l.interest + l.cover + costs };
 }
 
-/** Faire racheter son prêt à durée égale. « back » : mois pour rembourser les frais ; null si l'on n'y gagne jamais. */
-export function refinance({ owed, left, rate, next, costs }) {
-  const penalty = Math.min(owed * 0.03, (owed * rate) / 200),
-    before = credit(owed, rate, left).monthly,
-    after = credit(owed, next, left).monthly,
-    saved = before - after,
-    spent = penalty + costs,
-    gain = saved * left * 12 - spent;
-  return { before, after, penalty, spent, gain, back: gain > 0 ? Math.ceil(spent / saved) : null };
-}
-
 /** Prêt relais : avance sur la vente de l'ancien logement, dont on ne paie que les intérêts. */
 export function bridge({ need, value, debt, share, rate, months }) {
   const room = Math.max(0, (value * share) / 100 - debt),
     advance = Math.min(room, need);
   return { advance, interest: (advance * rate * months) / 1200, rest: need - advance, after: value - debt - advance };
-}
-
-/** Part de chacun dans un achat à deux : apport, plus part du prêt qu'il rembourse. */
-export function shares({ total, down, first, part }) {
-  const own = Math.min(first, down),
-    amount = Math.max(0, total - down),
-    paid = own + (amount * part) / 100,
-    all = Math.min(down, total) + amount;
-  return all ? { first: paid / all, second: 1 - paid / all } : null;
 }
 
 /** Émoluments d'une vente, hors taxe (Code de commerce, art. A444-91). */
@@ -115,18 +95,11 @@ export const TOOLS = {
   taux2: 3.6,
   assurance2: 0.1,
   dossier2: 0,
-  du: 0,
-  restant: 15,
-  actuel: 4.2,
-  nouveau: 3.2,
-  fraisr: 1500,
   valeur: 0,
   encore: 0,
   avance: 70,
   tauxr: 4,
   mois: 12,
-  apport1: 0,
-  part1: 50,
   droits: 5,
   loue: 0,
   vide: 0.5,
@@ -140,18 +113,11 @@ export const TOOL_LIMITS = {
   taux2: [0, 20],
   assurance2: [0, 5],
   dossier2: [0, 20000],
-  du: [0, 1e8],
-  restant: [1, 30],
-  actuel: [0, 20],
-  nouveau: [0, 20],
-  fraisr: [0, 50000],
   valeur: [0, 1e8],
   encore: [0, 1e8],
   avance: [30, 90],
   tauxr: [0, 20],
   mois: [1, 24],
-  apport1: [0, 1e8],
-  part1: [0, 100],
   loue: [0, 50000],
   vide: [0, 11],
   gestion: [0, 30],

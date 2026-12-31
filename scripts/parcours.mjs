@@ -717,9 +717,6 @@ const TRIPS = {
     await p.fill('#f-loue', '900');
     await p.see(/Rendement net/, '#bailleur');
     await p.until('loyer dans l’adresse', () => location.hash.includes('loue=900'));
-    await p.click('texte=Renégocier un prêt en cours');
-    await p.fill('#f-du', '150000');
-    await p.see(/Vous gagneriez/, '#renego');
     await p.click('texte=Acheter avant d’avoir vendu');
     await p.fill('#f-valeur', '250000');
     await p.see(/pourrait avancer/, '#relais');

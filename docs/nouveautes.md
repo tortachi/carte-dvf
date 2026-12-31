@@ -4,9 +4,9 @@ Lues par `scripts/build-nouveautes.mjs`. Les suivantes viennent de la section «
 
 ## 2026-12-31 Financer, visiter, comparer
 
-« Préparer un achat » montre le prêt année par année, compare deux offres, détaille les frais de notaire et calcule le rendement d'une location. Il aide aussi à acheter à deux, à acheter avant d'avoir vendu ou à renégocier.
+« Préparer un achat » montre le prêt année par année, compare deux offres, détaille les frais de notaire et calcule le rendement d'une location. Il aide aussi à acheter avant d'avoir vendu.
 
-L'onglet Marché ajoute les reventes des mêmes maisons, l'évolution sans l'inflation, les prix rue par rue et les mois où l'on vend le plus. Pour un bien enregistré, vous pouvez noter la visite, la mettre dans votre agenda et cocher les étapes et les documents.
+L'onglet Marché ajoute les reventes des mêmes maisons, les prix rue par rue et les terrains à bâtir seuls. Pour un bien enregistré, vous pouvez noter la visite, la mettre dans votre agenda et cocher les documents à demander.
 
 ## 2026-12-27 Zones inondables
 

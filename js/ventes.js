@@ -1,9 +1,9 @@
 // Vues « Marché » et « Ventes » : ce que montre le cadre de la carte ou la zone dessinée.
-import { boxOf, evolution, inPolygon, KIND_LABEL, KINDS, matches, median, niceRound, toCsv, usable } from './core.js';
+import { boxOf, evolution, inPolygon, KIND_LABEL, KINDS, median, niceRound, toCsv, usable } from './core.js';
 import { $, day, eur, eurm2, h, m2, n0, pct, plural, priceScale, trendCharts } from './ui.js';
 import { map, NUM_KEYS, state } from './etat.js';
 import { uncovered } from './couverture.js';
-import { all, filtered, frame, loadVisible, scale, stats, unreadable, waiting, YEARS } from './donnees.js';
+import { filtered, frame, loadVisible, scale, stats, unreadable, waiting, YEARS } from './donnees.js';
 import { closer } from './marche-vue.js';
 import { hidden, highlight, selectParcel } from './carte.js';
 import { changed } from './commandes.js';
@@ -168,9 +168,7 @@ export function marketView() {
         ),
       );
   }
-  const f = state.f,
-    near = inScope(all).filter((s) => matches(s, { type: f.type === 'terrain' ? 'terrain' : 'autre', from: f.from, to: f.to }));
-  if (ok.length) out.push(closer({ ok, near, type: f.type, whole: !NUM_KEYS.some((k) => f[k] != null) }));
+  if (ok.length) out.push(closer({ ok, type: state.f.type }));
   out.push(
     h(
       'p',
